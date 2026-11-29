@@ -68,8 +68,6 @@ function syncPeople() {
   PEOPLE = list.map(q => ({ id: q.key, name: q.name, is360: q.is360, spin: !!q.spin, src: { profile: q.profile, spin: q.spin, n: q.profileFrames, sn: q.spinFrames } }));
   BY_ID = Object.fromEntries(PEOPLE.map(q => [q.id, q])); PEOPLE.forEach(q => art(q.id)); if (typeof buildTray === 'function') buildTray();
 }
-if (K.people) K.people.on(syncPeople);
-PEOPLE.forEach(p => art(p.id));
 const ready = im => im && im.complete && im.naturalWidth > 0;
 
 /* ---------- state (studio only, not saved) ---------- */
@@ -82,7 +80,10 @@ const CAR = { pos: 0, vel: 0, drag: false, last: 0 };       // carousel scroll (
 const ADD = [];
 const def = (section, target, k, label, type, d, o = {}) => ADD.push(Object.assign({ group: G0, section, target, k, label, type, def: d }, o));
 const NEW = 'Studio addition, not in the Dart yet.';
-def('People', 'unread', 'un.on', 'Show unread people', 'bool', true, { info: 'People with unread messages stand above the dial with their message in a small comic bubble. ' + NEW });
+def('Unread lines', 'unread', 'un.presentation', 'Unread display', 'select', 'threads', { opts: [['threads', 'Group and individual threads'], ['spots', 'Custom people layout']] });
+def('Unread lines', 'unread', 'un.linesTop', 'Distance from top', 'num', .08, { min: .02, max: .30, step: .005, unit: 'of height' });
+def('Unread lines', 'unread', 'un.linesHeight', 'Line height', 'num', .20, { min: .1, max: .35, step: .005, unit: 'of height' });
+def('Unread lines', 'unread', 'un.on', 'Show unread people', 'bool', true, { info: 'People with unread messages stand above the dial with their message in a small comic bubble. ' + NEW });
 def('People', 'unread', 'un.total', 'People with unread messages', 'int', 7, { min: 0, max: LIST, step: 1, info: 'How many are in the unread list (edit them under Unread 1-6 and Unread 7-12). Opening someone\'s messages takes them off the list.' });
 def('People', 'unread', 'un.layout', 'How they are shown', 'select', 'batches', { opts: [['batches', 'Batches on spots (swipe for next batch)'], ['row', 'Carousel: one long row you slide'], ['ring', 'Carousel: 3D ring that turns']], info: 'Batches = each batch stands on your Spots. Carousels put every unread person in one strip you slide with your finger; the ring turns them in 3D using their real models.' });
 def('Carousel', 'unread', 'un.c.y', 'Feet up / down', 'num', .27, { min: 0, max: 1, step: .001, unit: 'of height' });
@@ -127,7 +128,7 @@ def('Swipe batches', 'unread', 'un.dotsColor', 'Dot color', 'color', '#FFFFFF');
 def('Swipe batches', 'unread', 'un.dotsOff', 'Other dots brightness', 'num', .35, { min: 0, max: 1, step: .01 });
 // unread list
 for (let j = 0; j < LIST; j++) {
-  const [who, msg, n] = UNREAD[j], S = j < 6 ? 'Unread 1-6' : 'Unread 7-12', p = 'un.p' + j + '.', N = '#' + (j + 1) + ' ';
+  const [who, msg, n] = UNREAD[j] || ['freya', '', 0], S = j < 6 ? 'Unread 1-6' : 'Unread 7-12', p = 'un.p' + j + '.', N = '#' + (j + 1) + ' ';
   def(S, 'unread', p + 'who', N + 'who', 'select', who, { info: 'Their real 3D figure. Or drag a face from the tray onto someone standing above the dial. Add or remove people with the People button at the top.' });
   Object.defineProperty(ADD[ADD.length - 1], 'opts', { get: () => PEOPLE.map(q => [q.id, q.name + (q.is360 ? ' (360)' : '')]) });
   def(S, 'unread', p + 'msg', N + 'message', 'text', msg, { info: 'Their newest unread message. The bubble shows all of it.' });
@@ -238,7 +239,7 @@ def('Arrival', 'unread', 'un.a.loop', 'Replay on a loop while editing', 'bool', 
 
 sc.SPEC.unshift(...ADD);
 ADD.forEach(s => { sc.DEF[s.k] = s.def; sc.P[s.k] = s.def; });
-sc.ui.group = G0; sc.ui.section = 'People';
+sc.ui.group = G0; sc.ui.section = 'Unread lines';
 
 /* ---------- fonts ---------- */
 try { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Bangers&family=Cinzel:wght@500;700&family=Comic+Neue:wght@400;700&family=Patrick+Hand&display=swap'; document.head.appendChild(l); } catch (e) {}
@@ -458,7 +459,7 @@ function drawCarousel(ctx, now) {
 }
 function drawUnread(ctx, now) {
   const p = P(); L.figs = []; L.bubs = []; L.badges = []; L.names = [];
-  if (!p['un.on']) return;
+  if (!p['un.on'] || p['un.presentation'] === 'threads') return;
   if (p['un.layout'] !== 'batches') { drawCarousel(ctx, now); return; }
   const n = pageCount(); if (SW.page >= n) SW.page = n - 1; if (SW.page < 0) SW.page = 0;
   const editingArrival = !K.viewOnly && K.cur === sc && (sc.ui.node ? sc.ui.node.pairs.some(q => q[1] === 'Arrival') : sc.ui.section === 'Arrival');
@@ -484,7 +485,7 @@ sc.draw = function (ctx, now, studio) {
 };
 const inside = (p, r, pad = 0) => p.x >= r.x - pad && p.x <= r.x + r.w + pad && p.y >= r.y - pad && p.y <= r.y + r.h + pad;
 function hit(p) {
-  if (!P()['un.on']) return null;
+  if (!P()['un.on'] || P()['un.presentation'] === 'threads') return null;
   for (const [arr, kind] of [[L.badges, 'badge'], [L.names, 'name'], [L.bubs, 'bubble']]) for (let k = arr.length - 1; k >= 0; k--) if (inside(p, arr[k], 3)) return { kind, i: arr[k].i, j: arr[k].j };
   for (let k = L.figs.length - 1; k >= 0; k--) { const f = L.figs[k]; if (inside(p, { x: f.x + f.w * .1, y: f.y, w: f.w * .8, h: f.h }, 2)) return { kind: 'fig', i: f.i, j: f.j }; }
   return null;
@@ -521,6 +522,7 @@ const snap = v => { const g = P()['un.snap']; return g > 0 ? Math.round(v / g) *
 const ptr0 = sc.pointer;
 sc.pointer = {
   down(p, e) {
+    if (P()['un.presentation'] === 'threads') return ptr0.down(p, e);
     const h = hit(p), P0 = P(), edit = !K.viewOnly && !P0['un.lock'];
     if (P0['un.on'] && P0['un.layout'] !== 'batches' && (h || p.y < band())) { swipe = { h, sx: p.x, sy: p.y, lx: p.x, lt: performance.now(), pos0: CAR.pos, moved: false, car: true }; CAR.drag = true; CAR.vel = 0; return; }
     if (h && edit) {
@@ -573,13 +575,18 @@ sc.actions = () => [
   { id: 'replayPeople', label: 'Replay the people arriving', run: () => { T0 = performance.now(); SW.page = 0; SW.from = -1; } },
   { id: 'sphere', label: 'Open the Rolodex sphere (everyone)', run: () => { if (K.screens.directory) K.show('directory'); } },
 ];
+const setPresentation = sc.onSet;
+sc.onSet = function (k, v) {
+  setPresentation?.call(this, k, v);
+  if (k === 'un.presentation' && K.cur === sc) tray(true);
+};
 const show0 = sc.onShow, hide0 = sc.onHide;
 sc.onShow = function () { if (show0) show0.call(this); if (!sc._backFromConv) { T0 = performance.now(); SW.page = 0; SW.from = -1; } else { SW.from = SW.page; SW.t = -1e9; } sc._backFromConv = false; buildTray(); tray(true); };
 sc.onHide = function () { if (hide0) hide0.call(this); tray(false); };
 
 /* ---------- tray: drag a face onto the phone ---------- */
 let trayEl = null;
-function tray(on) { if (!trayEl) buildTray(); if (trayEl) trayEl.style.display = on && !K.viewOnly ? '' : 'none'; }
+function tray(on) { if (!trayEl) buildTray(); if (trayEl) trayEl.style.display = on && !K.viewOnly && P()['un.presentation'] !== 'threads' ? '' : 'none'; }
 function thumb(id) {
   const a = art(id), c = document.createElement('canvas'); c.width = 64; c.height = 112; c.draggable = true; c.title = 'Drag onto the phone';
   c.style.cssText = 'background:#0c1219;border:1px solid #233142;border-radius:8px;cursor:grab;width:48px;height:84px';
@@ -613,4 +620,6 @@ function placePerson(id, at) {
   const sp = spotsOn().length || 1, idx = unreadList().indexOf(n); if (idx >= 0) { const pg = Math.floor(idx / sp); if (pg !== SW.page) { SW.from = SW.page; SW.dir = pg > SW.page ? 1 : -1; SW.page = pg; SW.t = performance.now(); } }
   K.openSection(G0, n < 6 ? 'Unread 1-6' : 'Unread 7-12'); if (K.commit) K.commit();
 }
+if (K.people) K.people.on(syncPeople);
+PEOPLE.forEach(p => art(p.id));
 })();

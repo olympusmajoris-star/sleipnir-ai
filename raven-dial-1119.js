@@ -402,10 +402,16 @@ function unRise(p) {
   const dx = p.x - e.x - m.cx, dy = p.y - e.y - m.cy, a = -(e.rotation || 0), s = Math.max(.001, e.scale);
   return { x: m.cx + (dx * Math.cos(a) - dy * Math.sin(a)) / s, y: m.cy + (dx * Math.sin(a) + dy * Math.cos(a)) / s };
 }
+let messageTap = null;
+function onMessagesShape(p, m) {
+  const s = m.st[0];
+  return live(0) && P['stop0.page'] === 'messages' && Math.hypot(p.x - s.x, p.y - s.y) <= Math.max(22, s.size / 2);
+}
 function pDown(p0, ev) {
   P = sc.P; const m = metrics(), raw = unRise(p0);
   if (ST.rise.mode === 'closed') { replay(); return; }
   if (ST.closing || ST.dis>=0 || ST.active != null || G.entering) return;
+  messageTap = onMessagesShape(raw, m) ? { id: ev.pointerId, x: p0.x, y: p0.y } : null;
   const loc = toRing(m, raw), d = dist(loc, { x: m.cx, y: m.cy });
   const onMat = Math.abs(d - m.radius) <= m.thickness / 2;
   if (!onMat && !(ST.ready && !ST.turn.on && insideWheel(m, loc))) return;
@@ -429,7 +435,18 @@ function pMove(p0, ev) {
   if (ST.didTurn) { ST.rest = false; const next = nearest(m, ST.angle); if (next !== ST.hi) { const now = Date.now(); if (now - ST.lastDetent >= P['feel.detentGap']) { ST.lastDetent = now; vib(8); } ST.hi = next; } }
 }
 function pUp(p0, ev) {
-  P = sc.P; if (ST.closing || ev.pointerId !== ST.active) return;
+  P = sc.P;
+  const tap = messageTap;
+  if (tap && tap.id === ev.pointerId) {
+    messageTap = null;
+    const m = metrics();
+    if (!ST.closing && !ST.didTurn && dist(p0, tap) <= P['feel.tapTolerance'] && onMessagesShape(unRise(p0), m)) {
+      ST.active = null; ST.grab = false; ST.insideTap = false;
+      ST.rest = false; ST.turn.on = false; ST.hi = 0; ST.angle = m.angles[0]; ST.ready = true;
+      doConfirm(); return;
+    }
+  }
+  if (ST.closing || ev.pointerId !== ST.active) return;
   const m = metrics(), loc = toRing(m, unRise(p0));
   const wasRing = ST.grab, turned = ST.didTurn;
   const confirm = ST.insideTap && ST.ready && !ST.turn.on && insideWheel(m, loc) && Math.max(ST.drift, dist(loc, ST.origin)) <= P['feel.tapTolerance'];
@@ -437,7 +454,7 @@ function pUp(p0, ev) {
   if (wasRing) { if (turned) snap(m); else { ST.angle = ST.grabAngle; ST.hi = ST.grabMode; ST.ready = ST.wasReady; ST.rest = ST.wasRest; } return; }
   if (confirm) doConfirm();
 }
-function pCancel(p0, ev) { if (ev.pointerId !== ST.active) return; const wasRing = ST.grab; ST.active = null; ST.prevA = null; ST.grab = false; ST.insideTap = false; ST.didTurn = false; if (wasRing) { ST.rest = ST.wasRest; ST.angle = ST.grabAngle; ST.hi = ST.grabMode; ST.ready = ST.wasReady; } }
+function pCancel(p0, ev) { if (messageTap?.id === ev.pointerId) messageTap = null; if (ev.pointerId !== ST.active) return; const wasRing = ST.grab; ST.active = null; ST.prevA = null; ST.grab = false; ST.insideTap = false; ST.didTurn = false; if (wasRing) { ST.rest = ST.wasRest; ST.angle = ST.grabAngle; ST.hi = ST.grabMode; ST.ready = ST.wasReady; } }
 function snap(m) {
   if (ST.closing) return; ST.turn.on = false;
   const mode = nearest(m, ST.angle), from = ST.angle, to = ST.angle + wrap(m.angles[mode] - ST.angle), immediate = Math.abs(to - from) < .0001;
@@ -574,18 +591,19 @@ const LOOP_SECTIONS = new Set(['Construction', 'Dial entrance', 'Glass entrance'
 /* ---------- module ---------- */
 /* ---------- dial stops (module scope) ---------- */
 const STOP_DEF = [
-  { name: 'Messages', page: 'directory', icon: 'chat', count: 4, on: true },
+  { name: 'Messages', page: 'messages', icon: 'chat', count: 4, on: true },
   { name: 'Mead Hall', page: 'groups', icon: 'group', count: 2, on: true },
   { name: 'Deals', page: 'deals', icon: 'tag', count: 3, on: true },
   { name: 'Calls', page: 'calls', icon: 'phone', count: 0, on: false },
 ];
 const ICON_OPTS = [['chat', 'Message bubble'], ['group', 'Group of people'], ['people', 'Two people'], ['tag', 'Price tag'], ['phone', 'Phone'], ['none', 'No icon']];
-function pageOpts() { const ids = new Set(['directory', 'conversation', 'groups', 'deals', 'calls']); Object.keys(K.screens || {}).forEach(id => ids.add(id)); return [['none', 'Stay on the dial'], ...[...ids].map(id => [id, (K.screens[id] && K.screens[id].title ? K.screens[id].title : id) + (K.screens[id] ? '' : ' (not built yet)')])]; }
+function pageOpts() { const ids = new Set(['messages', 'directory', 'conversation', 'groups', 'deals', 'calls']); Object.keys(K.screens || {}).forEach(id => ids.add(id)); return [['none', 'Stay on the dial'], ...[...ids].map(id => [id, (K.screens[id] && K.screens[id].title ? K.screens[id].title : id) + (K.screens[id] ? '' : ' (not built yet)')])]; }
 function syncAngles() { for (let i = 0; i < 4; i++) { const x = P['s' + i + '.x'], y = P['s' + i + '.y']; if (x == null || y == null) continue; P['stop' + i + '.angle'] = Math.round(Math.atan2(x, -y) / D2R * 2) / 2; } }
 function drawBadges(ctx, m) {
   for (let i = 0; i < 4; i++) {
     if (!live(i) || !P['stop' + i + '.badge']) continue;
-    const n = Math.round(P['stop' + i + '.count']); if (!(n > 0)) continue;
+    const previewCount = i === 0 && P['stop0.page'] === 'messages' ? sc.messageBadge?.() : null;
+    const n = previewCount ?? Math.round(P['stop' + i + '.count']); if (!(n > 0)) continue;
     const s = m.st[i], txt = n > P['badge.max'] ? P['badge.max'] + '+' : String(n), r = P['badge.size'] * m.unit, x = s.x + P['badge.x'] * s.size, y = s.y + P['badge.y'] * s.size;
     ctx.save(); ctx.font = `${P['badge.weight']} ${r * 1.15}px Roboto`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = Math.max(r * 2, ctx.measureText(txt).width + r * .9);
@@ -930,7 +948,12 @@ SHAPES.forEach((s, i) => {
   onSet(k) { P = sc.P; const reset = /^s([0-3])\.start$/.exec(k); if (reset) shapeMotion[+reset[1]] = window.RavenMotion.create(motionSettings(+reset[1])); if (/^s\d\.(x|y)$/.test(k)) syncAngles(); const sa = /^stop([0-3])\.angle$/.exec(k); if (sa) { const i = +sa[1], r = Math.hypot(P['s' + i + '.x'], P['s' + i + '.y']) || 150, a = P[k] * D2R; P['s' + i + '.x'] = Math.round(r * Math.sin(a) * 2) / 2; P['s' + i + '.y'] = Math.round(-r * Math.cos(a) * 2) / 2; }
     if (/^stop\d\.on$/.test(k) && !live(ST.hi)) ST.hi = liveList()[0];
     if ((/^s\d\.(x|y)$/.test(k) || /^stop\d\.(angle|on)$/.test(k) || /^rest\./.test(k)) && !ST.grab && !ST.turn.on) { if (/^rest\./.test(k)) { ST.rest = !!P['rest.on']; if (ST.rest) ST.hi = live(+P['rest.from']) ? +P['rest.from'] : liveList()[0]; ST.ready = !ST.rest; } const m = metrics(); ST.angle = restAngle(m); } },
-  onLoad() { P = sc.P; shapeMotion.length = 0; syncAngles(); if (!ST.grab) { ST.rest = !!P['rest.on']; if (ST.rest || !live(ST.hi)) ST.hi = live(+P['rest.from']) ? +P['rest.from'] : liveList()[0]; ST.ready = !ST.rest; const m = metrics(); ST.angle = restAngle(m); } },
+  onLoad() { P = sc.P;
+    if (P['stop0.name'] === 'Messages' && P['stop0.page'] === 'directory' && !P['stop0.inboxRoute']) {
+      P['stop0.page'] = 'messages';
+    }
+    P['stop0.inboxRoute'] = true;
+    shapeMotion.length = 0; syncAngles(); if (!ST.grab) { ST.rest = !!P['rest.on']; if (ST.rest || !live(ST.hi)) ST.hi = live(+P['rest.from']) ? +P['rest.from'] : liveList()[0]; ST.ready = !ST.rest; const m = metrics(); ST.angle = restAngle(m); } },
   onShow() { ST.dis = -1; replay(); },
   update(dt, now) {
     P = sc.P;
@@ -1047,6 +1070,7 @@ SHAPES.forEach((s, i) => {
   pointer: { down: (p, e) => { sc._flick = { x: p.x, y: p.y, t: performance.now(), lx: p.x, ly: p.y, lt: performance.now(), vx: 0, vy: 0 }; pDown(p, e); }, move: (p, e) => { const f = sc._flick; if (f) { const now = performance.now(), dt = Math.max(1, now - f.lt); f.vx = (p.x - f.lx) / dt * 1000; f.vy = (p.y - f.ly) / dt * 1000; f.lx = p.x; f.ly = p.y; f.lt = now; } pMove(p, e); }, up: (p, e) => { const f = sc._flick; sc._flick = null; if (f && !ST.didTurn) { const dy = p.y - f.y; if (dy > 60 && f.vy > 900 && Math.abs(f.vx) < f.vy * .6) { pCancel && pCancel(p, e); K.go('sky', { href: 'sleipnir-studio-1120.html#sky' }); return; } } pUp(p, e); }, cancel: pCancel },
 });
 sc.SPEC.filter(s => /^stop\d\.page$/.test(s.k)).forEach(s => Object.defineProperty(s, 'opts', { get: pageOpts, enumerable: true, configurable: true }));
+sc.DEF['stop0.inboxRoute'] = false;
 sc.ST = ST; sc.metrics = () => { P = sc.P; return metrics(); }; sc.replay = replay; sc.closeDial = closeDial;
 function pickPart(raw) {
   const m = metrics(), W = K.W, H = K.H;

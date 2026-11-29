@@ -1,0 +1,139 @@
+.rin-root {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  isolation: isolate;
+  container-type: inline-size;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: inherit;
+  color: white;
+  background: #1b2224;
+  font: 400 16px/1.35 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  text-align: start;
+  -webkit-tap-highlight-color: transparent;
+  color-scheme: dark;
+}
+.rin-root *, .rin-root *::before, .rin-root *::after { box-sizing: border-box; }
+.rin-root [hidden] { display: none !important; }
+.rin-backdrop, .rin-video, .rin-root::before { position: absolute; pointer-events: none; }
+.rin-backdrop {
+  z-index: -3;
+  inset: -12px;
+  background: #263333 url('bg/bg02.jpg') center / cover no-repeat;
+  transform: translate(var(--rin-dx, 0px), var(--rin-dy, 0px));
+  transition: transform .22s ease-out;
+}
+.rin-video { z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rin-root::before {
+  content: '';
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgb(4 11 13 / .35), rgb(4 11 13 / .07) 23%, rgb(4 11 13 / .1) 74%, rgb(4 11 13 / .3));
+}
+.rin-head {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: var(--rin-top, 12px) clamp(10px, 4cqw, 20px) 7px;
+  background: linear-gradient(to bottom, rgb(2 9 10 / .46), transparent);
+}
+.rin-title { margin: 0; font-family: inherit; font-size: clamp(18px, 5.5cqw, 26px); font-weight: 650; line-height: 1.16; text-align: center; color: white; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 5px #102329; }
+.rin-root button { font: inherit; color: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.rin-root .rin-icon {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  margin: 0;
+  padding: 10px;
+  color: white;
+  background: rgb(13 25 30 / .55);
+  border: 1px solid rgb(255 255 255 / .28);
+  border-radius: 50%;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .06);
+  backdrop-filter: blur(8px);
+}
+.rin-icon svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rin-root .rin-icon[aria-pressed='true'] { background: #d3f5e6; color: #103d31; }
+.rin-root .rin-icon:disabled { opacity: .55; cursor: default; }
+.rin-root :is(button,input):focus-visible { outline: 2px solid #aaf4ff; outline-offset: -2px; }
+.rin-body, .rin-thread { min-height: 0; overflow: hidden; }
+.rin-list, .rin-log {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  list-style: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / .38) transparent;
+  touch-action: pan-y pinch-zoom;
+}
+.rin-list { scroll-snap-type: y proximity; }
+.rin-row { margin: 0; height: calc(100% / var(--rin-rows, 3)); scroll-snap-align: start; }
+.rin-root .rin-entry {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 3cqw, 18px);
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 5px clamp(14px, 5cqw, 25px) 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: start;
+  white-space: normal;
+  touch-action: pan-y pinch-zoom;
+}
+.rin-root .rin-entry:hover, .rin-root .rin-entry:active { background: rgb(255 255 255 / .045); }
+.rin-figures { position: relative; flex: 0 0 38%; height: 100%; min-width: 0; pointer-events: none; }
+.rin-figures::before { content: ''; position: absolute; inset: auto 12% 0; height: 6%; border-radius: 50%; background: radial-gradient(ellipse, rgb(0 0 0 / .4), transparent 70%); }
+.rin-figures > * { position: absolute; bottom: 0; inset-inline-start: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .28)); }
+.rin-figures[data-count='2'] > :first-child { width: 62%; height: 88%; }
+.rin-figures[data-count='2'] > :last-child { inset-inline-start: 37%; width: 62%; }
+.rin-figures[data-count='3'] > * { width: 53%; height: 87%; }
+.rin-figures[data-count='3'] > :nth-child(2) { inset-inline-start: 47%; }
+.rin-figures[data-count='3'] > :last-child { inset-inline-start: 24%; height: 96%; }
+.rin-caption { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 6px; }
+.rin-identity { display: flex; align-items: center; gap: 5px; max-width: 100%; }
+.rin-name, .rin-time, .rin-sender, .rin-private { text-shadow: 0 1px 3px #152026, 0 0 6px #152026, 0 0 2px #152026; }
+.rin-name { color: white; font-size: clamp(14px, 4.4cqw, 20px); font-weight: 650; line-height: 1.12; overflow-wrap: anywhere; }
+.rin-count { min-width: 17px; padding: 1px 4px; border-radius: 1em; background: #dcf5e8; color: #144c3d; font-size: 11px; font-weight: 750; line-height: 1.35; text-align: center; }
+.rin-bubble {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  padding: 8px 11px;
+  border: 1px solid rgb(255 255 255 / .36);
+  border-radius: 16px 16px 16px 4px;
+  color: #fff;
+  background: rgb(13 26 32 / .83);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 2px 8px rgb(0 0 0 / .18);
+  backdrop-filter: blur(7px);
+  font-size: clamp(13px, 3.85cqw, 18px);
+  font-weight: 450;
+  line-height: 1.33;
+  overflow-wrap: anywhere;
+}
+.rin-caption .rin-bubble { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.rin-time, .rin-sender, .rin-private { display: block; color: #fff; font-size: clamp(11px, 3.15cqw, 14px); font-weight: 500; line-height: 1.25; }
+.rin-empty { margin: 14px auto; display: table; padding: 8px 12px; border-radius: 14px; background: #16232dd9; color: #fff; font-size: 14px; }
+.rin-thread { display: flex; flex-direction: column; height: 100%; }
+.rin-log { display: flex; flex: 1; flex-direction: column; gap: 12px; height: auto; padding: 10px 5% 16px; }
+.rin-message { display: flex; flex: 0 0 auto; align-self: flex-start; flex-direction: column; align-items: flex-start; gap: 3px; max-width: 83%; }
+.rin-mine { align-self: flex-end; align-items: flex-end; }
+.rin-mine .rin-bubble { background: #1b5149e6; border-radius: 16px 16px 4px 16px; }
+.rin-log .rin-bubble { white-space: pre-wrap; }
+.rin-compose { display: flex; gap: 7px; flex: 0 0 auto; padding: 7px 4% max(9px, env(safe-area-inset-bottom, 0px)); background: rgb(9 20 25 / .44); backdrop-filter: blur(8px); }
+.rin-root .rin-input { flex: 1; min-width: 0; border: 1px solid rgb(255 255 255 / .35); border-radius: 1.5em; background: #101c23da; color: white; font: 400 16px/1.3 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; padding: 8px 13px; }
+.rin-input::placeholder { color: #c4cfd4; }
+.rin-notice { position: absolute; z-index: 2; left: 50%; bottom: 65px; transform: translateX(-50%); width: max-content; max-width: 88%; padding: 8px 12px; pointer-events: none; border-radius: 12px; background: #111d24ed; color: white; font-size: 13px; text-align: center; }
+.rin-notice:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .rin-backdrop { transform: none; transition: none; } }

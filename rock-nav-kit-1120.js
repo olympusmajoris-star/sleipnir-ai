@@ -99,7 +99,10 @@ async function save() {
 
 /* ---------- geometry ---------- */
 function cfg(sc) { return Object.assign({ page: 'asgard' }, PAGES[sc.id] || {}, typeof sc.nav === 'object' ? sc.nav : {}, sc.rockContext?.() || {}); }
-function visibleIds(sc) { return NAV.S.order.slice(); }
+function visibleIds(sc) {
+  if (sc.id === 'dial' && sc.P['un.presentation'] === 'threads') return NAV.S.order.filter(id => id !== 'messages');
+  return NAV.S.order.slice();
+}
 function positions(sc) {
   const S = NAV.S, L = S.layout, ids = visibleIds(sc), span = (ids.length - 1) * (L.size + L.gap);
   const row = ids.map((id, i) => { const R = S.rocks[id]; return { id, x: -span / 2 + i * (L.size + L.gap) + R.x, y: K.H * L.y + R.y, size: L.size * R.size, bob: Math.sin(NAV.t * R.driftSpeed + A.IDS.indexOf(id) * 1.7) * R.drift }; });

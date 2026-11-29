@@ -1,0 +1,158 @@
+/* Shared complete-body renderer. Both the dial and Messages fill their own
+   display boxes; the baked body photographs retain their natural proportions. */
+.rv-person {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  vertical-align: bottom;
+  pointer-events: none;
+}
+.rv-person-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+}
+.rv-person:not([data-ready="true"]) > canvas { visibility: hidden; }
+.rv-figure-fallback {
+  font: 500 10px/1.2 system-ui, sans-serif;
+  color: inherit;
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+.rv-unread {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+  color: #fff;
+  isolation: isolate;
+}
+.rv-unread[hidden], .rv-unread-lane[hidden] { display: none !important; }
+.rv-unread-lane {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  min-width: 0;
+  background: transparent;
+  pointer-events: auto;
+  touch-action: pan-y pinch-zoom;
+}
+.rv-unread-lane[data-lane="groups"] { left: 0; }
+.rv-unread-lane[data-lane="direct"] { right: 0; }
+.rv-unread-person {
+  box-sizing: border-box;
+  appearance: none;
+  position: absolute;
+  left: var(--spot-x);
+  bottom: var(--spot-feet);
+  height: var(--spot-height);
+  width: var(--spot-width);
+  translate: -50% 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0 0 21px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+  transition: left .29s cubic-bezier(.22,.65,.25,1), bottom .29s ease,
+              width .29s ease, height .29s ease, opacity .18s ease;
+}
+.rv-unread-person:is(:hover,:active,:focus-visible) {
+  background: transparent;
+  color: inherit;
+}
+.rv-unread-person:focus-visible {
+  outline: 2px solid #8bdce9;
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.rv-unread-cluster {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.rv-unread-cluster::before {
+  content: '';
+  position: absolute;
+  height: 8%;
+  min-height: 3px;
+  width: 72%;
+  left: 14%;
+  bottom: -2%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgb(0 0 0 / 37%), transparent 71%);
+}
+.rv-unread-cluster > .rv-person {
+  position: absolute;
+  bottom: 0;
+  left: var(--member-center);
+  width: var(--member-width);
+  height: var(--member-height);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 23%));
+}
+.rv-unread-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  transform: translateX(-50%);
+  text-align: center;
+  max-width: 108%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  font: 600 clamp(9px,2.8cqw,13px)/18px system-ui,sans-serif;
+  color: #fff;
+  text-shadow: 0 1px 3px #000, 0 1px 7px #000, 0 0 2px #000;
+  pointer-events: none;
+  transition: opacity .16s;
+}
+.rv-unread-person[data-front="false"] .rv-unread-caption {
+  opacity: 0;
+}
+.rv-unread-person[data-front="false"]:is(:hover,:focus-visible) .rv-unread-caption {
+  opacity: 1;
+}
+.rv-unread-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-unread-person, .rv-unread-caption { transition: none; }
+}
+
+#iphone > .raven-studio-phone {
+  position: absolute;
+  transform-origin: left top;
+  overflow: hidden;
+  container-type: inline-size;
+  pointer-events: none;
+  line-height: normal;
+}
+.raven-studio-phone .raven-unread-box {
+  position: absolute;
+  inset-inline: 0;
+}
+.raven-studio-phone .raven-unread-box[hidden] { display: none; }
+.raven-studio-inbox .rin-root { pointer-events: auto; }
