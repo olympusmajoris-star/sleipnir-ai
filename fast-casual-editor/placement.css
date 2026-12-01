@@ -65,3 +65,5 @@
 .builder-check{display:flex;align-items:center;gap:5px;font-size:12px}
 .topping-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,1fr);align-items:center;gap:8px;padding:4px 0;font-size:12px}
 .builder-summary{padding:10px;border-radius:6px;background:#e5edf2;overflow-wrap:anywhere}
+
+.scene-mode{margin-top:10px;width:100%;padding:8px 12px;background:#2c6a55;border:1px solid #91ddc5;border-radius:7px;color:#fff;font-size:13px;font-weight:700}

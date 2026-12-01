@@ -1,0 +1,306 @@
+{
+  "assets/burger-bros-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/burger-bros.webp",
+    "aspect": [
+      941,
+      1672
+    ],
+    "board": {
+      "x": 1.7,
+      "y": 8.25,
+      "w": 96.49,
+      "h": 20.57
+    },
+    "paper": "#fff7e6",
+    "ink": "#2e211c",
+    "heading": "#b72726"
+  },
+  "assets/china-one-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/china-one.webp",
+    "aspect": [
+      941,
+      1672
+    ],
+    "board": {
+      "x": 3.29,
+      "y": 6.28,
+      "w": 93.41,
+      "h": 23.68
+    },
+    "paper": "#fdf8e8",
+    "ink": "#2e211c",
+    "heading": "#c4161b"
+  },
+  "assets/chipotle-mexican-grill-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/chipotle-mexican-grill.webp",
+    "aspect": [
+      941,
+      1672
+    ],
+    "board": {
+      "x": 3.19,
+      "y": 16.93,
+      "w": 93.62,
+      "h": 15.79
+    },
+    "paper": "#f5eddc",
+    "ink": "#35251d",
+    "heading": "#a32b25"
+  },
+  "assets/dim-sum-express-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/dim-sum-express.webp",
+    "aspect": [
+      941,
+      1671
+    ],
+    "board": {
+      "x": 8.08,
+      "y": 9.34,
+      "w": 83.85,
+      "h": 24.66
+    },
+    "paper": "#fff3df",
+    "ink": "#33231b",
+    "heading": "#a23836"
+  },
+  "assets/dominics-deli-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/dominics-deli.webp",
+    "aspect": [
+      941,
+      1672
+    ],
+    "board": {
+      "x": 4.57,
+      "y": 3.77,
+      "w": 91.07,
+      "h": 28.29
+    },
+    "paper": "#252522",
+    "ink": "#fff4d8",
+    "heading": "#e3cfa1"
+  },
+  "assets/domino-s-pizza-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/domino-s-pizza.webp",
+    "aspect": [
+      941,
+      1671
+    ],
+    "board": {
+      "x": 4.46,
+      "y": 9.69,
+      "w": 91.29,
+      "h": 22.38
+    },
+    "paper": "#f4faff",
+    "ink": "#172c48",
+    "heading": "#006491"
+  },
+  "assets/el-pollo-colorao-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/el-pollo-colorao.webp",
+    "aspect": [
+      941,
+      1672
+    ],
+    "board": {
+      "x": 1.81,
+      "y": 6.4,
+      "w": 96.39,
+      "h": 26.56
+    },
+    "paper": "#fff0d3",
+    "ink": "#5a2618",
+    "heading": "#a33120"
+  },
+  "assets/firehouse-subs-palm-coast-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/firehouse-subs-palm-coast.webp",
+    "aspect": [
+      941,
+      1672
+    ],
+    "board": {
+      "x": 2.87,
+      "y": 5.74,
+      "w": 93.94,
+      "h": 26.2
+    },
+    "paper": "#242324",
+    "ink": "#fff7ec",
+    "heading": "#f79580"
+  },
+  "assets/jersey-mike-s-subs-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/jersey-mike-s-subs.webp",
+    "aspect": [
+      941,
+      1671
+    ],
+    "board": {
+      "x": 3.83,
+      "y": 5.75,
+      "w": 92.45,
+      "h": 28.13
+    },
+    "paper": "#f6fbff",
+    "ink": "#18354e",
+    "heading": "#176995"
+  },
+  "assets/jp-s-italian-american-bistro-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/jp-s-italian-american-bistro.webp",
+    "aspect": [
+      941,
+      1672
+    ],
+    "board": {
+      "x": 3.72,
+      "y": 15.85,
+      "w": 92.14,
+      "h": 18.36
+    },
+    "paper": "#fff2d7",
+    "ink": "#393323",
+    "heading": "#316347"
+  },
+  "assets/king-palace-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/king-palace.webp",
+    "aspect": [
+      941,
+      1672
+    ],
+    "board": {
+      "x": 2.76,
+      "y": 4.67,
+      "w": 94.37,
+      "h": 25.96
+    },
+    "paper": "#fff6de",
+    "ink": "#231a12",
+    "heading": "#a82020"
+  },
+  "assets/panda-express-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/panda-express.webp",
+    "aspect": [
+      941,
+      1671
+    ],
+    "board": {
+      "x": 3.72,
+      "y": 7.96,
+      "w": 92.56,
+      "h": 26.03
+    },
+    "paper": "#fffafa",
+    "ink": "#272321",
+    "heading": "#b8202d"
+  },
+  "assets/panera-bread-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/panera-bread.webp",
+    "aspect": [
+      981,
+      1602
+    ],
+    "board": {
+      "x": 5.1,
+      "y": 5.43,
+      "w": 89.7,
+      "h": 27.47
+    },
+    "paper": "#f9f0dd",
+    "ink": "#3d392f",
+    "heading": "#527136"
+  },
+  "assets/pizza-hut-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/pizza-hut.webp",
+    "aspect": [
+      941,
+      1671
+    ],
+    "board": {
+      "x": 3.72,
+      "y": 5.75,
+      "w": 92.56,
+      "h": 28.73
+    },
+    "paper": "#222426",
+    "ink": "#fff3e8",
+    "heading": "#ff9c8b"
+  },
+  "assets/redefined-food-co-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/redefined-food-co.webp",
+    "aspect": [
+      981,
+      1602
+    ],
+    "board": {
+      "x": 4.89,
+      "y": 5.37,
+      "w": 90.32,
+      "h": 26.84
+    },
+    "paper": "#f1f5e9",
+    "ink": "#293b2c",
+    "heading": "#477857"
+  },
+  "assets/rustic-dough-works-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/rustic-dough-works.webp",
+    "aspect": [
+      941,
+      1672
+    ],
+    "board": {
+      "x": 3.61,
+      "y": 8.13,
+      "w": 92.67,
+      "h": 25.6
+    },
+    "paper": "#fff0d6",
+    "ink": "#3e2917",
+    "heading": "#875038"
+  },
+  "assets/scoops-subs-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/scoops-subs.webp",
+    "aspect": [
+      981,
+      1602
+    ],
+    "board": {
+      "x": 3.36,
+      "y": 10.11,
+      "w": 93.27,
+      "h": 24.47
+    },
+    "paper": "#ecfaff",
+    "ink": "#244453",
+    "heading": "#387d9b"
+  },
+  "assets/subway-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/subway.webp",
+    "aspect": [
+      941,
+      1672
+    ],
+    "board": {
+      "x": 2.76,
+      "y": 4.9,
+      "w": 94.69,
+      "h": 24.82
+    },
+    "paper": "#effaff",
+    "ink": "#2e211c",
+    "heading": "#00843d"
+  },
+  "assets/the-jacked-up-bean-empty-placement.webp": {
+    "image": "assets/final-scenes-1201/the-jacked-up-bean.webp",
+    "aspect": [
+      941,
+      1672
+    ],
+    "board": {
+      "x": 4.46,
+      "y": 8.55,
+      "w": 91.07,
+      "h": 25.48
+    },
+    "paper": "#252322",
+    "ink": "#fff0d4",
+    "heading": "#dfbb86"
+  }
+}

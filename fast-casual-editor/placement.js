@@ -8,6 +8,7 @@ const SID='30dd81a7-bb35-4d97-bb37-51291524312c';
 let suppressMenuClick=false;
 const MIN_BOARD_HEIGHT=12;
 let boardLayout=null;
+let finalScenes={},finalPreview=false;
 let roster=[],figures=[],figureMap=new Map(),store=null,placements=[],storeNotes='',selected=null,filter='All',showLabels=true,ready=false,saving=false,dirty=false,rev=0,baseStamp=null,baseDoc=null,baseFingerprint='',pages=[],current=0,scrollRAF=0,menuRows=[],storeDrafts=new Map();
 function status(s,error=false){$('status').textContent=s;$('status').classList.toggle('error',error)}
 function normalizeBoard(layout){
@@ -16,8 +17,25 @@ function normalizeBoard(layout){
  const y=clamp(num(layout?.y??original.y,original.y),0,100-h);
  return {y:Math.round(y*100)/100,h:Math.round(h*100)/100};
 }
+function finalForStore(){return finalScenes[store?.scene]||null}
+function setFinalPreview(value){
+ finalPreview=!!(value&&finalForStore());
+ const final=finalForStore();
+ $('scene-mode').hidden=!final;
+ $('scene-mode').textContent=finalPreview?'Edit placement draft':'View final scene';
+ $('scene').src=finalPreview?final.image:store.scene;
+ $('scene').hidden=!store.scene;
+ $('stage').style.aspectRatio=finalPreview?final.aspect.join('/'):'941/1672';
+ $('peopleLayer').hidden=finalPreview;
+ document.querySelector('.board-controls').hidden=finalPreview;
+ document.querySelector('.placement-controls').hidden=finalPreview;
+ document.querySelector('.stage-note').textContent=finalPreview?'Final photographic scene. Swipe the board or tap menu items to explore.':'Drag people by their feet. Enable board handles to resize the menu or move it vertically.';
+ $('scene-status').textContent=finalPreview?'Final scene · interactive catalog':'Counter scene ready for placement · '+store.product_count+' menu items';
+ renderBoardLayout();syncSave();
+}
 function renderBoardLayout(){
- const {x,w}=store.board,{y,h}=boardLayout;
+ const draft={...store.board,...boardLayout};
+ const {x,w,y,h}=finalPreview?finalForStore().board:draft;
  for(const id of ['bezel','board-handles']){
   const el=$(id);el.style.left=x+'%';el.style.width=w+'%';el.style.top=y+'%';el.style.height=h+'%';el.style.right='auto';
  }
@@ -28,8 +46,8 @@ function renderBoardLayout(){
  $('board-y').max=100-h;$('board-y').value=y;
  $('board-height-value').textContent=(Math.round(h*10)/10)+'%';
  $('board-y-value').textContent=(Math.round(y*10)/10)+'%';
- $('board-handles').hidden=!ready||!$('board-edit').checked;
- for(const id of ['board-height','board-y','board-reset','board-edit'])$(id).disabled=!ready;
+ $('board-handles').hidden=finalPreview||!ready||!$('board-edit').checked;
+ for(const id of ['board-height','board-y','board-reset','board-edit'])$(id).disabled=finalPreview||!ready;
 }
 function setBoard(layout){
  const next=normalizeBoard(layout);
@@ -59,7 +77,7 @@ function startBoardDrag(e,mode){
  handle.addEventListener('pointermove',move);
  handle.addEventListener('lostpointercapture',end);
 }
-function syncSave(){$('save').disabled=!store||!ready||saving||!dirty}
+function syncSave(){$('save').disabled=finalPreview||!store||!ready||saving||!dirty}
 const safePhoto=x=>{try{const u=new URL(x,SB.url+'/storage/v1/object/public/menu-images/');return x&&u.protocol==='https:'?u.href:''}catch{return ''}};
 const money=x=>x!==null&&x!==''&&Number.isFinite(+x)?'$'+Number(x).toFixed(2):'—';
 async function req(path,opt={}){const r=await fetch(SB.url+'/rest/v1/'+path,{...opt,headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json',...(opt.headers||{})},signal:AbortSignal.timeout(18000)});if(!r.ok)throw Error('Studio request failed ('+r.status+').');return r.status===204?null:r.json()}
@@ -220,7 +238,7 @@ function nav(){$('pagecount').textContent=pages.length?(current+1)+' / '+pages.l
 async function loadStore(id){
  if(store&&dirty)localDraft();let ticket=++rev;store=roster.find(r=>r.id===id)||roster[0];$('store').value=store.id;
  const url=new URL(location.href);url.searchParams.set('store',store.id);history.replaceState(null,'',url);
- ready=false;dirty=false;selected=null;baseDoc=null;baseStamp=null;baseFingerprint='';menuRows=[];pages=[];setupScene(store);$('boards').replaceChildren(E('div','empty-board','Loading actual menu…'));nav();applyDraft({people:[]});status('Loading store…');syncSave();
+ finalPreview=false;ready=false;dirty=false;selected=null;baseDoc=null;baseStamp=null;baseFingerprint='';menuRows=[];pages=[];setupScene(store);$('peopleLayer').hidden=false;document.querySelector('.board-controls').hidden=false;document.querySelector('.placement-controls').hidden=false;$('scene-mode').hidden=true;$('stage').style.aspectRatio='941/1672';$('boards').replaceChildren(E('div','empty-board','Loading actual menu…'));nav();applyDraft({people:[]});status('Loading store…');syncSave();
  const mine=store;
  try{const [rows,docs]=await Promise.all([req('products?'+new URLSearchParams({select:'id,name,description,price,image_url,category,sort_order',store_id:'eq.'+mine.id,order:'sort_order.asc.nullslast,name.asc',limit:'500'})),req('studio_designs?'+new URLSearchParams({select:'id,data,updated_at',id:'eq.store_components_'+mine.id,limit:'1'}))]);if(ticket!==rev)return;
   menuRows=window.FastCasualMenus.menu(store,rows.filter(r=>r.name));baseDoc=docs[0]?.data||null;baseStamp=docs[0]?.updated_at||null;const remote=readDoc(baseDoc);baseFingerprint=JSON.stringify(remote);ready=true;
@@ -228,11 +246,11 @@ async function loadStore(id){
   if(local?.dirty&&local.baseFingerprint===baseFingerprint){applyDraft(local.draft);dirty=true;status('Unsaved placement recovered')}
   else if(remote){applyDraft(remote);status('Saved placement loaded')}
   else {applyDraft({people:initial(mine),notes:'',labels:true});dirty=placements.length>0;status(dirty?'Placement example · unsaved':'Draft ready')}
-  renderMenu();syncSave();
+  renderMenu();setFinalPreview(!dirty&&!!finalForStore());syncSave();
  }catch(e){if(ticket===rev){status(e.message,true);$('boards').replaceChildren(E('div','empty-board','Menu could not load. Reload to retry.'));applyDraft({people:initial(mine)});}}
 }
 async function save(){
- if(!store||!ready||!dirty||saving)return;const target=store,token=rev,payloadSnapshot=snapshot();saving=true;status('Saving…');syncSave();
+ if(finalPreview||!store||!ready||!dirty||saving)return;const target=store,token=rev,payloadSnapshot=snapshot();saving=true;status('Saving…');syncSave();
  try{const id='store_components_'+target.id,docs=await req('studio_designs?'+new URLSearchParams({select:'id,data,updated_at',id:'eq.'+id,limit:'1'})),doc=docs[0];if(JSON.stringify(readDoc(doc?.data))!==baseFingerprint)throw Error('Placement changed elsewhere. Reload to compare.');
  const raw=doc?.data||{version:1,storeId:target.id},edits={...raw.edits};edits[PAGE]={...edits[PAGE],peoplePlacement:payloadSnapshot};
  const body={data:{...raw,edits},updated_by:'fast-casual-placement-studio',updated_at:new Date().toISOString()};const filter=new URLSearchParams({id:'eq.'+id,updated_at:'eq.'+doc?.updated_at,select:'id,updated_at'});
@@ -241,6 +259,7 @@ async function save(){
  }catch(e){if(token===rev)status(e.message,true)}finally{saving=false;syncSave()}
 }
 function exportBrief(){if(!store)return;const d=snapshot();d.storeName=store.name;d.designDirection=store.design;d.referenceStatus=store.scene?'draft scene':'scene pending';d.people=d.people.map(p=>({...p,label:labelOf(p),galleryLabel:figureMap.get(p.figure).label,pose:figureMap.get(p.figure).pose,maleAppearance:figureMap.get(p.figure).maleAppearance,depthHeight:heightOf(p)}));const blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);const a=E('a');a.href=url;a.download=store.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-placement.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)}
+$('scene-mode').onclick=()=>setFinalPreview(!finalPreview);
 $('board-height').oninput=()=>setBoard({y:boardLayout.y,h:+$('board-height').value});
 $('board-y').oninput=()=>setBoard({y:+$('board-y').value,h:boardLayout.h});
 $('board-reset').onclick=()=>setBoard(store.board);
@@ -267,7 +286,8 @@ $('boards').addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.but
 $('boards').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();jump(current+(e.key==='ArrowRight'?1:-1))}});
 $('back').onclick=()=>{if(window.parent!==window&&window.parent.SleipnirCounterWorkspace)window.parent.SleipnirCounterWorkspace.close();else location.href='../raven-studio-1119.html'};
 new ResizeObserver(()=>{if(pages.length)jump(current,'instant')}).observe($('boards'));
-Promise.all([fetch('placement-roster.json?v=2').then(r=>{if(!r.ok)throw Error('Could not load store profiles');return r.json()}),fetch('people-gallery.json?v=5').then(r=>{if(!r.ok)throw Error('Could not load gallery');return r.json()})]).then(([stores,people])=>{
+Promise.all([fetch('placement-roster.json?v=2').then(r=>{if(!r.ok)throw Error('Could not load store profiles');return r.json()}),fetch('people-gallery.json?v=5').then(r=>{if(!r.ok)throw Error('Could not load gallery');return r.json()}),fetch('final-scenes.json?v=1').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([stores,people,finals])=>{
+ finalScenes=finals;
  roster=stores;figures=people;figureMap=new Map(people.map(f=>[f.id,f]));$('store').replaceChildren(...roster.map(s=>{const o=E('option','',s.name+(s.scene?'':' · scene pending'));o.value=s.id;return o}));renderGallery();loadStore(new URLSearchParams(location.search).get('store')||SID)
 }).catch(e=>status(e.message,true));
 })();
