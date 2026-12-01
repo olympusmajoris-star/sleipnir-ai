@@ -100,11 +100,120 @@ function setupScene(s){$('phonename').textContent=s.name.toUpperCase();$('phoneh
  const t=s.menuTheme||{};const stage=$('stage');stage.dataset.theme=t.rule||'default';stage.dataset.typography=t.typography||'default';stage.style.setProperty('--board-ink',t.ink||'#2e211c');stage.style.setProperty('--board-heading',t.heading||s.accent);$('bezel').style.border='0';$('bezel').style.boxShadow='none';
  $('stage').style.setProperty('--accent',s.accent);$('stage').style.setProperty('--board-paper',s.paper);
 }
-function productCard(row){const b=E('button','menu-item'),w=E('div','words'),photo=safePhoto(row.image_url);b.setAttribute('aria-label',row.name+' '+money(row.price));if(photo){const im=E('img');im.src=photo;im.alt='';im.draggable=false;im.onerror=()=>im.remove();b.append(im)}w.append(E('b','',row.name));if(store.style==='china')w.append(E('span','leader'));w.append(E('div','price',money(row.price)));b.append(w);b.onclick=()=>{if(suppressMenuClick)return;const d=$('detail-body');d.replaceChildren(E('h2','',row.name),E('p','',money(row.price)));if(row.description)d.append(E('p','',row.description));$('details').showModal()};return b}
+function openDetails(){
+ const dialog=$('details');if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
+}
+function productPhoto(row){
+ const photo=safePhoto(row.image_url);if(!photo)return null;
+ const im=E('img');im.src=photo;im.alt='';im.draggable=false;im.onerror=()=>im.remove();return im;
+}
+function displayedPrice(row){return row.price==null?'Check local price':money(row.price)}
+function openCategory(cat,rows){
+ const d=$('detail-body');d.replaceChildren(E('h2','',cat),E('p','category-count',rows.length+' choices'));
+ const input=E('input','menu-search');input.type='search';input.placeholder='Find an item';input.setAttribute('aria-label','Search '+cat);
+ const list=E('div','popup-menu-list');d.append(input,list);
+ const render=()=>{
+  const q=input.value.trim().toLowerCase();
+  list.replaceChildren(...rows.filter(r=>r.name.toLowerCase().includes(q)).map(row=>{
+   const b=E('button','popup-menu-item');b.type='button';const im=productPhoto(row);if(im)b.append(im);
+   const info=E('div','popup-menu-copy');info.append(E('strong','',row.name),E('span','popup-price',displayedPrice(row)));
+   if(row.availability)info.append(E('small','',row.availability));
+   b.append(info,E('span','popup-chevron','›'));b.onclick=()=>openProduct(row,()=>openCategory(cat,rows));return b;
+  }));
+  if(!list.childElementCount)list.append(E('p','','No matching items'));
+ };
+ input.oninput=render;render();openDetails();
+}
+function showOptions(d,row,groups,heading='Customize'){
+ if(!groups.length)return;
+ const form=E('div','builder-form'),summary=E('p','builder-summary');
+ const controls=[];
+ function update(){
+  const size=controls.find(c=>c.name==='Size')?.input.value;
+  for(const control of controls.filter(c=>c.sizeOptions)){
+   const allowed=control.sizeOptions[size];
+   for(const opt of control.input.options)opt.disabled=!!(opt.value&&allowed&&!allowed.includes(opt.value));
+   if(control.input.selectedOptions[0]?.disabled)control.input.value='';
+  }
+  const selected=controls.flatMap(({name,input})=>{
+   if(input.type==='checkbox')return input.checked?[name]:[];
+   return input.value&&input.value!=='Keep recipe'?[name+': '+input.value]:[];
+  });
+  summary.textContent=selected.length?selected.join(' · '):'Select your options above.';
+ }
+ for(const group of groups){
+  if(!group.options.length)continue;
+  const field=E('fieldset','builder-group');field.append(E('legend','',group.label));
+  if(group.multiple){
+   const choices=E('div','builder-checks');const inputs=[];
+   for(const option of group.options){
+    const label=E('label','builder-check'),input=E('input');input.type='checkbox';input.value=option;
+    input.onchange=()=>{if(group.max&&inputs.filter(x=>x.checked).length>group.max)input.checked=false;update()};
+    inputs.push(input);controls.push({name:option,input});label.append(input,document.createTextNode(option));choices.append(label);
+   }
+   field.append(choices);
+  }else if(group.topping){
+   const list=E('div','topping-list');
+   for(const topping of group.options){
+    const label=E('label','topping-row',topping),input=E('select');
+    input.setAttribute('aria-label',topping);
+    for(const opt of (group.halves?(group.custom?['','Whole','Left half','Right half','Extra whole']:['','Remove','Add whole','Add left half','Add right half','Extra whole']):(group.custom?['','Add','Extra']:['','Remove','Add','Extra']))){
+     const item=E('option','',opt||(group.custom?'None':'Keep recipe'));item.value=opt;input.append(item);
+    }
+    controls.push({name:topping,input});input.onchange=update;label.append(input);list.append(label);
+   }
+   field.append(list);
+  }else{
+   const input=E('select');input.setAttribute('aria-label',group.label);
+   for(const opt of [...new Set([group.value||'',...group.options])]){
+    const item=E('option','',opt||'Choose…');item.value=opt;input.append(item);
+   }
+   input.value=group.value||'';input.onchange=update;controls.push({name:group.label,input,sizeOptions:group.sizeOptions});field.append(input);
+  }
+  form.append(field);
+ }
+ d.append(E('h3','builder-title',heading),form,E('h3','builder-title','Your selections'),summary,E('p','builder-footnote','Available combinations and final prices depend on the location.'));
+ update();
+}
+async function openProduct(row,back){
+ const d=$('detail-body');d.replaceChildren();
+ if(back){const b=E('button','popup-back','‹ All items');b.type='button';b.onclick=back;d.append(b)}
+ d.append(E('h2','',row.name));const im=productPhoto(row);if(im){im.className='popup-product-photo';d.append(im)}
+ d.append(E('p','popup-price',row.price==null?'Confirm local price':'Catalog price '+money(row.price)));
+ if(row.description)d.append(E('p','',row.description));if(row.availability)d.append(E('p','builder-footnote',row.availability));
+ const groups=window.FastCasualMenus.groups(store,row,menuRows);
+ const optionsHost=E('div','product-options');d.append(optionsHost);showOptions(optionsHost,row,groups);openDetails();
+ const linked=[];
+ if(!row.id?.startsWith('studio-')){
+  try{
+   const links=await req('product_modifier_groups?'+new URLSearchParams({select:'modifier_groups(name,min_select,max_select,modifier_options(name,price_delta,sort_order))',product_id:'eq.'+row.id}));
+   for(const {modifier_groups:g} of links||[]){
+    if(!g||!g.modifier_options?.length)continue;
+    const opts=[...g.modifier_options].sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)).map(o=>o.name+(+o.price_delta>0?' (+$'+Number(o.price_delta).toFixed(2)+')':''));
+    linked.push({label:g.name,options:opts,multiple:g.max_select!==1,max:g.max_select});
+   }
+  }catch(_){}
+ }
+ if(optionsHost.isConnected&&linked.length)showOptions(optionsHost,row,linked,'Catalog options');
+
+}
+function productCard(row){
+ const b=E('button','menu-item'),w=E('div','words');b.setAttribute('aria-label',row.name+' '+displayedPrice(row));const im=productPhoto(row);if(im)b.append(im);
+ w.append(E('b','',row.name));if(store.style==='china')w.append(E('span','leader'));w.append(E('div','price',row.price==null?'Tap for options':money(row.price)));b.append(w);
+ b.onclick=()=>{if(!suppressMenuClick)openProduct(row)};return b;
+}
 function renderMenu(){const map=new Map();for(const row of menuRows){const c=row.category||'Menu';if(!map.has(c))map.set(c,[]);map.get(c).push(row)}const textOnly=!menuRows.some(r=>safePhoto(r.image_url)),china=store.style==='china';
- const compact=store.board.h<21;const per=china?(compact?4:5):textOnly?(compact?4:6):4; if(china){const order=['appetizer','soup','fried rice','lo mein','chow mein','chop suey','egg foo young','pork','chicken','beef','seafood','vegetable'];const rank=c=>{const i=order.findIndex(k=>c.toLowerCase().includes(k));return i<0?99:i}; const sorted=[...map].sort((a,b)=>rank(a[0])-rank(b[0]));map.clear();for(const [k,v] of sorted)map.set(k,v);}pages=[];for(const [cat,rs] of map)for(let i=0;i<rs.length;i+=per)pages.push({cat,rows:rs.slice(i,i+per),number:Math.floor(i/per)+1,of:Math.ceil(rs.length/per)});
+ const compact=store.board.h<21;const per=china?(compact?4:5):textOnly?(compact?4:6):4; if(china){const order=['appetizer','soup','fried rice','lo mein','chow mein','chop suey','egg foo young','pork','chicken','beef','seafood','vegetable'];const rank=c=>{const i=order.findIndex(k=>c.toLowerCase().includes(k));return i<0?99:i}; const sorted=[...map].sort((a,b)=>rank(a[0])-rank(b[0]));map.clear();for(const [k,v] of sorted)map.set(k,v);}pages=[];for(const [cat,rs] of map){
+ const pizza=/pizza/i.test(cat)&&["Domino's Pizza","Pizza Hut","Rustic Dough Works"].includes(store.name);
+ if(rs.length>=8||pizza&&rs.length>per){pages.push({cat,rows:rs,number:1,of:1,scroll:true});continue}
+ for(let i=0;i<rs.length;i+=per)pages.push({cat,rows:rs.slice(i,i+per),number:Math.floor(i/per)+1,of:Math.ceil(rs.length/per)});
+}
  const host=$('boards');host.replaceChildren();$('sections').replaceChildren();for(const cat of map.keys()){const o=E('option','',cat);o.value=cat;$('sections').append(o)};
- for(const p of pages){const board=E('section','board'+(textOnly?' text-only':'')+(china?' china':''));const head=E('div','board-heading');head.append(E('h3','',p.cat),E('span','',p.number+'/'+p.of));const grid=E('div','menu-grid'+(china?' one-col':''));for(const row of p.rows)grid.append(productCard(row));const foot=E('div','screen-footer');foot.append(E('span','',store.name.toUpperCase()),E('span','','SWIPE  ›'));board.append(head,grid,foot);host.append(board)}
+ host.classList.toggle('has-scrollable-topic',pages.some(p=>p.scroll));
+ for(const p of pages){const board=E('section','board'+(textOnly?' text-only':'')+(china?' china':'')+(p.scroll?' scrollable-topic':''));const head=E('div','board-heading');head.append(E('h3','',p.cat));
+ if(p.scroll){const all=E('button','topic-view-all','All '+p.rows.length+' ›');all.type='button';all.setAttribute('aria-label','View all '+p.cat);all.onclick=()=>{if(!suppressMenuClick)openCategory(p.cat,p.rows)};head.append(all)}else head.append(E('span','',p.number+'/'+p.of));
+ const grid=E('div','menu-grid'+(china?' one-col':''));if(p.scroll){grid.tabIndex=0;grid.setAttribute('aria-label','Scroll '+p.cat+' items');}
+ for(const row of p.rows)grid.append(productCard(row));const foot=E('div','screen-footer');foot.append(E('span','',store.name.toUpperCase()),E('span','','SWIPE  ›'));board.append(head,grid,foot);host.append(board)}
  if(!pages.length)host.append(E('div','empty-board','Loading the menu…'));current=0;jump(0,'instant')}
 function jump(i,behavior='smooth'){current=clamp(i,0,Math.max(0,pages.length-1));$('boards').scrollTo({left:current*$('boards').clientWidth,behavior});nav()}
 function nav(){$('pagecount').textContent=pages.length?(current+1)+' / '+pages.length:'—';$('prev').disabled=current<=0;$('next').disabled=current>=pages.length-1;if(pages[current])$('sections').value=pages[current].cat}
@@ -114,7 +223,7 @@ async function loadStore(id){
  ready=false;dirty=false;selected=null;baseDoc=null;baseStamp=null;baseFingerprint='';menuRows=[];pages=[];setupScene(store);$('boards').replaceChildren(E('div','empty-board','Loading actual menu…'));nav();applyDraft({people:[]});status('Loading store…');syncSave();
  const mine=store;
  try{const [rows,docs]=await Promise.all([req('products?'+new URLSearchParams({select:'id,name,description,price,image_url,category,sort_order',store_id:'eq.'+mine.id,order:'sort_order.asc.nullslast,name.asc',limit:'500'})),req('studio_designs?'+new URLSearchParams({select:'id,data,updated_at',id:'eq.store_components_'+mine.id,limit:'1'}))]);if(ticket!==rev)return;
-  menuRows=rows.filter(r=>r.name);baseDoc=docs[0]?.data||null;baseStamp=docs[0]?.updated_at||null;const remote=readDoc(baseDoc);baseFingerprint=JSON.stringify(remote);ready=true;
+  menuRows=window.FastCasualMenus.menu(store,rows.filter(r=>r.name));baseDoc=docs[0]?.data||null;baseStamp=docs[0]?.updated_at||null;const remote=readDoc(baseDoc);baseFingerprint=JSON.stringify(remote);ready=true;
   let local=null;try{local=JSON.parse(localStorage.getItem(draftKey(mine.id))||'null')}catch(e){}
   if(local?.dirty&&local.baseFingerprint===baseFingerprint){applyDraft(local.draft);dirty=true;status('Unsaved placement recovered')}
   else if(remote){applyDraft(remote);status('Saved placement loaded')}
