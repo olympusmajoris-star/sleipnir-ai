@@ -1,6 +1,6 @@
 {
   "assets/burger-bros-empty-placement.webp": {
-    "image": "assets/final-scenes-1201/burger-bros.webp",
+    "image": "assets/final-scenes-1201-height/burger-bros.webp",
     "aspect": [
       941,
       1672
@@ -9,7 +9,7 @@
       "x": 1.7,
       "y": 8.25,
       "w": 96.49,
-      "h": 20.57
+      "h": 20.51
     },
     "paper": "#fff7e6",
     "ink": "#2e211c",
@@ -64,7 +64,7 @@
     "heading": "#a23836"
   },
   "assets/dominics-deli-empty-placement.webp": {
-    "image": "assets/final-scenes-1201/dominics-deli.webp",
+    "image": "assets/final-scenes-1201-height/dominics-deli.webp",
     "aspect": [
       941,
       1672
@@ -72,72 +72,72 @@
     "board": {
       "x": 4.57,
       "y": 3.77,
-      "w": 91.07,
-      "h": 28.29
+      "w": 90.97,
+      "h": 28.17
     },
     "paper": "#252522",
     "ink": "#fff4d8",
     "heading": "#e3cfa1"
   },
   "assets/domino-s-pizza-empty-placement.webp": {
-    "image": "assets/final-scenes-1201/domino-s-pizza.webp",
+    "image": "assets/final-scenes-1201-height/domino-s-pizza.webp",
     "aspect": [
       941,
-      1671
+      1670
     ],
     "board": {
       "x": 4.46,
-      "y": 9.69,
+      "y": 9.7,
       "w": 91.29,
-      "h": 22.38
+      "h": 22.34
     },
     "paper": "#f4faff",
     "ink": "#172c48",
     "heading": "#006491"
   },
   "assets/el-pollo-colorao-empty-placement.webp": {
-    "image": "assets/final-scenes-1201/el-pollo-colorao.webp",
+    "image": "assets/final-scenes-1201-height/el-pollo-colorao.webp",
     "aspect": [
       941,
       1672
     ],
     "board": {
       "x": 1.81,
-      "y": 6.4,
-      "w": 96.39,
-      "h": 26.56
+      "y": 6.34,
+      "w": 96.28,
+      "h": 26.61
     },
     "paper": "#fff0d3",
     "ink": "#5a2618",
     "heading": "#a33120"
   },
   "assets/firehouse-subs-palm-coast-empty-placement.webp": {
-    "image": "assets/final-scenes-1201/firehouse-subs-palm-coast.webp",
+    "image": "assets/final-scenes-1201-height/firehouse-subs-palm-coast.webp",
     "aspect": [
       941,
       1672
     ],
     "board": {
       "x": 2.87,
-      "y": 5.74,
-      "w": 93.94,
-      "h": 26.2
+      "y": 5.68,
+      "w": 93.84,
+      "h": 26.26
     },
     "paper": "#242324",
     "ink": "#fff7ec",
     "heading": "#f79580"
   },
   "assets/jersey-mike-s-subs-empty-placement.webp": {
-    "image": "assets/final-scenes-1201/jersey-mike-s-subs.webp",
+    "image": "assets/final-scenes-1201-height/jersey-mike-s-subs.webp",
     "aspect": [
       941,
-      1671
+      1672
     ],
     "board": {
       "x": 3.83,
-      "y": 5.75,
-      "w": 92.45,
-      "h": 28.13
+      "y": 5.74,
+      "w": 92.35,
+      "h": 28.11
     },
     "paper": "#f6fbff",
     "ink": "#18354e",
@@ -176,7 +176,7 @@
     "heading": "#a82020"
   },
   "assets/panda-express-empty-placement.webp": {
-    "image": "assets/final-scenes-1201/panda-express.webp",
+    "image": "assets/final-scenes-1201-height/panda-express.webp",
     "aspect": [
       941,
       1671
@@ -208,7 +208,7 @@
     "heading": "#527136"
   },
   "assets/pizza-hut-empty-placement.webp": {
-    "image": "assets/final-scenes-1201/pizza-hut.webp",
+    "image": "assets/final-scenes-1201-height/pizza-hut.webp",
     "aspect": [
       941,
       1671
@@ -256,16 +256,16 @@
     "heading": "#875038"
   },
   "assets/scoops-subs-empty-placement.webp": {
-    "image": "assets/final-scenes-1201/scoops-subs.webp",
+    "image": "assets/final-scenes-1201-height/scoops-subs.webp",
     "aspect": [
       981,
       1602
     ],
     "board": {
       "x": 3.36,
-      "y": 10.11,
+      "y": 10.05,
       "w": 93.27,
-      "h": 24.47
+      "h": 24.53
     },
     "paper": "#ecfaff",
     "ink": "#244453",

@@ -286,7 +286,7 @@ $('boards').addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.but
 $('boards').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();jump(current+(e.key==='ArrowRight'?1:-1))}});
 $('back').onclick=()=>{if(window.parent!==window&&window.parent.SleipnirCounterWorkspace)window.parent.SleipnirCounterWorkspace.close();else location.href='../raven-studio-1119.html'};
 new ResizeObserver(()=>{if(pages.length)jump(current,'instant')}).observe($('boards'));
-Promise.all([fetch('placement-roster.json?v=2').then(r=>{if(!r.ok)throw Error('Could not load store profiles');return r.json()}),fetch('people-gallery.json?v=5').then(r=>{if(!r.ok)throw Error('Could not load gallery');return r.json()}),fetch('final-scenes.json?v=1').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([stores,people,finals])=>{
+Promise.all([fetch('placement-roster.json?v=2').then(r=>{if(!r.ok)throw Error('Could not load store profiles');return r.json()}),fetch('people-gallery.json?v=5').then(r=>{if(!r.ok)throw Error('Could not load gallery');return r.json()}),fetch('final-scenes.json?v=2').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([stores,people,finals])=>{
  finalScenes=finals;
  roster=stores;figures=people;figureMap=new Map(people.map(f=>[f.id,f]));$('store').replaceChildren(...roster.map(s=>{const o=E('option','',s.name+(s.scene?'':' · scene pending'));o.value=s.id;return o}));renderGallery();loadStore(new URLSearchParams(location.search).get('store')||SID)
 }).catch(e=>status(e.message,true));
