@@ -70,15 +70,21 @@
     "design": "Brushed metal and wood, dark red accents, glass sneeze guard and visible ingredient line; clean black/cream digital boards. Verify location before final.",
     "source": "https://locations.chipotle.com/fl/palm-coast",
     "accent": "#a53228",
-    "paper": "#f7f2e8",
-    "scene": null,
+    "paper": "#f5eddc",
+    "scene": "assets/chipotle-mexican-grill-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 3.0,
+      "y": 16.9,
+      "w": 94,
+      "h": 14.6
     },
-    "floor": 0.76
+    "floor": 0.787,
+    "menuTheme": {
+      "ink": "#35251d",
+      "heading": "#a32b25",
+      "typography": "bold",
+      "rule": "stripe"
+    }
   },
   {
     "id": "e70b08e2-75f7-480f-ac14-2bc70f6abdbc",
@@ -90,15 +96,21 @@
     "design": "Compact takeout counter with warm oak and ivory finishes, bamboo steamers, stainless kitchen pass and understated warm lighting; text-only menus.",
     "source": "https://www.dimsumexpressfl.com/",
     "accent": "#a23836",
-    "paper": "#fff5e5",
-    "scene": null,
+    "paper": "#fff3df",
+    "scene": "assets/dim-sum-express-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 4,
+      "y": 14.6,
+      "w": 90.8,
+      "h": 19.1
     },
-    "floor": 0.76
+    "floor": 0.8,
+    "menuTheme": {
+      "ink": "#33231b",
+      "heading": "#a23836",
+      "typography": "serif",
+      "rule": "line"
+    }
   },
   {
     "id": "282f9564-1b1d-4cb8-9c2e-ba9c962a1ef7",
@@ -110,15 +122,21 @@
     "design": "Neighborhood deli with wood and tile counter, chilled display, daylight, practical chalkboard-inspired digital typography. Text-only menus.",
     "source": "https://www.visitflagler.com/listing/dominics-deli-%26-eatery/270299/",
     "accent": "#54412f",
-    "paper": "#faf0d8",
-    "scene": null,
+    "paper": "#252522",
+    "scene": "assets/dominics-deli-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 5,
+      "y": 12.0,
+      "w": 91.9,
+      "h": 19.6
     },
-    "floor": 0.76
+    "floor": 0.76,
+    "menuTheme": {
+      "ink": "#fff4d8",
+      "heading": "#e3cfa1",
+      "typography": "serif",
+      "rule": "chalk"
+    }
   },
   {
     "id": "72b8b162-6795-439b-bf29-634ad5f839ab",
@@ -130,15 +148,21 @@
     "design": "Compact pickup counter, recognizable red/blue accents, pizza boxes, clean preparation station and large simple menu screens.",
     "source": "https://pizza.dominos.com/florida/palm-coast",
     "accent": "#006491",
-    "paper": "#f5fbff",
-    "scene": null,
+    "paper": "#f4faff",
+    "scene": "assets/domino-s-pizza-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 4,
+      "y": 16.4,
+      "w": 92.5,
+      "h": 15.0
     },
-    "floor": 0.76
+    "floor": 0.795,
+    "menuTheme": {
+      "ink": "#172c48",
+      "heading": "#006491",
+      "typography": "bold",
+      "rule": "stripe"
+    }
   },
   {
     "id": "019a74b8-78c9-495b-9212-20da3f0d54eb",
@@ -150,15 +174,21 @@
     "design": "Warm, friendly small eatery, stainless hot-food pass or warming case, red and tropical warm accents, practical counter and text-only category boards.",
     "source": "https://www.observerlocalnews.com/news/2023/sep/11/el-pollo-colorao-puerto-rican-eatery-adds-eat-in-dining-room/",
     "accent": "#b93427",
-    "paper": "#fff0d6",
-    "scene": null,
+    "paper": "#fff0d3",
+    "scene": "assets/el-pollo-colorao-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 0.7,
+      "y": 13.6,
+      "w": 98.6,
+      "h": 16.6
     },
-    "floor": 0.76
+    "floor": 0.766,
+    "menuTheme": {
+      "ink": "#5a2618",
+      "heading": "#a33120",
+      "typography": "serif",
+      "rule": "line"
+    }
   },
   {
     "id": "fb570030-97cf-4b46-b426-9974796adb06",
@@ -170,15 +200,21 @@
     "design": "Firehouse-inspired red/black accents, brick and tile textures, hot-sub prep counter, pickup shelf and fire-service visual cues; distinct bold overhead menu style.",
     "source": "https://thebeachsideresident.com/place/firehouse-subs-palm-coast",
     "accent": "#b81b25",
-    "paper": "#fff5e8",
-    "scene": null,
+    "paper": "#242324",
+    "scene": "assets/firehouse-subs-palm-coast-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 3.8,
+      "y": 14.7,
+      "w": 93.6,
+      "h": 17.3
     },
-    "floor": 0.76
+    "floor": 0.765,
+    "menuTheme": {
+      "ink": "#fff7ec",
+      "heading": "#f79580",
+      "typography": "bold",
+      "rule": "stripe"
+    }
   },
   {
     "id": "b47563fd-d29f-4982-a105-ae3ed317a85f",
@@ -190,15 +226,21 @@
     "design": "Ocean-blue and red accents, deli slicer, glass cold-prep line, fresh bread and clean white boards; coastal sandwich-shop atmosphere.",
     "source": "https://www.jerseymikes.com/13228/palm-coast-fl",
     "accent": "#006ba6",
-    "paper": "#f3fbff",
-    "scene": null,
+    "paper": "#f6fbff",
+    "scene": "assets/jersey-mike-s-subs-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 4,
+      "y": 15.7,
+      "w": 91.6,
+      "h": 17.5
     },
-    "floor": 0.76
+    "floor": 0.765,
+    "menuTheme": {
+      "ink": "#18354e",
+      "heading": "#176995",
+      "typography": "condensed",
+      "rule": "stripe"
+    }
   },
   {
     "id": "8f6550fd-4bcc-4f4e-9b42-dfd1297a257b",
@@ -210,15 +252,21 @@
     "design": "Small neighborhood Italian deli-bistro feel, warm timber, light brick or tile, Italian-inspired restrained accents, glass deli counter; text-only boards.",
     "source": "https://www.jpsitalianamericanbistro.com/home",
     "accent": "#316347",
-    "paper": "#fff4db",
-    "scene": null,
+    "paper": "#fff2d7",
+    "scene": "assets/jp-s-italian-american-bistro-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 4.6,
+      "y": 15.6,
+      "w": 91.8,
+      "h": 18.5
     },
-    "floor": 0.76
+    "floor": 0.768,
+    "menuTheme": {
+      "ink": "#393323",
+      "heading": "#316347",
+      "typography": "serif",
+      "rule": "line"
+    }
   },
   {
     "id": "9ad1500e-886a-42db-9523-9813862f1fcf",
@@ -230,15 +278,22 @@
     "design": "Practical modest strip-mall takeout counter, deep red with cream and black details, visible kitchen pass, dense but legible text-only menu panels.",
     "source": "https://www.restaurantji.com/fl/palm-coast/king-palace-/",
     "accent": "#8d252b",
-    "paper": "#fff3d9",
-    "scene": null,
+    "paper": "#fff6de",
+    "scene": "assets/king-palace-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 4,
+      "y": 14.3,
+      "w": 92,
+      "h": 17.2
     },
-    "floor": 0.76
+    "floor": 0.755,
+    "menuTheme": {
+      "ink": "#231a12",
+      "heading": "#a82020",
+      "typography": "condensed",
+      "rule": "chinese"
+    },
+    "style": "china"
   },
   {
     "id": "3eb517cb-1328-4e94-a73e-68ed48398c7d",
@@ -250,15 +305,21 @@
     "design": "Signature red/black accents, stainless hot-food line and glass sneeze guard, bright overhead category screens with available food photos.",
     "source": "https://www.pandaexpress.com/locations/fl/palm-coast/1680",
     "accent": "#c1272d",
-    "paper": "#fff6e6",
-    "scene": null,
+    "paper": "#fffafa",
+    "scene": "assets/panda-express-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 4.0,
+      "y": 18,
+      "w": 92,
+      "h": 15.8
     },
-    "floor": 0.76
+    "floor": 0.78,
+    "menuTheme": {
+      "ink": "#272321",
+      "heading": "#b8202d",
+      "typography": "bold",
+      "rule": "stripe"
+    }
   },
   {
     "id": "86a231cb-1138-44f0-877e-7c9e002523db",
@@ -266,19 +327,25 @@
     "address": "5880 FL-100, Palm Coast, FL 32164",
     "product_count": 70,
     "photo_count": 2,
-    "description": "Bakery-caf\u00e9 in Town Center with soups, sandwiches, salads and bakery products.",
-    "design": "Warm caf\u00e9 wood, muted green and cream, bakery display and pickup shelf, inviting lighting. Use text where the catalog has no photo.",
+    "description": "Bakery-café in Town Center with soups, sandwiches, salads and bakery products.",
+    "design": "Warm café wood, muted green and cream, bakery display and pickup shelf, inviting lighting. Use text where the catalog has no photo.",
     "source": "https://www.panerabread.com/content/panerabread_com/en-us/cafe/locations/fl/palm-coast/5880-state-route-100",
     "accent": "#527136",
-    "paper": "#faf4e4",
-    "scene": null,
+    "paper": "#f9f0dd",
+    "scene": "assets/panera-bread-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 5.0,
+      "y": 14.5,
+      "w": 89.8,
+      "h": 18.9
     },
-    "floor": 0.76
+    "floor": 0.732,
+    "menuTheme": {
+      "ink": "#3d392f",
+      "heading": "#527136",
+      "typography": "serif",
+      "rule": "line"
+    }
   },
   {
     "id": "1a7783b9-8401-4775-a636-00ee9ce794cc",
@@ -290,15 +357,21 @@
     "design": "Compact service counter, red and black brand cues, stacked pizza boxes, oven and pickup area, clear bright digital displays.",
     "source": "https://locations.pizzahut.com/fl/palm-coast/1475-palm-coast-pky-nw",
     "accent": "#b3202b",
-    "paper": "#fff7e8",
-    "scene": null,
+    "paper": "#222426",
+    "scene": "assets/pizza-hut-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 4.0,
+      "y": 16.8,
+      "w": 92.1,
+      "h": 17
     },
-    "floor": 0.76
+    "floor": 0.759,
+    "menuTheme": {
+      "ink": "#fff3e8",
+      "heading": "#ff9c8b",
+      "typography": "bold",
+      "rule": "stripe"
+    }
   },
   {
     "id": "a05ff3fe-1a45-4f6d-a1e5-170094f9b3e7",
@@ -306,19 +379,25 @@
     "address": "1290 Belle Terre Pkwy, Palm Coast, FL 32164",
     "product_count": 56,
     "photo_count": 0,
-    "description": "Local meal-prep and dine-in service inside the Southern Recreation Center, confirmed by the establishment\u2019s site.",
-    "design": "Bright clean recreation-center caf\u00e9, health-focused counter, refrigerated meal containers, smoothie service, fresh light materials and text-only boards.",
+    "description": "Local meal-prep and dine-in service inside the Southern Recreation Center, confirmed by the establishment’s site.",
+    "design": "Bright clean recreation-center café, health-focused counter, refrigerated meal containers, smoothie service, fresh light materials and text-only boards.",
     "source": "https://www.redefinedfoodco.com/",
     "accent": "#477857",
-    "paper": "#f3f8ed",
-    "scene": null,
+    "paper": "#f1f5e9",
+    "scene": "assets/redefined-food-co-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 4.6,
+      "y": 13.4,
+      "w": 90.8,
+      "h": 18.6
     },
-    "floor": 0.76
+    "floor": 0.752,
+    "menuTheme": {
+      "ink": "#293b2c",
+      "heading": "#477857",
+      "typography": "condensed",
+      "rule": "line"
+    }
   },
   {
     "id": "89e20d57-c44e-4718-9ebc-1bf671f3955d",
@@ -330,15 +409,21 @@
     "design": "Rustic artisan bakery-pizzeria, warm brick and timber, pizza oven/preparation pass, local cozy feel, restrained text-only menu boards.",
     "source": "https://rusticdoughworks.com/palm-coast",
     "accent": "#875038",
-    "paper": "#fff4e2",
-    "scene": null,
+    "paper": "#fff0d6",
+    "scene": "assets/rustic-dough-works-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 4,
+      "y": 13.0,
+      "w": 93,
+      "h": 18.1
     },
-    "floor": 0.76
+    "floor": 0.771,
+    "menuTheme": {
+      "ink": "#3e2917",
+      "heading": "#875038",
+      "typography": "serif",
+      "rule": "line"
+    }
   },
   {
     "id": "cd4abecc-d151-420f-bcfa-7479edd2c0a9",
@@ -350,15 +435,21 @@
     "design": "Casual deli and ice-cream counter combination, chilled display, bright cheerful but restrained colors, clear separate food and dessert categories; text-only.",
     "source": "https://flaglerrestaurants.com/restaurant-id-608-scoops-and-subs",
     "accent": "#387d9b",
-    "paper": "#f0f9ff",
-    "scene": null,
+    "paper": "#ecfaff",
+    "scene": "assets/scoops-subs-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 4,
+      "y": 17.7,
+      "w": 92,
+      "h": 16.0
     },
-    "floor": 0.76
+    "floor": 0.78,
+    "menuTheme": {
+      "ink": "#244453",
+      "heading": "#387d9b",
+      "typography": "bold",
+      "rule": "line"
+    }
   },
   {
     "id": "5e3bd22e-d702-4752-b07a-5ead492d7764",
@@ -370,14 +461,20 @@
     "design": "Independent espresso bar, warm wood, black coffee equipment, pastry case and warm ambient lighting, cozy text-only drink and food boards.",
     "source": "https://thejackedupbean.coffee/menu/",
     "accent": "#63422d",
-    "paper": "#faf0de",
-    "scene": null,
+    "paper": "#252322",
+    "scene": "assets/the-jacked-up-bean-empty-placement.webp",
     "board": {
-      "x": 2,
-      "y": 5,
-      "w": 96,
-      "h": 27
+      "x": 4.6,
+      "y": 16.0,
+      "w": 91.2,
+      "h": 17.6
     },
-    "floor": 0.76
+    "floor": 0.763,
+    "menuTheme": {
+      "ink": "#fff0d4",
+      "heading": "#dfbb86",
+      "typography": "serif",
+      "rule": "chalk"
+    }
   }
 ]
