@@ -1,4 +1,4 @@
-/* Placement Studio: fixed phone frame, 81 numbered people, actual catalog,
+/* Placement Studio: fixed phone frame, numbered people, actual catalog,
  * independently saved per-store drafts. No customer-facing release changes. */
 (()=>{'use strict';
 const $=id=>document.getElementById(id), E=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!==undefined)e.textContent=txt;return e};
@@ -92,7 +92,7 @@ $('boards').addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.but
 $('boards').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();jump(current+(e.key==='ArrowRight'?1:-1))}});
 $('back').onclick=()=>{if(window.parent!==window&&window.parent.SleipnirCounterWorkspace)window.parent.SleipnirCounterWorkspace.close();else location.href='../raven-studio-1119.html'};
 new ResizeObserver(()=>{if(pages.length)jump(current,'instant')}).observe($('boards'));
-Promise.all([fetch('placement-roster.json?v=2').then(r=>{if(!r.ok)throw Error('Could not load store profiles');return r.json()}),fetch('people-gallery.json?v=3').then(r=>{if(!r.ok)throw Error('Could not load gallery');return r.json()})]).then(([stores,people])=>{
+Promise.all([fetch('placement-roster.json?v=2').then(r=>{if(!r.ok)throw Error('Could not load store profiles');return r.json()}),fetch('people-gallery.json?v=4').then(r=>{if(!r.ok)throw Error('Could not load gallery');return r.json()})]).then(([stores,people])=>{
  roster=stores;figures=people;figureMap=new Map(people.map(f=>[f.id,f]));$('store').replaceChildren(...roster.map(s=>{const o=E('option','',s.name+(s.scene?'':' · scene pending'));o.value=s.id;return o}));renderGallery();loadStore(new URLSearchParams(location.search).get('store')||SID)
 }).catch(e=>status(e.message,true));
 })();
