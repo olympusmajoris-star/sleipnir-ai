@@ -3,14 +3,28 @@
 (function(root){
 'use strict';
 const IDS=['home','swap','messages','track','share'];
-const META={home:['Home','ᛟ','Othala'],swap:['Swap','ᚷ','Gebo'],messages:['Messages','ᚨ','Ansuz'],track:['Track','ᚱ','Raidho'],share:['Share','ᚹ','Wunjo']};
+const META={home:['Home','ᛟ','Othala'],swap:['Birka','✣','Birka trade seal'],messages:['Messages','ᚨ','Ansuz'],track:['Track','ᚱ','Raidho'],share:['Share','ᚹ','Wunjo']};
 const PATHS={
  home:[[-.34,.02,0,-.43],[0,-.43,.34,.02],[.34,.02,0,.35],[0,.35,-.34,.02],[0,.35,.23,.57],[0,.35,-.23,.57]],
- swap:[[-.34,-.43,.34,.43],[.34,-.43,-.34,.43]],
+ // Birka: a circular trade seal, with four flared arms and four dots.
+ // Uses the same original rock, relief grooves, and cyan emission as the other runes.
+ swap:birkaPaths(),
  messages:[[-.25,-.48,-.25,.48],[-.25,-.48,.34,-.12],[-.25,-.12,.34,.24]],
  track:[[-.3,-.48,-.3,.48],[-.3,-.48,.26,-.3],[.26,-.3,.26,-.02],[.26,-.02,-.3,.12],[-.3,.12,.34,.48]],
  share:[[-.28,-.48,-.28,.48],[-.28,-.48,.3,-.22],[.3,-.22,-.28,.08]]
 };
+function birkaPaths(){
+ const lines=[];
+ const poly=(points)=>{for(let i=1;i<points.length;i++)lines.push([...points[i-1],...points[i]]);};
+ const circle=(cx,cy,rad,n)=>poly(Array.from({length:n+1},(_,i)=>[cx+rad*Math.cos(i*2*Math.PI/n),cy+rad*Math.sin(i*2*Math.PI/n)]));
+ circle(0,0,.55,32);
+ for(let i=0;i<4;i++){
+  const a=i*Math.PI/2,c=Math.cos(a),s=Math.sin(a),rotate=([x,y])=>[x*c-y*s,x*s+y*c];
+  poly([[0,0],[0,-.37],[-.12,-.41],[.12,-.41],[0,-.37]].map(rotate));
+ }
+ for(const sx of [-1,1])for(const sy of [-1,1])circle(sx*.24,sy*.24,.015,6);
+ return lines;
+}
 // The Raven is a carved, editable mark, using the same groove/emission layers
 // as the runes. Curves follow the chosen spread-wing bird, without its border.
 function ravenPaths(){
