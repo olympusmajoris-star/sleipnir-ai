@@ -236,7 +236,7 @@ function groups() { return [...new Set(cur.SPEC.map(s => s.group))]; }
 const AREAS = ['Home', 'Shopping', 'Asgard', 'Valkyries', 'Business', 'Account'];
 const SHARED_PART = 'Rocks & background';
 const isShared = g => g === 'Background' || g === 'Rock row' || / rock$/.test(g);
-const store = type => () => { if (type === 'sit_down' && window.SleipnirDiningWorkspace) window.SleipnirDiningWorkspace.open(); else if (window.SleipnirStoreWorkspace) window.SleipnirStoreWorkspace.open(type); else K.status('The store editor is not loaded on this page.'); };
+const store = type => () => { if (type === 'fast_casual' && window.SleipnirCounterWorkspace) window.SleipnirCounterWorkspace.open(); else if (type === 'sit_down' && window.SleipnirDiningWorkspace) window.SleipnirDiningWorkspace.open(); else if (window.SleipnirStoreWorkspace) window.SleipnirStoreWorkspace.open(type); else K.status('The store editor is not loaded on this page.'); };
 const ext = (title, url) => () => { $('extTitle').textContent = title; const u = new URL(url, location.href); u.searchParams.set('embed', '1'); $('extFrame').src = u.href; if (!$('extDlg').open) $('extDlg').showModal(); K.previewCovered = true; };
 const click = (id, why) => () => { const b = $(id); if (b) b.click(); else K.status(why); };
 const PAGES = {

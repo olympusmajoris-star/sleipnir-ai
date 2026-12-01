@@ -1,0 +1,383 @@
+[
+  {
+    "id": "daf5b3e3-d19d-4409-ae9f-e6e499bce227",
+    "name": "Subway",
+    "address": "1230 Palm Coast Pkwy SW, Palm Coast, FL 32164",
+    "product_count": 100,
+    "photo_count": 99,
+    "description": "Sandwiches tailored along a glass-front prep line; user-supplied footage is the primary interior reference.",
+    "design": "Clean cream wall, overhead illuminated screens, green and yellow accents, stainless ingredient wells and wood counter; employee making a sandwich.",
+    "source": "https://restaurants.subway.com/united-states/fl/palm-coast/1230-palm-coast-parkway",
+    "accent": "#00843d",
+    "paper": "#effaff",
+    "scene": "assets/subway-empty-placement.webp",
+    "board": {
+      "x": 2.47,
+      "y": 4.95,
+      "w": 95.1,
+      "h": 25
+    },
+    "floor": 0.81
+  },
+  {
+    "id": "30dd81a7-bb35-4d97-bb37-51291524312c",
+    "name": "Burger Bros PC",
+    "address": "1475 Palm Coast Pkwy NW #102, Palm Coast, FL 32137",
+    "product_count": 45,
+    "photo_count": 0,
+    "description": "Family-run specialty burger restaurant, with burgers and hand-dipped shakes. Local opening coverage shows red-and-white signage and a contemporary dining area.",
+    "design": "Warm oak and black counter, compact open kitchen and griddle, red/white accents, pendant lighting and understated framed art. Text-only digital boards.",
+    "source": "https://www.burgerbrospc.com/",
+    "accent": "#b72726",
+    "paper": "#fff7e6",
+    "scene": "assets/burger-bros-empty-placement.webp",
+    "board": {
+      "x": 1,
+      "y": 5.5,
+      "w": 98,
+      "h": 24
+    },
+    "floor": 0.74
+  },
+  {
+    "id": "7fa8bc01-81ca-4f96-8799-ec93128a5196",
+    "name": "China One Restaurant",
+    "address": "1220 Palm Coast Pkwy SW, Palm Coast, FL 32137",
+    "product_count": 200,
+    "photo_count": 0,
+    "description": "Your original China One board was recovered: cream illuminated panels, bold red uppercase headings and prices, black condensed item names, dotted leader lines; the old phone scene had wok steam, stacked takeout containers and red decorations.",
+    "design": "Preserve the approved old board style, rebuild the photo as a clear phone-sized counter stage, then use live items and prices. No invented food images. The reference is historical only; do not copy its old prices.",
+    "source": "https://www.chinaonepalmcoast.com/",
+    "accent": "#c4161b",
+    "paper": "#fdf8e8",
+    "scene": "assets/china-one-empty-placement.webp",
+    "board": {
+      "x": 2,
+      "y": 5.5,
+      "w": 96,
+      "h": 24.5
+    },
+    "floor": 0.81,
+    "style": "china"
+  },
+  {
+    "id": "0cf51aa1-a6ce-40e4-bf46-77dce0cf8fc2",
+    "name": "Chipotle Mexican Grill",
+    "address": "5210 E Highway 100, Palm Coast, FL 32164",
+    "product_count": 27,
+    "photo_count": 11,
+    "description": "Fast-casual burritos, bowls and quesadillas made along an ingredient line; official listing shows two Palm Coast locations, and the catalog address needs branch verification.",
+    "design": "Brushed metal and wood, dark red accents, glass sneeze guard and visible ingredient line; clean black/cream digital boards. Verify location before final.",
+    "source": "https://locations.chipotle.com/fl/palm-coast",
+    "accent": "#a53228",
+    "paper": "#f7f2e8",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "e70b08e2-75f7-480f-ac14-2bc70f6abdbc",
+    "name": "Dim Sum Express",
+    "address": "160 Cypress Point Pkwy Ste A106, Palm Coast, FL 32164",
+    "product_count": 59,
+    "photo_count": 0,
+    "description": "Local Chinese dim sum restaurant in City Market Place.",
+    "design": "Compact takeout counter with warm oak and ivory finishes, bamboo steamers, stainless kitchen pass and understated warm lighting; text-only menus.",
+    "source": "https://www.dimsumexpressfl.com/",
+    "accent": "#a23836",
+    "paper": "#fff5e5",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "282f9564-1b1d-4cb8-9c2e-ba9c962a1ef7",
+    "name": "Dominics Deli",
+    "address": "160 Cypress Point Pkwy, Palm Coast, FL 32164",
+    "product_count": 101,
+    "photo_count": 0,
+    "description": "Locally established deli and eatery, known for breakfast, sandwiches, soups and salads; a local visitor source describes bright natural light.",
+    "design": "Neighborhood deli with wood and tile counter, chilled display, daylight, practical chalkboard-inspired digital typography. Text-only menus.",
+    "source": "https://www.visitflagler.com/listing/dominics-deli-%26-eatery/270299/",
+    "accent": "#54412f",
+    "paper": "#faf0d8",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "72b8b162-6795-439b-bf29-634ad5f839ab",
+    "name": "Domino's Pizza",
+    "address": "4984 Belle Terre Pkwy, Palm Coast, FL 32137",
+    "product_count": 37,
+    "photo_count": 37,
+    "description": "Delivery and carryout pizza chain; official Palm Coast location list differs from stored catalog address, so verify the branch before final.",
+    "design": "Compact pickup counter, recognizable red/blue accents, pizza boxes, clean preparation station and large simple menu screens.",
+    "source": "https://pizza.dominos.com/florida/palm-coast",
+    "accent": "#006491",
+    "paper": "#f5fbff",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "019a74b8-78c9-495b-9212-20da3f0d54eb",
+    "name": "El Pollo Colorao",
+    "address": "227 St Joe Plaza Dr, Palm Coast, FL 32164",
+    "product_count": 53,
+    "photo_count": 0,
+    "description": "Puerto Rican eatery with counter service and an added eat-in dining area documented by the Palm Coast Observer.",
+    "design": "Warm, friendly small eatery, stainless hot-food pass or warming case, red and tropical warm accents, practical counter and text-only category boards.",
+    "source": "https://www.observerlocalnews.com/news/2023/sep/11/el-pollo-colorao-puerto-rican-eatery-adds-eat-in-dining-room/",
+    "accent": "#b93427",
+    "paper": "#fff0d6",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "fb570030-97cf-4b46-b426-9974796adb06",
+    "name": "Firehouse Subs Palm Coast",
+    "address": "1475 Palm Coast Pkwy NW #101, Palm Coast, FL 32137",
+    "product_count": 56,
+    "photo_count": 56,
+    "description": "Hot specialty subs and sandwich orders at the Palm Coast Parkway Plaza location.",
+    "design": "Firehouse-inspired red/black accents, brick and tile textures, hot-sub prep counter, pickup shelf and fire-service visual cues; distinct bold overhead menu style.",
+    "source": "https://thebeachsideresident.com/place/firehouse-subs-palm-coast",
+    "accent": "#b81b25",
+    "paper": "#fff5e8",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "b47563fd-d29f-4982-a105-ae3ed317a85f",
+    "name": "Jersey Mike's Subs",
+    "address": "800 Belle Terre Pkwy, Palm Coast, FL 32164",
+    "product_count": 23,
+    "photo_count": 23,
+    "description": "Made-to-order subs with meats and cheese sliced in front of the customer; official store location details should be matched before final.",
+    "design": "Ocean-blue and red accents, deli slicer, glass cold-prep line, fresh bread and clean white boards; coastal sandwich-shop atmosphere.",
+    "source": "https://www.jerseymikes.com/13228/palm-coast-fl",
+    "accent": "#006ba6",
+    "paper": "#f3fbff",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "8f6550fd-4bcc-4f4e-9b42-dfd1297a257b",
+    "name": "JP's Italian American Bistro",
+    "address": "5 Utility Dr #19, Palm Coast, FL 32137",
+    "product_count": 60,
+    "photo_count": 0,
+    "description": "Local Italian-American bistro at Utility Drive specializing in heroes, hot sandwiches and pasta.",
+    "design": "Small neighborhood Italian deli-bistro feel, warm timber, light brick or tile, Italian-inspired restrained accents, glass deli counter; text-only boards.",
+    "source": "https://www.jpsitalianamericanbistro.com/home",
+    "accent": "#316347",
+    "paper": "#fff4db",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "9ad1500e-886a-42db-9523-9813862f1fcf",
+    "name": "King Palace",
+    "address": "515 Palm Coast Pkwy SW Ste 19, Palm Coast, FL 32137",
+    "product_count": 184,
+    "photo_count": 0,
+    "description": "Local Chinese takeout shop on Palm Coast Parkway SW, with combination platters and luncheon specials.",
+    "design": "Practical modest strip-mall takeout counter, deep red with cream and black details, visible kitchen pass, dense but legible text-only menu panels.",
+    "source": "https://www.restaurantji.com/fl/palm-coast/king-palace-/",
+    "accent": "#8d252b",
+    "paper": "#fff3d9",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "3eb517cb-1328-4e94-a73e-68ed48398c7d",
+    "name": "Panda Express",
+    "address": "5234 FL-100 #110, Palm Coast, FL 32164",
+    "product_count": 74,
+    "photo_count": 67,
+    "description": "American Chinese fast-casual branch at Hwy 100 and Belle Terre, featuring bowls, plates, and multiple cooked entrees.",
+    "design": "Signature red/black accents, stainless hot-food line and glass sneeze guard, bright overhead category screens with available food photos.",
+    "source": "https://www.pandaexpress.com/locations/fl/palm-coast/1680",
+    "accent": "#c1272d",
+    "paper": "#fff6e6",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "86a231cb-1138-44f0-877e-7c9e002523db",
+    "name": "Panera Bread",
+    "address": "5880 FL-100, Palm Coast, FL 32164",
+    "product_count": 70,
+    "photo_count": 2,
+    "description": "Bakery-caf\u00e9 in Town Center with soups, sandwiches, salads and bakery products.",
+    "design": "Warm caf\u00e9 wood, muted green and cream, bakery display and pickup shelf, inviting lighting. Use text where the catalog has no photo.",
+    "source": "https://www.panerabread.com/content/panerabread_com/en-us/cafe/locations/fl/palm-coast/5880-state-route-100",
+    "accent": "#527136",
+    "paper": "#faf4e4",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "1a7783b9-8401-4775-a636-00ee9ce794cc",
+    "name": "Pizza Hut",
+    "address": "1475 Palm Coast Pkwy NW Suite 110, Palm Coast, FL 32137",
+    "product_count": 24,
+    "photo_count": 13,
+    "description": "Pizza carryout location at 1475 Palm Coast Parkway NW, Suite 110, confirmed on official location page.",
+    "design": "Compact service counter, red and black brand cues, stacked pizza boxes, oven and pickup area, clear bright digital displays.",
+    "source": "https://locations.pizzahut.com/fl/palm-coast/1475-palm-coast-pky-nw",
+    "accent": "#b3202b",
+    "paper": "#fff7e8",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "a05ff3fe-1a45-4f6d-a1e5-170094f9b3e7",
+    "name": "Redefined Food Co",
+    "address": "1290 Belle Terre Pkwy, Palm Coast, FL 32164",
+    "product_count": 56,
+    "photo_count": 0,
+    "description": "Local meal-prep and dine-in service inside the Southern Recreation Center, confirmed by the establishment\u2019s site.",
+    "design": "Bright clean recreation-center caf\u00e9, health-focused counter, refrigerated meal containers, smoothie service, fresh light materials and text-only boards.",
+    "source": "https://www.redefinedfoodco.com/",
+    "accent": "#477857",
+    "paper": "#f3f8ed",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "89e20d57-c44e-4718-9ebc-1bf671f3955d",
+    "name": "Rustic Dough Works",
+    "address": "160 Cypress Point Pkwy Ste D101, Palm Coast, FL 32164",
+    "product_count": 123,
+    "photo_count": 0,
+    "description": "Compact neighborhood Italian restaurant in City Market Place with limited seating, sourdough pizza and breakfast/lunch/dinner offerings.",
+    "design": "Rustic artisan bakery-pizzeria, warm brick and timber, pizza oven/preparation pass, local cozy feel, restrained text-only menu boards.",
+    "source": "https://rusticdoughworks.com/palm-coast",
+    "accent": "#875038",
+    "paper": "#fff4e2",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "cd4abecc-d151-420f-bcfa-7479edd2c0a9",
+    "name": "Scoops & Subs",
+    "address": "223 St Joe Plaza Dr, Palm Coast, FL 32164",
+    "product_count": 41,
+    "photo_count": 0,
+    "description": "Small sub and ice cream shop on St Joe Plaza Drive, featuring hearty subs, shakes and desserts.",
+    "design": "Casual deli and ice-cream counter combination, chilled display, bright cheerful but restrained colors, clear separate food and dessert categories; text-only.",
+    "source": "https://flaglerrestaurants.com/restaurant-id-608-scoops-and-subs",
+    "accent": "#387d9b",
+    "paper": "#f0f9ff",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  },
+  {
+    "id": "5e3bd22e-d702-4752-b07a-5ead492d7764",
+    "name": "The Jacked Up Bean",
+    "address": "222 St Joe Plaza Dr, Palm Coast, FL 32164",
+    "product_count": 57,
+    "photo_count": 0,
+    "description": "Local coffee shop at St Joe Plaza offering specialty drinks, breakfast, and pastry items.",
+    "design": "Independent espresso bar, warm wood, black coffee equipment, pastry case and warm ambient lighting, cozy text-only drink and food boards.",
+    "source": "https://thejackedupbean.coffee/menu/",
+    "accent": "#63422d",
+    "paper": "#faf0de",
+    "scene": null,
+    "board": {
+      "x": 2,
+      "y": 5,
+      "w": 96,
+      "h": 27
+    },
+    "floor": 0.76
+  }
+]

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fast casual · People placement</title>
+<link rel="stylesheet" href="counter.css?v=1"><link rel="stylesheet" href="placement.css?v=1">
+<script src="../studio-transfer-config.js"></script><script defer src="placement.js?v=1"></script></head>
+<body class="placement-studio">
+<header class="mast"><div><h1>Palm Coast · Fast casual</h1><p>People placement · Studio drafts only</p></div><div class="savebar"><span id="status" role="status">Loading…</span><button id="save" class="save" disabled>Save placement</button></div></header>
+<main class="place-workspace">
+  <section class="stage" aria-label="Phone sized placement preview">
+    <div class="device place-device">
+      <div class="phone-head" id="phonehead"><button id="back" class="back" aria-label="Back to Studio">‹</button><span id="phonename">BURGER BROS</span><span class="head-right">PALM COAST</span></div>
+      <div class="counter place-counter" id="stage">
+        <img id="scene" class="room" alt="Draft restaurant interior">
+        <div id="pending" class="pending-guide" hidden><div class="guide-counter">COUNTER POSITION GUIDE</div><div class="guide-floor">Scene pending · layout only</div></div>
+        <div class="board-bezel" id="bezel"><div id="boards" class="boards" aria-label="Swipeable overhead menu" tabindex="0"></div></div>
+        <div id="peopleLayer" class="people-layer" role="group" aria-label="Placed people"></div>
+      </div>
+      <div class="phone-foot"><button id="prev" aria-label="Previous menu board">‹</button><select id="sections" aria-label="Menu category"></select><span id="pagecount">—</span><button id="next" aria-label="Next menu board">›</button></div>
+    </div>
+    <p class="stage-note">Drag the numbered figures by their feet. The menu and the photo never stretch. Figures are positioning references, not final renders.</p>
+  </section>
+  <aside class="inspector">
+    <div class="store-head"><label for="store" class="eyebrow">RESTAURANT · PALM COAST ONLY</label><select id="store" aria-label="Choose Palm Coast restaurant"></select><p id="address"></p><div id="scene-status" class="catalog"></div>
+    <details class="description"><summary>Establishment research &amp; design notes</summary><p id="description"></p><p id="design"></p><a id="source" target="_blank" rel="noopener noreferrer">Source / establishment reference ↗</a><div id="referenceSlot"></div></details>
+    <a class="classic-link" href="index.html" id="approved-link">Open approved Subway menu preview ↗</a>
+    </div>
+    <div class="placement-controls">
+      <div class="gallery-title"><div><h2>People gallery</h2><p>Click to add, or drag to the phone.</p></div><span id="range-count" class="count-badge">41 figures</span></div>
+      <nav id="filters" class="filter-row" aria-label="Gallery filter">
+        <button data-filter="All" class="on">All 41</button><button data-filter="Waiting">Waiting 20</button><button data-filter="Walking left">← 10</button><button data-filter="Walking right">10 →</button><button data-filter="Male marker">Male 1</button>
+      </nav>
+      <div class="gallery" id="gallery"></div>
+      <div class="people-tools">
+        <div class="gallery-title"><h3>Placed figures <span id="placed-count">0</span></h3><button class="secondary" id="clear">Clear figures</button></div>
+        <div id="placed-list" class="placed-list"></div>
+        <div id="selection-panel" class="selection-panel" hidden>
+          <div class="gallery-title"><h3 id="selected-title"></h3><button id="remove" class="secondary">Remove</button></div>
+          <div class="field-grid"><label>Across <output id="x-value"></output><input id="x" type="range" min="4" max="96" step=".5"></label><label>Depth / feet <output id="y-value"></output><input id="y" type="range" min="65" max="98" step=".5"></label></div>
+          <label class="field">Size adjustment <output id="scale-value"></output><input type="range" id="scale" min="65" max="140" step="1"></label>
+          <label class="field">Notes for figure <span id="note-number"></span><textarea id="figure-notes" rows="3" placeholder="Hair, appearance, clothing, body type, ethnicity, pose, or any change for the final render."></textarea></label>
+          <p class="small-note">Male #41 is a temporary marker. Its final appearance will be rendered from your notes.</p>
+        </div>
+        <label class="field">Overall store / scene instructions<textarea id="store-notes" rows="3" placeholder="Any changes to the counter, board or customers…"></textarea></label>
+        <div class="action-row"><label class="check"><input type="checkbox" id="labels" checked> Show numbers</label><button id="export" class="secondary">Download placement brief</button></div>
+        <p class="small-note">Saved positions are individual to this location. A final render will use your coordinates and notes to correct perspective, lighting and depth. No app publication occurs here.</p>
+      </div>
+    </div>
+  </aside>
+</main>
+<dialog id="details"><button id="close-details" class="close" aria-label="Close item details">×</button><div id="detail-body"></div></dialog>
+</body></html>
