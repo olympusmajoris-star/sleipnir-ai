@@ -21,3 +21,16 @@
 .place-counter[data-theme="line"] .board-heading{border-bottom:1px solid var(--board-heading)}
 .place-counter[data-theme="chinese"] .board.china .screen-footer{background:var(--board-heading)}
 .place-counter[data-theme="stripe"] .board .menu-item:hover{background:color-mix(in srgb,var(--board-ink) 9%,transparent)}
+
+.board-controls{padding:12px 16px;border-top:1px solid #344959;border-bottom:1px solid #344959}
+.board-controls .board-edit-toggle{margin-top:8px;display:flex;align-items:center;gap:7px;font-size:12px}
+.board-controls input[type=checkbox]{accent-color:#8fdcc5}
+.board-handles{position:absolute;z-index:4;pointer-events:none;outline:1px dashed #ffe577;outline-offset:-1px}
+.board-handle{position:absolute;pointer-events:auto;touch-action:none;cursor:ns-resize;background:#101b26;color:#ffe577;border:1px solid #ffe577;border-radius:6px;padding:0 7px;height:22px;min-width:42px;line-height:20px;font-size:12px;font-weight:800;box-shadow:0 2px 5px #0007}
+.board-handle:hover,.board-handle:focus-visible{background:#ffe577;color:#121b26}
+.board-top{top:0;left:50%;transform:translate(-50%,-50%)}
+.board-bottom{bottom:0;left:50%;transform:translate(-50%,50%)}
+.board-move{top:50%;right:0;transform:translateY(-50%);cursor:grab}
+.board-move:active{cursor:grabbing}
+.board-handles.at-top .board-top{transform:translateX(-50%)}
+.board-handles.at-bottom .board-bottom{transform:translateX(-50%)}

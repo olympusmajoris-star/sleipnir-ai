@@ -2,8 +2,8 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fast casual · People placement</title>
-<link rel="stylesheet" href="counter.css?v=1"><link rel="stylesheet" href="placement.css?v=2">
-<script src="../studio-transfer-config.js"></script><script defer src="placement.js?v=4"></script></head>
+<link rel="stylesheet" href="counter.css?v=1"><link rel="stylesheet" href="placement.css?v=3">
+<script src="../studio-transfer-config.js"></script><script defer src="placement.js?v=5"></script></head>
 <body class="placement-studio">
 <header class="mast"><div><h1>Palm Coast · Fast casual</h1><p>People placement · Studio drafts only</p></div><div class="savebar"><span id="status" role="status">Loading…</span><button id="save" class="save" disabled>Save placement</button></div></header>
 <main class="place-workspace">
@@ -14,17 +14,31 @@
         <img id="scene" class="room" alt="Draft restaurant interior">
         <div id="pending" class="pending-guide" hidden><div class="guide-counter">COUNTER POSITION GUIDE</div><div class="guide-floor">Scene pending · layout only</div></div>
         <div class="board-bezel" id="bezel"><div id="boards" class="boards" aria-label="Swipeable overhead menu" tabindex="0"></div></div>
+        <div id="board-handles" class="board-handles" hidden aria-label="Menu board drag controls">
+          <button type="button" class="board-handle board-top" data-board-drag="top" aria-label="Resize board from top edge" title="Drag to resize top edge">↕</button>
+          <button type="button" class="board-handle board-bottom" data-board-drag="bottom" aria-label="Resize board from bottom edge" title="Drag to resize bottom edge">↕</button>
+          <button type="button" class="board-handle board-move" data-board-drag="move" aria-label="Move entire board vertically" title="Drag to move entire board">↕ Move</button>
+        </div>
         <div id="peopleLayer" class="people-layer" role="group" aria-label="Placed people"></div>
       </div>
       <div class="phone-foot"><button id="prev" aria-label="Previous menu board">‹</button><select id="sections" aria-label="Menu category"></select><span id="pagecount">—</span><button id="next" aria-label="Next menu board">›</button></div>
     </div>
-    <p class="stage-note">Drag the numbered figures by their feet. The menu and the photo never stretch. Figures are positioning references, not final renders.</p>
+    <p class="stage-note">Drag people by their feet. Enable board handles to resize the menu or move it vertically.</p>
   </section>
   <aside class="inspector">
     <div class="store-head"><label for="store" class="eyebrow">RESTAURANT · PALM COAST ONLY</label><select id="store" aria-label="Choose Palm Coast restaurant"></select><p id="address"></p><div id="scene-status" class="catalog"></div>
     <details class="description"><summary>Establishment research &amp; design notes</summary><p id="description"></p><p id="design"></p><a id="source" target="_blank" rel="noopener noreferrer">Source / establishment reference ↗</a><div id="referenceSlot"></div></details>
     <a class="classic-link" href="index.html" id="approved-link">Open approved Subway menu preview ↗</a>
     </div>
+    <section class="board-controls" aria-label="Menu board controls">
+      <div class="gallery-title"><h2>Menu board</h2><button type="button" id="board-reset" class="secondary" disabled>Reset board</button></div>
+      <label class="check board-edit-toggle"><input type="checkbox" id="board-edit" checked disabled> Show drag handles</label>
+      <div class="field-grid">
+        <label>Board height <output id="board-height-value">—</output><input type="range" id="board-height" min="12" max="100" step=".1" disabled></label>
+        <label>Vertical position <output id="board-y-value">—</output><input type="range" id="board-y" min="0" max="88" step=".1" disabled></label>
+      </div>
+      <p class="small-note">Drag the top or bottom edge to stretch. Drag Move to raise or lower the whole board.</p>
+    </section>
     <div class="placement-controls">
       <div class="gallery-title"><div><h2>People gallery</h2><p>Click to add, or drag to the phone.</p></div><span id="range-count" class="count-badge">101 figures</span></div>
       <nav id="filters" class="filter-row" aria-label="Gallery filter">
