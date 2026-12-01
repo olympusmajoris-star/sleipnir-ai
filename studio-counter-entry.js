@@ -3,7 +3,7 @@
 (function(){
   'use strict';
   let frame=null,activeButton=null,bound=false;
-  const path=new URL('fast-casual-editor/placement.html?v=2',location.href);
+  const path=new URL('fast-casual-editor/placement.html?v=3',location.href);
   function close(){
     const app=document.getElementById('app');
     if(!app||!app.classList.contains('counter-workspace-active'))return;
