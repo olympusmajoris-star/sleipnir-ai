@@ -34,3 +34,5 @@
 .board-move:active{cursor:grabbing}
 .board-handles.at-top .board-top{transform:translateX(-50%)}
 .board-handles.at-bottom .board-bottom{transform:translateX(-50%)}
+
+.male-icon.black-marker svg circle,.male-icon.black-marker svg path{fill:#050505;stroke:#303030}

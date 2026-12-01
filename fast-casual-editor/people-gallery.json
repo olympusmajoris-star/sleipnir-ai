@@ -482,10 +482,11 @@
   {
     "id": 41,
     "pose": "Male marker",
-    "label": "Male · replace in final render",
+    "label": "White male · final render",
     "male": true,
     "w": 145,
-    "h": 450
+    "h": 450,
+    "maleAppearance": "white"
   },
   {
     "id": 42,
@@ -1266,5 +1267,14 @@
     "y": 12,
     "w": 261,
     "h": 720
+  },
+  {
+    "id": 102,
+    "pose": "Male marker",
+    "label": "Black male · final render",
+    "male": true,
+    "maleAppearance": "black",
+    "w": 145,
+    "h": 450
   }
 ]
