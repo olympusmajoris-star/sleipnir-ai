@@ -5,7 +5,7 @@ const K=window.StudioKit;
 if(!K || K.screens.birka)return;
 const root=K.SB.url+'/storage/v1/object/public/';
 const cosmic= ['space_','space2_'].flatMap(prefix=>Array.from({length:8},(_,i)=>root+'asgard_ui/heimdall/'+prefix+String(i+1).padStart(2,'0')+'.jpg'));
-const images=new Map(), state={rows:[],loading:false,error:'',query:'',category:'All',price:'Any',town:'Any',scroll:0,detail:null,photo:0,detailScroll:0,filters:null,cart:new Set(),clock:0,down:null,hits:[],total:0,max:0};
+const images=new Map(), state={rows:[],loading:false,error:'',query:'',category:'All',price:'Any',town:'Any',scroll:0,detail:null,photo:0,detailScroll:0,filters:null,cart:new Set(),clock:0,enter:0,down:null,hits:[],total:0,max:0};
 function img(url){if(!url)return null;if(!images.has(url)){const im=new Image();im.crossOrigin='anonymous';im.src=url;images.set(url,im);}return images.get(url);}
 function ready(im){return im&&im.complete&&im.naturalWidth>0;}
 function round(ctx,x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}}
@@ -32,6 +32,7 @@ function header(ctx,W,P){
  ctx.save();ctx.beginPath();ctx.rect(0,0,W,h);ctx.clip();ctx.fillStyle='#07121e';ctx.fillRect(0,0,W,h);ctx.globalAlpha=P['birka.sky'];cover(ctx,pre,0,0,W,h,.1+.8*u);ctx.globalAlpha=P['birka.sky']*Math.max(0,(u-.78)/.22);cover(ctx,next,0,0,W,h,.1);ctx.restore();
  const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'rgba(4,9,15,.15)');g.addColorStop(1,'rgba(4,9,15,.72)');ctx.fillStyle=g;ctx.fillRect(0,0,W,h);
  const nav=K.rockNav?.NAV,r=nav?.S?.rocks?.swap,asset=nav?.assets?.swap,cy=h*.57;
+ const time=new Intl.DateTimeFormat([], {hour:'numeric',minute:'2-digit',hour12:false}).format(new Date());const wake=Math.min(1,state.enter/Math.max(.1,P['birka.entrance']));label(ctx,time,16,18,12,'rgba(3,9,14,'+(1-wake*.6)+')',700);
  if(asset&&r)asset.draw(ctx,r,46,cy,69,state.clock,1.05);
  label(ctx,'BIRKA',83,cy-10,P['birka.title'],'#fff',700);label(ctx,'Local finds · Delivered by Sleipnir',83,cy+16,11,'#d4e5ed',400,'left',W-90);
  round(ctx,W-63,12,51,28,9,'rgba(7,18,27,.8)','#59cbdc');label(ctx,'+ Sell',W-37,26,12,'#9cebfa',600,'center');hit(W-70,8,65,34,()=>K.status('Sell opens the listing composer in the app. Studio preview only.'));
@@ -55,10 +56,10 @@ function details(ctx,W,H,P,bottom){
 function filters(ctx,W,bottom,P){if(!state.filters)return;state.hits=[];ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(0,0,W,bottom);const f=state.filters,opts=options(f),x=20,w=W-40,hh=Math.min(bottom-80,55+opts.length*39),y=bottom/2-hh/2;round(ctx,x,y,w,hh,14,'#17232b','#4d7781');label(ctx,f==='town'?'Nearby':f==='price'?'Price':'Category',x+16,y+20,17,'white',700);label(ctx,'×',x+w-20,y+20,24,'#fff',600,'center');hit(x+w-48,y,48,40,()=>state.filters=null);opts.slice(0,Math.floor((hh-42)/39)).forEach((v,i)=>{const py=y+42+i*39;label(ctx,v,x+16,py+17,14,v===state[f]?P['birka.accent']:'#e5edf3',500);hit(x,py,w,39,()=>{state[f]=v;state.filters=null;state.scroll=0;});});}
 const sc=K.screen({id:'birka',title:'Birka',area:'Asgard',docId:'birka_marketplace',crumb:'Asgard › Birka <small>· Marketplace preview</small>',docMeta:{widget:'Birka',part:'Two-column marketplace',source:'48 test listings; no order writes'},startGroup:'Birka',startSection:'Header',
  rockContext(){return {page:'swap'};},
- spec(def){def('Birka','Header','birka.header','birka.header','Header height','num',108,{min:75,max:170,step:1,unit:'px'});def('Birka','Header','birka.header','birka.title','Title size','num',29,{min:20,max:42,step:1,unit:'px'});def('Birka','Cosmic playlist','birka.header','birka.sky','Background visibility','num',.8,{min:0,max:1,step:.01});def('Birka','Cosmic playlist','birka.header','birka.seconds','Seconds per background','num',14,{min:5,max:60,step:1});def('Birka','Cosmic playlist','birka.header','birka.speed','Playback speed','num',1,{min:0,max:3,step:.05});def('Birka','Product grid','birka.grid','birka.gap','Card spacing','num',9,{min:4,max:20,step:1,unit:'px'});def('Birka','Product grid','birka.grid','birka.ratio','Photo height to width','num',.85,{min:.55,max:1.2,step:.05});def('Birka','Product grid','birka.grid','birka.info','Info strip height','num',60,{min:54,max:90,step:1});def('Birka','Product grid','birka.grid','birka.itemTitle','Item title size','num',13,{min:10,max:19,step:1});def('Birka','Product grid','birka.grid','birka.price','Price size','num',18,{min:13,max:25,step:1});def('Birka','Product grid','birka.grid','birka.accent','Accent color','color','#66E4FF');},
+ spec(def){def('Birka','Header','birka.header','birka.header','Header height','num',108,{min:75,max:170,step:1,unit:'px'});def('Birka','Header','birka.header','birka.title','Title size','num',29,{min:20,max:42,step:1,unit:'px'});def('Birka','Entrance','birka.header','birka.entrance','Cyan awakening duration','num',.85,{min:0,max:2,step:.05,unit:'s'});def('Birka','Cosmic playlist','birka.header','birka.sky','Background visibility','num',.8,{min:0,max:1,step:.01});def('Birka','Cosmic playlist','birka.header','birka.seconds','Seconds per background','num',14,{min:5,max:60,step:1});def('Birka','Cosmic playlist','birka.header','birka.speed','Playback speed','num',1,{min:0,max:3,step:.05});def('Birka','Product grid','birka.grid','birka.gap','Card spacing','num',9,{min:4,max:20,step:1,unit:'px'});def('Birka','Product grid','birka.grid','birka.ratio','Photo height to width','num',.85,{min:.55,max:1.2,step:.05});def('Birka','Product grid','birka.grid','birka.info','Info strip height','num',60,{min:54,max:90,step:1});def('Birka','Product grid','birka.grid','birka.itemTitle','Item title size','num',13,{min:10,max:19,step:1});def('Birka','Product grid','birka.grid','birka.price','Price size','num',18,{min:13,max:25,step:1});def('Birka','Product grid','birka.grid','birka.accent','Accent color','color','#66E4FF');},
  toolbar:[{label:'Reload listings',onclick:reload},{label:'Next sky',onclick:()=>{state.clock+=sc.P['birka.seconds']/Math.max(.1,sc.P['birka.speed']);}}],
- onShow(){if(!state.rows.length&&!state.loading)reload();},onHide(){state.detail=null;state.filters=null;},
- update(dt){state.clock+=Math.max(0,Math.min(.1,dt));},
+ onShow(){state.enter=0;if(!state.rows.length&&!state.loading)reload();},onHide(){state.detail=null;state.filters=null;},
+ update(dt){const n=Math.max(0,Math.min(.1,dt));state.clock+=n;state.enter+=n;},
  draw(ctx,now,studio){const W=K.W,H=K.H,P=this.P;state.hits=[];ctx.fillStyle='#090e15';ctx.fillRect(0,0,W,H);header(ctx,W,P);
  const y=P['birka.header']+6,gap=P['birka.gap'],searchH=42,filtersY=y+searchH+8,top=filtersY+41,bottom=H-Math.max(90,K.rockNav?.footprint(this)||0),rows=visible();
  round(ctx,10,y,W-20,searchH,11,'#141d25','#445762');label(ctx,'⌕',25,y+21,24,'#b5c7d0',600);label(ctx,state.query||'Search Birka',45,y+21,16,state.query?'#fff':'#b1bdc8',400,'left',W-80);hit(10,y,W-20,searchH,showSearch);
@@ -75,4 +76,19 @@ const sc=K.screen({id:'birka',title:'Birka',area:'Asgard',docId:'birka_marketpla
  bounds(base){return base==='birka.header'?{x:0,y:0,s:K.W}:{x:0,y:this.P['birka.header'],s:K.W};},
  highlight(ctx,base,sub,H1){if(base==='birka.header')H1(()=>{ctx.beginPath();ctx.rect(2,2,K.W-4,this.P['birka.header']-4);});else if(base==='birka.grid')H1(()=>{ctx.beginPath();ctx.rect(3,this.P['birka.header']+96,K.W-6,K.H-this.P['birka.header']-210);});}
 });
+/* Paint only over Birka's completed frame, including its own navigation row.
+   First frame shows the moving cosmic strip; cyan lights reveal the rest. */
+const baseDraw=sc.draw;
+sc.draw=function(ctx,now,studio){
+ baseDraw.call(this,ctx,now,studio);
+ const duration=this.P['birka.entrance'];
+ if(!duration||state.enter>=duration)return;
+ const W=K.W,H=K.H,top=this.P['birka.header'],u=Math.max(0,Math.min(1,(state.enter/duration-.10)/.90)),e=u*u*(3-2*u);
+ ctx.save();ctx.beginPath();ctx.rect(0,top,W,H-top);ctx.clip();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1-e;ctx.fillStyle='#000';ctx.fillRect(0,top,W,H-top);
+ const bloom=Math.sin(Math.PI*u)*.44;ctx.globalAlpha=bloom;
+ for(const [x,y,r] of [[W*.28,top+48,W*.8],[W*.72,top+96,W*.65],[W*.5,H*.90,W*.85]]){
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(77,225,255,.62)');g.addColorStop(.2,'rgba(36,166,208,.25)');g.addColorStop(1,'rgba(0,30,45,0)');ctx.fillStyle=g;ctx.fillRect(0,top,W,H-top);
+ }
+ ctx.restore();
+};
 })();
