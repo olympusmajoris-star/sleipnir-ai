@@ -18,12 +18,12 @@ const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZi
 const ROW = SB + '/rest/v1/studio_designs';
 const BASE = SB + '/storage/v1/object/public/studio/navigation/rocks-v1/';
 const TAU = Math.PI * 2;
-const NAME = { home: 'Home', swap: 'Swap', track: 'Track', share: 'Share', messages: 'Raven' };
+const NAME = { home: 'Home', swap: 'Birka', track: 'Track', share: 'Share', messages: 'Raven' };
 const DEFAULT_ORDER = ['home', 'swap', 'track', 'share', 'messages'];
 const NOT_ASGARD = new Set(['home', 'cart']); // Sleipnir home and the shopping cart are not Asgard pages
 const PAGES = { sky: { page: 'home' }, way: { page: 'track' }, dial: { page: 'messages' }, directory: { page: 'messages' }, conversation: { page: 'convo' } };
 const ROUTES = { home: 'sky', swap: 'market', track: 'way', share: 'share-post', messages: 'dial' };
-const DESTINATIONS = [['sky', 'Asgard posts'], ['market', 'Marketplace'], ['way', 'Wayfinder'], ['horn', 'Gjallarhorn'], ['share-post', 'Share a post'], ['dial', 'Raven dial'], ['directory', 'Raven contacts'], ['conversation', 'Raven conversation']];
+const DESTINATIONS = [['sky', 'Asgard posts'], ['market', 'Birka'], ['way', 'Wayfinder'], ['horn', 'Gjallarhorn'], ['share-post', 'Share a post'], ['dial', 'Raven dial'], ['directory', 'Raven contacts'], ['conversation', 'Raven conversation']];
 const H = extra => Object.assign({ apikey: KEY, Authorization: 'Bearer ' + KEY }, extra);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clone = x => x === undefined ? x : JSON.parse(JSON.stringify(x));
@@ -35,7 +35,7 @@ function setPath(o, p, v) { const keys = p.split('.'); if (keys.some(k => ['__pr
 function extras(raw) {
   const order = Array.isArray(raw?.order) ? raw.order.filter(id => A.IDS.includes(id)) : [];
   for (const id of DEFAULT_ORDER) if (!order.includes(id)) order.push(id);
-  const labels = {}; for (const id of A.IDS) labels[id] = typeof raw?.labels?.[id] === 'string' ? raw.labels[id] : NAME[id];
+  const labels = {}; for (const id of A.IDS) labels[id] = typeof raw?.labels?.[id] === 'string' && !(id === 'swap' && /^(swap|marketplace)$/i.test(raw.labels[id].trim())) ? raw.labels[id] : NAME[id];
   const routes = {}; for (const id of A.IDS) routes[id] = DESTINATIONS.some(d => d[0] === raw?.routes?.[id]) ? raw.routes[id] : ROUTES[id];
   return { order: [...new Set(order)], labels, routes };
 }
