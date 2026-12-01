@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131819">
+<title>Dining rooms · Asgard Studio</title>
+<link rel="stylesheet" href="dining-room-studio.css">
+<script defer src="../studio-transfer-config.js"></script>
+<script defer src="sit-down-book.js"></script>
+<link rel="stylesheet" href="houligans-room.css">
+<script defer src="houligans-room.js"></script>
+<script defer src="dining-town.js"></script>
+<script defer src="dining-room-studio.js"></script>
+</head>
+<body>
+<header class="mast">
+  <a class="brand" href="https://olympusmajoris-star.github.io/sleipnir-ai/sleipnir-studio-1120.html">Asgard <span>Studio</span></a><span class="divider"></span><h1>Dining rooms</h1>
+  <div class="mast-actions"><output id="status" aria-live="polite">Loading restaurants…</output><button class="save" id="save" disabled>Save changes</button></div>
+</header>
+<main class="workspace">
+  <section class="stage" aria-label="Restaurant preview">
+    <div class="device">
+      <div class="device-glass">
+        <div class="phone-top"><div class="phone-top-label">Table menu</div><h2 id="restaurantName">Dining room</h2><div class="branch-notice" id="branchNotice"></div></div>
+        <div id="reader" class="reader"></div><footer id="bar" class="phone-tools"></footer>
+      </div>
+    </div>
+  </section>
+  <aside class="inspector" aria-label="Dining room options">
+    <div class="store-head"><label for="stores">Palm Coast restaurant</label><select id="stores" aria-label="Restaurant" disabled></select>
+      <div class="text-actions"><a id="phoneLink" target="_blank" rel="noopener">Open iPhone view ↗</a><a id="toolsLink">Classic menu-book tools ↗</a></div>
+      <p id="place" class="note room-address"></p>
+      <details class="room-directory"><summary>Palm Coast restaurants</summary><nav class="restaurant-list" aria-label="All restaurant dining rooms"></nav></details>
+    </div>
+    <nav class="tabs" aria-label="Options"><button data-tab="layout" aria-pressed="true">Layout</button><button data-tab="scene" aria-pressed="false">Scene</button><button data-tab="menu" aria-pressed="false">Menu</button><button data-tab="table" aria-pressed="false">Table</button><button data-tab="weather" aria-pressed="false">Weather &amp; sky</button></nav>
+    <div id="options"></div>
+  </aside>
+</main>
+<dialog id="dish"><button id="closeDish" aria-label="Close item details">×</button><div id="dishBody"></div></dialog>
+<p id="bootError" hidden role="alert"></p>
+</body>
+</html>

@@ -1,0 +1,282 @@
+{
+  "source": "https://www.brasstapbeerbar.com/menus/food/54.pdf",
+  "scope": "Selections and prices from the Palm Coast food menu.",
+  "locationUrl": "https://www.brasstapbeerbar.com/PalmCoast",
+  "rows": [
+    {
+      "name": "House-Made Guacamole",
+      "category": "Nachos, Dips & Chips",
+      "price": 11.0
+    },
+    {
+      "name": "Salsa",
+      "category": "Nachos, Dips & Chips",
+      "price": 8.5
+    },
+    {
+      "name": "Queso",
+      "category": "Nachos, Dips & Chips",
+      "price": 11.0
+    },
+    {
+      "name": "Trio",
+      "category": "Nachos, Dips & Chips",
+      "price": 12.5
+    },
+    {
+      "name": "Potstickers",
+      "category": "Shareables",
+      "price": 15.0
+    },
+    {
+      "name": "Gilroy Garlic Fries",
+      "category": "Shareables",
+      "price": 11.5
+    },
+    {
+      "name": "Boom Boom Shrimp",
+      "category": "Shareables",
+      "price": 16.0
+    },
+    {
+      "name": "Pork Quesadilla",
+      "category": "Shareables",
+      "price": 13.0
+    },
+    {
+      "name": "Crispy Brussels Sprouts",
+      "category": "Shareables",
+      "price": 12.0
+    },
+    {
+      "name": "Cheese Curds",
+      "category": "Shareables",
+      "price": 12.5
+    },
+    {
+      "name": "Roasted Buffalo Cauliflower",
+      "category": "Shareables",
+      "price": 12.0
+    },
+    {
+      "name": "Mac ’n Cheese Bites",
+      "category": "Shareables",
+      "price": 11.0
+    },
+    {
+      "name": "BBQ Pork Mac ’n Cheese Bites",
+      "category": "Shareables",
+      "price": 13.5
+    },
+    {
+      "name": "Onion Rings",
+      "category": "Shareables",
+      "price": 12.0
+    },
+    {
+      "name": "Hand-Breaded Pickle Chips",
+      "category": "Shareables",
+      "price": 12.0
+    },
+    {
+      "name": "Loaded Fries Or Tots",
+      "category": "Shareables",
+      "price": 11.5
+    },
+    {
+      "name": "Pretzel",
+      "category": "Shareables",
+      "price": 11.5
+    },
+    {
+      "name": "Steak Nachos",
+      "category": "Nachos, Dips & Chips",
+      "price": 19.5
+    },
+    {
+      "name": "Two Smoked Brisket Tacos",
+      "category": "Tacos",
+      "price": 15.0
+    },
+    {
+      "name": "Two Grilled Poblano Chicken Tacos",
+      "category": "Tacos",
+      "price": 13.0
+    },
+    {
+      "name": "Two Blackened Cod Tacos",
+      "category": "Tacos",
+      "price": 14.0
+    },
+    {
+      "name": "Two Steak Tacos",
+      "category": "Tacos",
+      "price": 15.0
+    },
+    {
+      "name": "Gilroy Garlic Fries",
+      "category": "Sides",
+      "price": 6.0
+    },
+    {
+      "name": "Onion Rings",
+      "category": "Sides",
+      "price": 6.0
+    },
+    {
+      "name": "Coleslaw",
+      "category": "Sides",
+      "price": 4.5
+    },
+    {
+      "name": "Roasted Buffalo Cauliflower",
+      "category": "Sides",
+      "price": 6.0
+    },
+    {
+      "name": "Side Tap Salad",
+      "category": "Sides",
+      "price": 6.5
+    },
+    {
+      "name": "Side Caesar Salad",
+      "category": "Sides",
+      "price": 6.0
+    },
+    {
+      "name": "Crinkle-Cut Fries",
+      "category": "Sides",
+      "price": 5.0
+    },
+    {
+      "name": "Tater Tots",
+      "category": "Sides",
+      "price": 5.0
+    },
+    {
+      "name": "Crispy Brussels Sprouts",
+      "category": "Sides",
+      "price": 6.0
+    },
+    {
+      "name": "Wing Basket",
+      "category": "Chicken Wings",
+      "price": 18.0
+    },
+    {
+      "name": "Tap Salad",
+      "category": "Salads",
+      "price": 12.5
+    },
+    {
+      "name": "Caesar",
+      "category": "Salads",
+      "price": 11.0
+    },
+    {
+      "name": "All-American Pub",
+      "category": "Burgers",
+      "price": 17.0
+    },
+    {
+      "name": "Guac Burger",
+      "category": "Burgers",
+      "price": 19.0
+    },
+    {
+      "name": "Sweet Heat BBQ Bacon",
+      "category": "Burgers",
+      "price": 17.5
+    },
+    {
+      "name": "The Biggy BBQ Mac Burger",
+      "category": "Burgers",
+      "price": 19.0
+    },
+    {
+      "name": "Impossible Burger",
+      "category": "Burgers",
+      "price": 18.0
+    },
+    {
+      "name": "Bourbon-Maple Brown Butter Cake",
+      "category": "Desserts",
+      "price": 11.0
+    },
+    {
+      "name": "Chocolate Chip Lava Cookie & Ice Cream",
+      "category": "Desserts",
+      "price": 10.5
+    },
+    {
+      "name": "Asian BBQ Crispy Chicken Sandwich",
+      "category": "Sandwiches & Wraps",
+      "price": 17.0
+    },
+    {
+      "name": "Crispy Chicken Sandwich",
+      "category": "Sandwiches & Wraps",
+      "price": 17.0
+    },
+    {
+      "name": "Chicken Club Wrap",
+      "category": "Sandwiches & Wraps",
+      "price": 15.0
+    },
+    {
+      "name": "Brisket Grilled Cheese",
+      "category": "Sandwiches & Wraps",
+      "price": 16.5
+    },
+    {
+      "name": "Hot Honey Pepperoni",
+      "category": "Pizza",
+      "price": 16.0
+    },
+    {
+      "name": "Brass Tap Classic",
+      "category": "Pizza",
+      "price": 16.0
+    },
+    {
+      "name": "White Caprese",
+      "category": "Pizza",
+      "price": 15.0
+    },
+    {
+      "name": "Carnivore",
+      "category": "Pizza",
+      "price": 18.0
+    },
+    {
+      "name": "Chicken Tenders",
+      "category": "Baskets",
+      "price": 17.0
+    },
+    {
+      "name": "Fish & Chips",
+      "category": "Baskets",
+      "price": 19.5
+    },
+    {
+      "name": "Shrimp Platter",
+      "category": "Baskets",
+      "price": 18.5
+    },
+    {
+      "name": "6 Wings",
+      "category": "Chicken Wings",
+      "price": 12.5
+    },
+    {
+      "name": "10 Wings",
+      "category": "Chicken Wings",
+      "price": 19.5
+    },
+    {
+      "name": "15 Wings",
+      "category": "Chicken Wings",
+      "price": 27
+    }
+  ]
+}

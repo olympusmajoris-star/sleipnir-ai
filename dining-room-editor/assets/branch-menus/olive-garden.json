@@ -1,0 +1,217 @@
+{
+  "source": "https://media.olivegarden.com/en_us/pdf/olive_garden_nutrition.pdf?sf9438977=1",
+  "scope": "Selections from the official U.S. menu guide. Palm Coast availability and prices are unverified.",
+  "locationUrl": "https://www.olivegarden.com/locations/fl/palm-coast/palm-coast/5802",
+  "rows": [
+    {
+      "name": "Calamari",
+      "category": "Appetizers",
+      "price": null
+    },
+    {
+      "name": "Fried Mozzarella",
+      "category": "Appetizers",
+      "price": null
+    },
+    {
+      "name": "Shrimp Fritto Misto",
+      "category": "Appetizers",
+      "price": null
+    },
+    {
+      "name": "Lasagna Fritta",
+      "category": "Appetizers",
+      "price": null
+    },
+    {
+      "name": "Meatballs Parmigiana",
+      "category": "Appetizers",
+      "price": null
+    },
+    {
+      "name": "Spinach-Artichoke Dip",
+      "category": "Appetizers",
+      "price": null
+    },
+    {
+      "name": "Stuffed Ziti Fritta",
+      "category": "Appetizers",
+      "price": null
+    },
+    {
+      "name": "Toasted Ravioli",
+      "category": "Appetizers",
+      "price": null
+    },
+    {
+      "name": "Chicken & Gnocchi Soup",
+      "category": "Soups, Salad & Breadsticks",
+      "price": null
+    },
+    {
+      "name": "Minestrone",
+      "category": "Soups, Salad & Breadsticks",
+      "price": null
+    },
+    {
+      "name": "Pasta Fagioli",
+      "category": "Soups, Salad & Breadsticks",
+      "price": null
+    },
+    {
+      "name": "Zuppa Toscana",
+      "category": "Soups, Salad & Breadsticks",
+      "price": null
+    },
+    {
+      "name": "Famous House Salad",
+      "category": "Soups, Salad & Breadsticks",
+      "price": null
+    },
+    {
+      "name": "Garlic Breadstick",
+      "category": "Soups, Salad & Breadsticks",
+      "price": null
+    },
+    {
+      "name": "Chicken Parmigiana",
+      "category": "Classic Entrées",
+      "price": null
+    },
+    {
+      "name": "Eggplant Parmigiana",
+      "category": "Classic Entrées",
+      "price": null
+    },
+    {
+      "name": "Five Cheese Ziti al Forno",
+      "category": "Classic Entrées",
+      "price": null
+    },
+    {
+      "name": "Lasagna Classico",
+      "category": "Classic Entrées",
+      "price": null
+    },
+    {
+      "name": "Chicken Scampi",
+      "category": "Classic Entrées",
+      "price": null
+    },
+    {
+      "name": "Ravioli Carbonara",
+      "category": "Classic Entrées",
+      "price": null
+    },
+    {
+      "name": "Cheese Ravioli with Meat Sauce",
+      "category": "Classic Entrées",
+      "price": null
+    },
+    {
+      "name": "Spaghetti with Marinara",
+      "category": "Classic Entrées",
+      "price": null
+    },
+    {
+      "name": "Spaghetti with Meat Sauce",
+      "category": "Classic Entrées",
+      "price": null
+    },
+    {
+      "name": "Spaghetti with Meat Sauce & Italian Sausage",
+      "category": "Classic Entrées",
+      "price": null
+    },
+    {
+      "name": "Grilled Chicken Margherita",
+      "category": "Classic Entrées",
+      "price": null
+    },
+    {
+      "name": "Fettuccine Alfredo",
+      "category": "Alfredo",
+      "price": null
+    },
+    {
+      "name": "Chicken Alfredo",
+      "category": "Alfredo",
+      "price": null
+    },
+    {
+      "name": "Chicken Tortelloni Alfredo",
+      "category": "Alfredo",
+      "price": null
+    },
+    {
+      "name": "Seafood Alfredo",
+      "category": "Alfredo",
+      "price": null
+    },
+    {
+      "name": "Shrimp Alfredo",
+      "category": "Alfredo",
+      "price": null
+    },
+    {
+      "name": "Shrimp Scampi",
+      "category": "Seafood",
+      "price": null
+    },
+    {
+      "name": "Herb-Grilled Salmon",
+      "category": "Seafood",
+      "price": null
+    },
+    {
+      "name": "Shrimp Carbonara",
+      "category": "Seafood",
+      "price": null
+    },
+    {
+      "name": "Cheese Pizza",
+      "category": "Kids",
+      "price": null
+    },
+    {
+      "name": "Cheese Ravioli",
+      "category": "Kids",
+      "price": null
+    },
+    {
+      "name": "Chicken Fingers",
+      "category": "Kids",
+      "price": null
+    },
+    {
+      "name": "Black Tie Mousse Cake",
+      "category": "Desserts",
+      "price": null
+    },
+    {
+      "name": "Chocolate Lasagna",
+      "category": "Desserts",
+      "price": null
+    },
+    {
+      "name": "Sicilian Cheesecake with Strawberry Topping",
+      "category": "Desserts",
+      "price": null
+    },
+    {
+      "name": "Strawberry Cream Cake",
+      "category": "Desserts",
+      "price": null
+    },
+    {
+      "name": "Tiramisu",
+      "category": "Desserts",
+      "price": null
+    },
+    {
+      "name": "Warm Italian Doughnuts",
+      "category": "Desserts",
+      "price": null
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+{
+  "source": "https://www.sonnysbbq.com/docs/sonnys-bbq-menu-palm-coast.pdf",
+  "scope": "Selections and prices from the Palm Coast takeout menu.",
+  "locationUrl": "https://sonnysbbq.com/locations/fl/palm-coast/25-cypress-edge-drive/",
+  "rows": [
+    {
+      "name": "BBQ Pork Egg Rolls",
+      "category": "Signature Apps",
+      "price": 9.99
+    },
+    {
+      "name": "Loaded Tots",
+      "category": "Signature Apps",
+      "price": 13.79
+    },
+    {
+      "name": "St. Louis Ribs (4)",
+      "category": "Sauced & Tossed",
+      "price": 10.99
+    },
+    {
+      "name": "St. Louis Ribs (6)",
+      "category": "Sauced & Tossed",
+      "price": 14.99
+    },
+    {
+      "name": "Smoked Wings (6)",
+      "category": "Sauced & Tossed",
+      "price": 10.99
+    },
+    {
+      "name": "Smoked Wings (10)",
+      "category": "Sauced & Tossed",
+      "price": 14.99
+    },
+    {
+      "name": "Tenders (3)",
+      "category": "Sauced & Tossed",
+      "price": 10.99
+    },
+    {
+      "name": "Tenders (5)",
+      "category": "Sauced & Tossed",
+      "price": 14.99
+    },
+    {
+      "name": "Classic BBQ",
+      "category": "Sandwiches",
+      "price": 9.79
+    },
+    {
+      "name": "Sweet Carolina",
+      "category": "Sandwiches",
+      "price": 9.99
+    },
+    {
+      "name": "Sonny’s Cuban",
+      "category": "Sandwiches",
+      "price": 10.79
+    },
+    {
+      "name": "Candied Bacon Burger",
+      "category": "Sandwiches",
+      "price": 12.99
+    },
+    {
+      "name": "Golden BBQ Tender Sandwich",
+      "category": "Sandwiches",
+      "price": 10.99
+    },
+    {
+      "name": "Brisket Grilled Cheese",
+      "category": "Sandwiches",
+      "price": 11.49
+    },
+    {
+      "name": "Smoked Chicken",
+      "category": "BBQ Plates",
+      "price": 15.79
+    },
+    {
+      "name": "Smoked Pork",
+      "category": "BBQ Plates",
+      "price": 14.99
+    },
+    {
+      "name": "Smoked Turkey",
+      "category": "BBQ Plates",
+      "price": 15.99
+    },
+    {
+      "name": "St. Louis Ribs",
+      "category": "BBQ Plates",
+      "price": 18.29
+    },
+    {
+      "name": "Baby Back Ribs",
+      "category": "BBQ Plates",
+      "price": 19.99
+    },
+    {
+      "name": "Beef Brisket",
+      "category": "BBQ Plates",
+      "price": 19.59
+    },
+    {
+      "name": "Two-Meat Combo",
+      "category": "Pitmaster Combos",
+      "price": 16.49
+    },
+    {
+      "name": "Three-Meat Combo",
+      "category": "Pitmaster Combos",
+      "price": 18.49
+    },
+    {
+      "name": "Four-Meat Combo",
+      "category": "Pitmaster Combos",
+      "price": 20.49
+    },
+    {
+      "name": "BBQ Salad",
+      "category": "Salads",
+      "price": 13.69
+    },
+    {
+      "name": "BBQ Cobb Salad",
+      "category": "Salads",
+      "price": 13.69
+    },
+    {
+      "name": "BBQ Beans",
+      "category": "Sides",
+      "price": 3.49
+    },
+    {
+      "name": "Fries or Tots",
+      "category": "Sides",
+      "price": 3.49
+    },
+    {
+      "name": "Mac & Cheese",
+      "category": "Sides",
+      "price": 3.49
+    },
+    {
+      "name": "Homemade Coleslaw",
+      "category": "Sides",
+      "price": 3.49
+    },
+    {
+      "name": "Green Beans",
+      "category": "Sides",
+      "price": 3.49
+    },
+    {
+      "name": "Sweet Potato",
+      "category": "Sides",
+      "price": 3.49
+    },
+    {
+      "name": "Broccoli",
+      "category": "Sides",
+      "price": 3.49
+    },
+    {
+      "name": "Banana Pudding",
+      "category": "Desserts",
+      "price": 4.99
+    },
+    {
+      "name": "Cinnamon Sugar Donut Holes",
+      "category": "Desserts",
+      "price": 5.79
+    },
+    {
+      "name": "Chocolate Chip Cookies",
+      "category": "Desserts",
+      "price": 2.99
+    }
+  ]
+}
