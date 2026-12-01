@@ -338,7 +338,7 @@ function options(){
       range('Menu forward tilt',-15,28,'menuTilt','°'),
       range('Menu text size',8,20,'menuTextSize',' px',{reflow:true}),
       toggle('Show meal descriptions','menuDescriptions'),
-      el('p','layout-note','Meal names are one point larger than the menu text. The window view stays visible as table height changes. Use the arrow buttons or swipe the book to review other pages.')
+      el('p','layout-note','Meal names are one point larger than the menu text. Table height moves the foreground independently. The room stays proportional; lowering the table beyond the photographed edge uses a natural camera crop. Use the arrow buttons or swipe the book to review other pages.')
     );
   }else if(tab==='scene'){
     const views=catalog.views.filter(v=>Object.hasOwn(scene.views||{},v.id)||v.id===scene.view);
@@ -803,15 +803,40 @@ function visualUpdate(){
   paper.style.left=((w-geometry.width)/2)+'px';paper.style.top=geometry.top+'px';paper.style.width=geometry.width+'px';paper.style.height=geometry.height+'px';
   paper.style.transformOrigin='bottom center';paper.style.transform='perspective('+Math.max(400,w*1.65)+'px) rotateX('+o.menuTilt+'deg)';
 
-  const tableTop=clamp(Math.max(.54,...(scene.tablePolygon||[]).map(p=>p[1]).filter(y=>y<.75)),.46,.70);
-  const band=plane.querySelector('.reader-room-band'),sourceH=roomH/(tableTop-.045),offset=-sourceH*.045;
-  const lower=plane.querySelector('.reader-table-band'),lowerH=h-roomH,lowerSourceH=lowerH/(1-tableTop);
-  lower.style.top=roomH+'px';lower.style.height=lowerH+'px';
-  for(const layer of lower.children){layer.style.top=(-lowerSourceH*tableTop)+'px';layer.style.height=lowerSourceH+'px';}
-  paintTable(lower.querySelector('.surface'),scene,selected.preset,o,w,lowerSourceH,ratio);
+  // Independent foreground: raising the tabletop occludes the fixed camera
+  // view rather than resizing the room. Keep the original photo aspect ratio
+  // and project the windows/weather in precisely the same coordinate space.
+  const edge=(scene.tablePolygon||[]).map(p=>p[1]).filter(y=>y<.85);
+  const roomEdge=clamp(edge.length?Math.min(...edge):.59,.40,.75);
+  const tableEdge=clamp(edge.length?Math.max(...edge):.59,.40,.75);
+  const band=plane.querySelector('.reader-room-band'),photo=band.querySelector('.reader-room-photo');
+  const aspect=photo.naturalWidth&&photo.naturalHeight?photo.naturalWidth/photo.naturalHeight:2/3;
+  const topCrop=.035;
+  // Use one fixed camera for the reference and raised-table positions.
+  // A very low table may need a proportional camera crop to expose enough
+  // real room pixels; never stretch the image or invent a second tabletop.
+  const fixedH=Math.max(w/aspect,h*.58/(roomEdge-topCrop));
+  const sourceH=Math.max(fixedH,roomH/(roomEdge-topCrop)),sourceW=sourceH*aspect;
+  const offset=-sourceH*topCrop,left=(w-sourceW)/2;
   band.style.height=roomH+'px';
-  for(const layer of band.children){layer.style.top=offset+'px';layer.style.height=sourceH+'px';}
-  if(weatherStop)weatherStop();weatherStop=effectLayer(band.querySelector('.sky-canvas'),scene,o,w,sourceH,ratio);
+  for(const layer of band.children){
+    layer.style.left=left+'px';layer.style.right='auto';layer.style.top=offset+'px';
+    layer.style.width=sourceW+'px';layer.style.height=sourceH+'px';
+  }
+
+  // The foreground is independently cropped from the photographed tabletop.
+  // Scale uniformly to cover its available area; the room never inherits
+  // the table's transformation. Surface finishes use the same source space.
+  const lower=plane.querySelector('.reader-table-band'),lowerH=h-roomH;
+  const lowerSourceH=Math.max(w/aspect,lowerH/(1-tableEdge)),lowerSourceW=lowerSourceH*aspect;
+  lower.style.top=roomH+'px';lower.style.height=lowerH+'px';
+  for(const layer of lower.children){
+    layer.style.left=((w-lowerSourceW)/2)+'px';layer.style.right='auto';
+    layer.style.top=(-lowerSourceH*tableEdge)+'px';
+    layer.style.width=lowerSourceW+'px';layer.style.height=lowerSourceH+'px';
+  }
+  paintTable(lower.querySelector('.surface'),scene,selected.preset,o,lowerSourceW,lowerSourceH,ratio);
+  if(weatherStop)weatherStop();weatherStop=effectLayer(band.querySelector('.sky-canvas'),scene,o,sourceW,sourceH,ratio);
 }
 function preview(){
   if(!selected||!catalog)return;
