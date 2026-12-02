@@ -95,14 +95,18 @@
   ];
   const objectsById=Object.fromEntries(homeObjects.map(a=>[a.id,a]));
   const objectArt={},objectClean={};
-  for(const a of homeObjects)objectArt[a.id]=img('home/ragnarok-'+a.id+'.webp');
+  for(const a of homeObjects){
+    objectArt['modern:'+a.id]=img('home/ragnarok-'+a.id+'.webp');
+    objectArt['norse:'+a.id]=img('home/ragnarok-norse-'+a.id+'.webp');
+  }
   const brand=new Image();brand.crossOrigin='anonymous';
   brand.src='https://afnihsdxtisneuyehatw.supabase.co/storage/v1/object/public/slei-logo/logo%20trans.png';
   const brightHome=()=>N('home.style')!=='rocks';
   function activeCategories(){return brightHome()?homeObjects.filter(a=>N('object.'+a.id+'.on')):categories;}
   function cleanObject(id){
-    if(objectClean[id])return objectClean[id];
-    const i=objectArt[id];if(!i?.naturalWidth)return null;
+    const key=(N('home.objectMaterial')==='modern'?'modern':'norse')+':'+id;
+    if(objectClean[key])return objectClean[key];
+    const i=objectArt[key];if(!i?.naturalWidth)return null;
     const c=makeCanvas(i.naturalWidth,i.naturalHeight),q=c.getContext('2d',{willReadFrequently:true});
     q.drawImage(i,0,0);
     // Suppress partially transparent neutral studio-backdrop haze around each cutout.
@@ -110,7 +114,7 @@
     for(let j=3;j<d.data.length;j+=4){
       const a=d.data[j];d.data[j]=Math.round(clamp((a-145)/100,0,1)*255);
     }
-    q.putImageData(d,0,0);return objectClean[id]=c;
+    q.putImageData(d,0,0);return objectClean[key]=c;
   }
   const dock=[['home','Asgard'],['swap','Birka'],['track','Track'],['messages','Raven']];
   const num=(d,g,s,t,key,label,value,min,max,step=.01,unit='')=>d(g,s,t,key,label,'num',value,{min,max,step,unit});
@@ -559,6 +563,7 @@
       d('Commerce','General','nodes','nodes.labels','Show category labels','bool',true);
       num(d,'Commerce','General','nodes','nodes.font','Label font size',12,8,22,.5,'px');
       d('Commerce','General','nodes','nodes.labelColor','Label color','color','#dfdfd8');
+      d('Commerce','General','nodes','home.objectMaterial','Category artwork','select','norse',{opts:[['norse','Norse carved stone'],['modern','Modern photo objects']]});
       num(d,'Commerce','General','nodes','home.objectScale','Photo object scale',1,.5,1.65);
       num(d,'Commerce','General','nodes','home.labelSize','Photo object label size',14,9,22,.5,'px');
       d('Commerce','General','nodes','home.labelColor','Photo object label color','color','#fff8e9');
