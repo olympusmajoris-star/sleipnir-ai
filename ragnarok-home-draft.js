@@ -31,8 +31,14 @@
   const runeNav=window.AsgardRockNav;
   let eyeStone=null;
   if(runeNav?.RockTexture){
-    // Original angular eye: a simple pointed outline with a vertical pupil.
-    runeNav.PATHS.gaze=[[-.55,0,-.23,-.25],[-.23,-.25,.23,-.25],[.23,-.25,.55,0],[.55,0,.23,.25],[.23,.25,-.23,.25],[-.23,.25,-.55,0],[0,-.19,0,.19]];
+    // Owner's eye sketch: four distinct open cuts surrounding an enclosed oval.
+    // Every stroke uses RockTexture's original surface-following groove and emission.
+    const gazeCuts=[[-.55,.15,-.11,-.081],[-.518,.234,-.008,.234],[.124,-.162,.477,-.236],[.194,.183,.549,-.144]];
+    for(let i=0;i<28;i++){
+      const a=i*Math.PI*2/28,b=(i+1)*Math.PI*2/28;
+      gazeCuts.push([.043+.17*Math.cos(a),.042+.138*Math.sin(a),.043+.17*Math.cos(b),.042+.138*Math.sin(b)]);
+    }
+    runeNav.PATHS.gaze=gazeCuts;
     eyeStone=new runeNav.RockTexture('gaze','https://afnihsdxtisneuyehatw.supabase.co/storage/v1/object/public/studio/navigation/rocks-v1/share.png');
   }
   const eyeStoneBuffer=makeCanvas(512,512);
@@ -1014,10 +1020,10 @@
       num(d,'Light source','Eye rune','search','gaze.runeLabelGap','Name distance from rock',2,-120,160,1,'px');
       num(d,'Light source','Eye carving','search','gaze.runeFaceX','Eye horizontal position',.63,.05,.95,.005);
       num(d,'Light source','Eye carving','search','gaze.runeFaceY','Eye vertical position',.58,.05,.95,.005);
-      num(d,'Light source','Eye carving','search','gaze.runeGlyphSize','Eye glyph size',.34,.08,.85,.005,'×');
-      num(d,'Light source','Eye carving','search','gaze.runeAngle','Eye carving angle',-26,-180,180,1,'°');
-      num(d,'Light source','Eye carving','search','gaze.runeSlant','Eye carving slant',.16,-1.5,1.5,.01);
-      num(d,'Light source','Eye carving','search','gaze.runeHeight','Eye height',.82,.25,3,.01);
+      num(d,'Light source','Eye carving','search','gaze.runeGlyphSize','Eye glyph size',.45,.08,.85,.005,'×');
+      num(d,'Light source','Eye carving','search','gaze.runeAngle','Eye carving angle',-8,-180,180,1,'°');
+      num(d,'Light source','Eye carving','search','gaze.runeSlant','Eye carving slant',.08,-1.5,1.5,.01);
+      num(d,'Light source','Eye carving','search','gaze.runeHeight','Eye height',.96,.25,3,.01);
       num(d,'Light source','Eye carving','search','gaze.runeWidth','Groove thickness',.038,.003,.16,.001);
       num(d,'Light source','Eye carving','search','gaze.runeDepth','Groove depth',.85,0,1,.01);
       d('Light source','Eye carving','search','gaze.runeColor','Rune light color','color','#66e4ff');
