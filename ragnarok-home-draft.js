@@ -785,81 +785,69 @@
     if(!M.searchDialog){
       const d=document.createElement('dialog');d.id='ragnarok-gaze-hologram';d.setAttribute('aria-label','Hamdils Gaze search');
       const style=document.createElement('style');style.textContent=`
-         #ragnarok-gaze-hologram{position:fixed;z-index:10000;margin:0;inset:auto;padding:0;max-width:none;max-height:none;box-sizing:border-box;border:0;outline:0;overflow:hidden;background:var(--holo-glass);color:var(--holo-text);border-radius:var(--holo-corner);backdrop-filter:blur(var(--holo-blur)) saturate(.62);-webkit-backdrop-filter:blur(var(--holo-blur)) saturate(.62);box-shadow:none;font-family:Inter,system-ui,sans-serif;}
+        #ragnarok-gaze-hologram{position:fixed;z-index:10000;margin:0;inset:auto;padding:0;max-width:none;max-height:none;box-sizing:border-box;border:0;outline:0;overflow:hidden;background:linear-gradient(rgba(0,0,0,var(--holo-veil)),rgba(0,0,0,var(--holo-veil))),var(--holo-glass);color:var(--holo-text);border-radius:var(--holo-corner);backdrop-filter:blur(var(--holo-blur)) saturate(.62);-webkit-backdrop-filter:blur(var(--holo-blur)) saturate(.62);box-shadow:none;font-family:Inter,system-ui,sans-serif;}
         #ragnarok-gaze-hologram::backdrop{background:transparent}
-        #ragnarok-gaze-hologram[open]{animation:gazeMaterialize .28s ease-out both}
+        #ragnarok-gaze-hologram[open]{animation:gazeMaterialize var(--holo-arrival) ease-out both}
         @keyframes gazeMaterialize{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
-        @media(prefers-reduced-motion:reduce){#ragnarok-gaze-hologram[open]{animation:none}}
-        #ragnarok-gaze-hologram .holo-inner{height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:var(--holo-top) 22px 18px;gap:14px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--holo-tools) transparent;}
-        #ragnarok-gaze-hologram .holo-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
-        #ragnarok-gaze-hologram .holo-title{font-family:Georgia,serif;font-weight:600;font-size:var(--holo-heading);letter-spacing:.14em;text-transform:uppercase;color:var(--holo-text);text-shadow:0 0 var(--holo-glow) var(--holo-glow-color)}
-        #ragnarok-gaze-hologram button{font:inherit;border:0;background:transparent;color:var(--holo-tools);padding:8px 2px;cursor:pointer;text-shadow:0 0 var(--holo-glow) var(--holo-glow-color);border-radius:0;box-shadow:none}
-        #ragnarok-gaze-hologram button:focus-visible{outline:1px solid var(--holo-tools);outline-offset:4px}
-        #ragnarok-gaze-hologram .holo-close{font-size:calc(var(--holo-tool-size)*1.5);line-height:1}
-        #ragnarok-gaze-hologram .holo-query{width:100%;flex:none;box-sizing:border-box;background:transparent;color:var(--holo-text);font-family:Georgia,serif;font-size:var(--holo-query-size);font-weight:500;line-height:1.2;text-align:center;border:0;outline:0;resize:none;appearance:none;box-shadow:none;padding:5px 0;min-height:75px;caret-color:var(--holo-tools);text-shadow:0 0 var(--holo-glow) var(--holo-glow-color),0 2px 12px #000;overflow-y:auto}
-        #ragnarok-gaze-hologram .holo-query::placeholder{color:var(--holo-text);opacity:.44}
-        #ragnarok-gaze-hologram .holo-keyline{height:1px;min-height:1px;background:linear-gradient(90deg,transparent,var(--holo-tools),transparent);opacity:var(--holo-line);margin:0 8%}
-        #ragnarok-gaze-hologram .holo-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:var(--holo-tool-size);letter-spacing:.08em;text-transform:uppercase}
-        #ragnarok-gaze-hologram .holo-tools button{text-transform:uppercase;letter-spacing:.075em}
-        #ragnarok-gaze-hologram .holo-realms{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:var(--holo-tool-size)}
-        #ragnarok-gaze-hologram .holo-realms[hidden]{display:none}
-        #ragnarok-gaze-hologram .holo-realms button[aria-pressed=true]{color:var(--holo-text);text-decoration:underline;text-underline-offset:5px}
-        #ragnarok-gaze-hologram .holo-results-head{color:var(--holo-tools);font-size:var(--holo-tool-size);text-transform:uppercase;letter-spacing:.13em;opacity:.73}
-        #ragnarok-gaze-hologram .holo-results{display:flex;flex-direction:column;gap:0;min-height:0}
-        #ragnarok-gaze-hologram .holo-result{display:flex;align-items:center;justify-content:space-between;text-align:left;color:var(--holo-text);font-size:var(--holo-result-size);padding:12px 0;border-bottom:1px solid color-mix(in srgb,var(--holo-tools) 18%,transparent)}
-        #ragnarok-gaze-hologram .holo-result span:last-child{font-size:1.2em;color:var(--holo-tools);opacity:.8}
-        #ragnarok-gaze-hologram .holo-note{font-size:calc(var(--holo-tool-size)*.85);opacity:.55;line-height:1.45;margin-top:auto;color:var(--holo-text)}
-        #ragnarok-gaze-hologram .holo-empty{opacity:.7;text-align:center;padding:18px 0;font-size:var(--holo-result-size)}
+        @keyframes gazeWords{from{opacity:0;transform:translateY(5px);filter:blur(3px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+        @media(prefers-reduced-motion:reduce){#ragnarok-gaze-hologram[open],#ragnarok-gaze-hologram .holo-result,#ragnarok-gaze-hologram .holo-empty{animation:none!important}}
+        #ragnarok-gaze-hologram .holo-inner{height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:var(--holo-top) 24px 20px;overflow-y:auto;scrollbar-width:none;}
+        #ragnarok-gaze-hologram .holo-inner::-webkit-scrollbar{display:none}
+        #ragnarok-gaze-hologram button{font:inherit;border:0;background:transparent;color:var(--holo-tools);cursor:pointer;text-shadow:0 0 var(--holo-glow) var(--holo-glow-color);box-shadow:none;border-radius:0}
+        #ragnarok-gaze-hologram button:focus-visible{outline:1px solid var(--holo-tools);outline-offset:3px}
+        #ragnarok-gaze-hologram .holo-close{position:absolute;z-index:2;top:var(--holo-exit-y);right:var(--holo-exit-x);width:max(44px,2em);height:max(44px,2em);padding:0;font-size:var(--holo-exit-size);font-weight:300;line-height:1;text-align:center}
+        #ragnarok-gaze-hologram .holo-query{width:100%;flex:none;box-sizing:border-box;background:transparent;color:var(--holo-text);font-family:Georgia,serif;font-size:var(--holo-query-size);font-weight:500;line-height:1.3;text-align:center;border:0;outline:0;appearance:none;box-shadow:none;padding:8px 0;min-height:44px;margin:var(--holo-query-gap) 0 0;caret-color:var(--holo-tools);text-shadow:0 0 var(--holo-glow) var(--holo-glow-color),0 2px 12px rgba(0,0,0,.6);}
+        #ragnarok-gaze-hologram .holo-query::placeholder{color:var(--holo-text);opacity:var(--holo-prompt-opacity)}
+        #ragnarok-gaze-hologram .holo-results{display:flex;flex-direction:column;align-items:center;gap:var(--holo-result-gap);margin-top:var(--holo-results-offset);min-height:0}
+        #ragnarok-gaze-hologram .holo-result{width:100%;min-height:44px;padding:8px 0;text-align:center;color:var(--holo-text);font-family:Georgia,serif;font-size:var(--holo-result-size);line-height:1.4;letter-spacing:.035em;text-shadow:0 0 var(--holo-glow) var(--holo-glow-color),0 2px 12px rgba(0,0,0,.65);animation:gazeWords var(--holo-arrival) ease-out both;animation-delay:calc(var(--i,0)*var(--holo-stagger))}
+        #ragnarok-gaze-hologram .holo-result:hover{color:var(--holo-tools)}
+        #ragnarok-gaze-hologram .holo-empty{opacity:.68;text-align:center;font-size:var(--holo-result-size);animation:gazeWords var(--holo-arrival) ease-out both}
+        #ragnarok-gaze-hologram .holo-preview-note{font-size:10px;opacity:.55;line-height:1.4;text-align:center;margin-top:auto;padding-top:18px}
+        #ragnarok-gaze-hologram [hidden]{display:none!important}
       `;document.head.appendChild(style);
-      d.innerHTML='<div class="holo-inner"><header class="holo-header"><div class="holo-title" data-search-title>Hamdils Gaze</div><button type="button" class="holo-close" data-close aria-label="Close search">×</button></header><textarea class="holo-query" rows="2" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search the universe" placeholder="What do you seek?"></textarea><div class="holo-keyline"></div><div class="holo-tools"><button type="button" data-filter aria-expanded="false">◇ All realms</button><button type="button" data-clear>Clear</button></div><div class="holo-realms" data-realms hidden></div><div class="holo-results-head" data-result-label>Explore realms</div><div class="holo-results" data-results aria-live="polite"></div><div class="holo-note">Studio preview · category navigation only. Live product search is not connected here.</div></div>';
-      const input=d.querySelector('textarea'),results=d.querySelector('[data-results]'),filters=d.querySelector('[data-realms]'),filterButton=d.querySelector('[data-filter]');
-      let realm='all';
-      function realms(){
-        filters.replaceChildren();
-        for(const a of [{id:'all',label:'All realms'},...activeCategories()]){
-          const b=document.createElement('button');b.type='button';b.textContent=a.label;b.setAttribute('aria-pressed',String(a.id===realm));
-          b.onclick=()=>{realm=a.id;filterButton.textContent='◇ '+a.label;filters.hidden=true;filterButton.setAttribute('aria-expanded','false');realms();update();input.focus();};filters.append(b);
-        }
-      }
+      d.innerHTML='<div class="holo-inner"><button type="button" class="holo-close" data-close aria-label="Close search">×</button><input type="text" class="holo-query" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search the universe" placeholder="What do you seek?"><div class="holo-results" data-results aria-live="polite"></div><div class="holo-preview-note" data-note hidden>Studio preview · category navigation only. Live product search is not connected here.</div></div>';
+      const input=d.querySelector('input'),results=d.querySelector('[data-results]');
+      let previous='';
       function update(){
         const q=input.value.trim().toLowerCase();
-        d.querySelector('[data-result-label]').textContent=q?'Matching realms':'Explore realms';
-        results.replaceChildren();const matches=activeCategories().filter(a=>(realm==='all'||a.id===realm)&&(!q||a.label.toLowerCase().includes(q)));
-        for(const a of matches){
-          const b=document.createElement('button');b.type='button';b.className='holo-result';
-          const label=document.createElement('span'),arrow=document.createElement('span');label.textContent=a.label;arrow.textContent='›';b.append(label,arrow);
+        if(q===previous)return;previous=q;
+        results.replaceChildren();
+        // Until the user types, there is nothing but their floating prompt and the exit.
+        if(!q)return;
+        const terms=q.split(/\s+/).filter(Boolean);
+        const matches=activeCategories().filter(a=>terms.every(t=>a.label.toLowerCase().includes(t)));
+        for(const [i,a] of matches.entries()){
+          const b=document.createElement('button');b.type='button';b.className='holo-result';b.textContent=a.label;b.style.setProperty('--i',String(i));
           b.onclick=()=>{d.close();K.openSectionOf(sc,'Commerce',a.label+(brightHome()?' · 3D object':''));};results.append(b);
         }
-        if(!matches.length){const e=document.createElement('div');e.className='holo-empty';e.textContent='No matching draft realms.';results.append(e);}
+        if(!matches.length){const e=document.createElement('div');e.className='holo-empty';e.textContent='No matching realms';results.append(e);}
       }
       function position(){
         const stage=document.getElementById('stage');if(!stage)return;
         const r=stage.getBoundingClientRect(),vv=window.visualViewport,screenBottom=vv?vv.offsetTop+vv.height:window.innerHeight;
-        const top=Math.max(0,r.top),height=Math.max(180,Math.min(r.height,screenBottom-top));
+        const top=Math.max(0,r.top,vv?.offsetTop||0),height=Math.max(120,Math.min(r.bottom,screenBottom)-top);
         d.style.left=r.left+'px';d.style.top=top+'px';d.style.width=r.width+'px';d.style.height=height+'px';
         d.style.setProperty('--holo-corner',Math.min(55,r.width*.14)+'px');
       }
       input.addEventListener('input',update);
-      input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();update();input.blur();}});
+      input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();update();input.blur();}});
       d.querySelector('[data-close]').onclick=()=>d.close();
-      d.querySelector('[data-clear]').onclick=()=>{input.value='';update();input.focus();};
-      filterButton.onclick=()=>{realms();filters.hidden=!filters.hidden;filterButton.setAttribute('aria-expanded',String(!filters.hidden));};
       function escape(e){if(e.key==='Escape'&&d.open){e.preventDefault();d.close();}}
       function close(){K.previewCovered=false;window.removeEventListener('keydown',escape);window.removeEventListener('resize',position);window.visualViewport?.removeEventListener('resize',position);window.visualViewport?.removeEventListener('scroll',position);syncVideos();}
       d.addEventListener('close',close);
       d.addEventListener('cancel',close);
       document.body.appendChild(d);M.searchDialog=d;M.updateSearch=update;M.positionHolo=position;M.escapeHolo=escape;
-      M.resetHolo=()=>{realm='all';filterButton.textContent='◇ All realms';filters.hidden=true;filterButton.setAttribute('aria-expanded','false');input.value='';realms();update();};
+      M.resetHolo=()=>{input.value='';previous='';results.replaceChildren();};
     }
     const d=M.searchDialog;
-    M.applyHolo=()=>{d.querySelector('[data-search-title]').textContent=gazeMode()?N('gaze.title'):N('search.hint');
-    d.querySelector('textarea').placeholder=N('holo.prompt');
-    const props={'--holo-glass':holoRGBA(N('holo.glassColor'),N('holo.opacity')),'--holo-blur':N('holo.blur')+'px','--holo-text':N('holo.textColor'),'--holo-tools':N('holo.toolColor'),'--holo-glow-color':N('holo.glowColor'),'--holo-glow':N('holo.glow')+'px','--holo-top':N('holo.top')+'px','--holo-heading':N('holo.headingSize')+'px','--holo-query-size':N('holo.querySize')+'px','--holo-tool-size':N('holo.toolSize')+'px','--holo-result-size':N('holo.resultSize')+'px','--holo-line':String(N('holo.lineOpacity'))};
-    for(const [key,v] of Object.entries(props))d.style.setProperty(key,v);};M.applyHolo();
+    M.applyHolo=()=>{
+      d.querySelector('input').placeholder=N('holo.prompt');d.querySelector('[data-note]').hidden=!N('holo.previewNote');
+      const props={'--holo-glass':holoRGBA(N('holo.glassColor'),N('holo.opacity')),'--holo-veil':String(N('holo.veil')),'--holo-blur':N('holo.blur')+'px','--holo-text':N('holo.textColor'),'--holo-tools':N('holo.toolColor'),'--holo-glow-color':N('holo.glowColor'),'--holo-glow':N('holo.glow')+'px','--holo-top':N('holo.top')+'px','--holo-query-size':N('holo.querySize')+'px','--holo-query-gap':N('holo.queryGap')+'px','--holo-result-size':N('holo.resultSize')+'px','--holo-result-gap':N('holo.resultGap')+'px','--holo-results-offset':N('holo.resultsOffset')+'px','--holo-prompt-opacity':String(N('holo.promptOpacity')),'--holo-exit-size':N('holo.exitSize')+'px','--holo-exit-x':N('holo.exitX')+'px','--holo-exit-y':N('holo.exitY')+'px','--holo-arrival':N('holo.arrival')+'ms','--holo-stagger':N('holo.stagger')+'ms'};
+      for(const [key,v] of Object.entries(props))d.style.setProperty(key,v);
+    };M.applyHolo();
     M.resetHolo();M.positionHolo();
     window.addEventListener('keydown',M.escapeHolo);window.addEventListener('resize',M.positionHolo);window.visualViewport?.addEventListener('resize',M.positionHolo);window.visualViewport?.addEventListener('scroll',M.positionHolo);
-    // Leave the scene animated behind the translucent glass, and focus the native editor.
-    K.previewCovered=false;d.show();d.querySelector('textarea').focus({preventScroll:true});
+    K.previewCovered=false;d.show();d.querySelector('input').focus({preventScroll:true});
   }
   function drawDock(ctx,W,H,L){
     M.g.dock=[];
@@ -1086,15 +1074,23 @@
       num(d,'Light source','Holographic search','search','holo.opacity','Background obscuration',.78,0,1);
       num(d,'Light source','Holographic search','search','holo.blur','Glass blur',14,0,80,1,'px');
       d('Light source','Holographic search','search','holo.textColor','Floating text color','color','#e4faff');
-      d('Light source','Holographic search','search','holo.toolColor','Tools color','color','#83d9e3');
+      d('Light source','Holographic search','search','holo.toolColor','Exit / typing caret color','color','#83d9e3');
+      num(d,'Light source','Holographic search','search','holo.veil','Extra dark veil over background',.38,0,1,.01);
+      num(d,'Light source','Holographic search','search','holo.promptOpacity','Prompt opacity',.45,0,1,.01);
       d('Light source','Holographic search','search','holo.glowColor','Hologram glow color','color','#5dbbc9');
       num(d,'Light source','Holographic search','search','holo.glow','Hologram glow intensity',12,0,60,1,'px');
-      num(d,'Light source','Holographic search','search','holo.top','Controls top inset',58,10,220,1,'px');
-      num(d,'Light source','Holographic search','search','holo.headingSize','Hologram title size',17,8,38,.5,'px');
+      num(d,'Light source','Holographic search','search','holo.top','Search layer top inset',58,10,220,1,'px');
+      num(d,'Light source','Holographic search','search','holo.queryGap','Floating text vertical offset',35,-40,300,1,'px');
       num(d,'Light source','Holographic search','search','holo.querySize','Floating typed text size',30,12,70,.5,'px');
-      num(d,'Light source','Holographic search','search','holo.toolSize','Tool label size',12,7,30,.5,'px');
+      num(d,'Light source','Exit symbol','search','holo.exitSize','Exit symbol size',24,10,70,1,'px');
+      num(d,'Light source','Exit symbol','search','holo.exitX','Distance from right',12,0,280,1,'px');
+      num(d,'Light source','Exit symbol','search','holo.exitY','Distance from top',48,0,320,1,'px');
       num(d,'Light source','Holographic search','search','holo.resultSize','Result size',17,8,38,.5,'px');
-      num(d,'Light source','Holographic search','search','holo.lineOpacity','Light line visibility',.55,0,1);
+      num(d,'Light source','Holographic search','search','holo.resultsOffset','Distance from text to results',24,-10,220,1,'px');
+      num(d,'Light source','Holographic search','search','holo.resultGap','Spacing between results',6,0,100,1,'px');
+      num(d,'Light source','Holographic search','search','holo.arrival','Materialization duration',280,0,3000,10,'ms');
+      num(d,'Light source','Holographic search','search','holo.stagger','Result arrival delay',65,0,2000,10,'ms');
+      d('Light source','Holographic search','search','holo.previewNote','Show Studio-only preview note','bool',false);
       d('Light source','Search','search','search.mode','Search design','select','separate',{opts:[['integrated','Elongated black hole'],['separate','Separate flowing aperture'],['off','Hidden']]});
       num(d,'Light source','Search','search','search.opacity','Search opacity',1,0,1);
       num(d,'Light source','Search','search','search.round','Search corner radius',40,0,80,1,'px');
