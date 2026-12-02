@@ -27,6 +27,15 @@
   // The actual M74 dust lanes are projected at an oblique angle; no generated stripe texture.
   const dustPhoto=img('lib/stills/ragnarok-dust-m74.jpg');
   const guardianEyes=[img('home/heimdall-left.webp'),img('home/heimdall-right.webp')];
+  // A fifth rune uses the existing navigation stone family and its relief renderer.
+  const runeNav=window.AsgardRockNav;
+  let eyeStone=null;
+  if(runeNav?.RockTexture){
+    // Original angular eye: a simple pointed outline with a vertical pupil.
+    runeNav.PATHS.gaze=[[-.55,0,-.23,-.25],[-.23,-.25,.23,-.25],[.23,-.25,.55,0],[.55,0,.23,.25],[.23,.25,-.23,.25],[-.23,.25,-.55,0],[0,-.19,0,.19]];
+    eyeStone=new runeNav.RockTexture('gaze','https://afnihsdxtisneuyehatw.supabase.co/storage/v1/object/public/studio/navigation/rocks-v1/share.png');
+  }
+  const eyeStoneBuffer=makeCanvas(512,512);
   const isStar=()=>N('light.kind')!=='blackhole';
   const activeSource=()=>isStar()?'ragnarok-solar':N('light.source');
   const noMotion=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -616,6 +625,23 @@
     M.g.nodes=nodes;
   }
   const gazeMode=()=>brightHome()&&N('search.look')!=='capsule';
+  const runeMode=()=>gazeMode()&&N('gaze.touchStyle')!=='void';
+  const runeLayout=()=>({x:N('gaze.runeX'),y:N('gaze.runeY'),size:N('gaze.runeRockSize'),labelY:N('gaze.runeY')+N('gaze.runeRockSize')*.46+N('gaze.runeLabelGap')+N('gaze.titleFont')/2+N('gaze.titleY')-9});
+  function drawEyeStone(ctx){
+    const p=runeLayout(),q=eyeStoneBuffer.getContext('2d');
+    q.clearRect(0,0,512,512);
+    if(eyeStone?.ready){
+      const S=runeNav.defaults().rocks.share;
+      Object.assign(S,{rotation:N('gaze.runeRotation'),lean:N('gaze.runeLean'),brightness:N('gaze.runeBrightness'),turn:0});
+      Object.assign(S.rune,{x:N('gaze.runeFaceX'),y:N('gaze.runeFaceY'),size:N('gaze.runeGlyphSize'),angle:N('gaze.runeAngle'),width:N('gaze.runeWidth'),depth:N('gaze.runeDepth'),slant:N('gaze.runeSlant'),height:N('gaze.runeHeight'),intensity:N('gaze.runeIntensity'),color:N('gaze.runeColor'),spread:N('gaze.runeGlow'),pulse:0});
+      Object.assign(S.cracks,{intensity:N('gaze.runeCracks'),recolor:N('gaze.runeRecolor'),color:N('gaze.runeColor')});
+      eyeStone.draw(q,S,256,256,490,0);
+    }else if(ART.share){
+      // Loading fallback is the existing navigation material, not a new tile.
+      q.drawImage(ART.share,11,11,490,490);
+    }else{return;}
+    ctx.save();ctx.globalAlpha=N('search.opacity')*N('gaze.runeOpacity');ctx.drawImage(eyeStoneBuffer,p.x-p.size/2,p.y-p.size/2,p.size,p.size);ctx.restore();
+  }
   const clamp01=v=>clamp(v,0,1);
   function gazeSmooth(a,b,x){const z=clamp01((x-a)/Math.max(.0001,b-a));return z*z*(3-2*z);}
   function gazeHash(x,y){const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);}
@@ -666,7 +692,7 @@
     q.save();q.translate(x,y);q.rotate((N('gaze.eyeTilt')+(i===0?N('gaze.leftEyeTilt'):N('gaze.rightEyeTilt')))*Math.PI/180);q.drawImage(eyeBuffer,-w/2,-h/2,w,h);q.restore();
   }
   function drawGazeVoid(ctx,L,W,H){
-    if(!gazeMode())return;const g=searchGeometry(L,W,H);if(!g)return;
+    if(!gazeMode()||(runeMode()&&N('gaze.touchStyle')==='rune'))return;const g=searchGeometry(L,W,H);if(!g)return;
     maskGaze();const q=gazeLayer.getContext('2d'),w=gazeLayer.width,h=gazeLayer.height;
     q.clearRect(0,0,w,h);q.fillStyle=N('gaze.voidColor');q.fillRect(0,0,w,h);
     // The opening exposes the dark deep-space photograph behind the warm foreground.
@@ -698,12 +724,15 @@
   function drawSearch(ctx,L,W,H){
     const g=searchGeometry(L,W,H); M.g.search=g;if(!g)return;
     if(gazeMode()){
-      if(!N('gaze.titleOn'))return;
-      ctx.save();ctx.translate(g.x,g.y);ctx.rotate(g.angle);ctx.globalAlpha=N('gaze.titleOpacity')*N('search.opacity');
+      ctx.save();ctx.translate(g.x,g.y);ctx.rotate(g.angle);
+      if(runeMode())drawEyeStone(ctx);
+      if(!N('gaze.titleOn')){ctx.restore();return;}
+      ctx.globalAlpha=N('gaze.titleOpacity')*N('search.opacity');
       const font=N('gaze.titleFont'),family=N('gaze.titleFamily')==='serif'?'Georgia,serif':'system-ui,sans-serif';
       ctx.font=N('gaze.titleWeight')+' '+font+'px '+family;ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillStyle=N('gaze.titleColor');ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=N('gaze.titleShadow');
-      ctx.fillText(N('gaze.title'),N('gaze.titleX'),N('gaze.titleY'));ctx.restore();return;
+      const p=runeLayout();
+      ctx.fillText(N('gaze.title'),N('gaze.titleX')+(runeMode()?p.x:0),runeMode()?p.labelY:N('gaze.titleY'));ctx.restore();return;
     }
     const q=searchBuffer.getContext('2d'),bw=searchBuffer.width,bh=searchBuffer.height;
     q.clearRect(0,0,bw,bh);
@@ -740,7 +769,13 @@
     ctx.restore();
   }
   function hitSearch(p){
-    const g=M.g.search;if(!g)return false;const x=p.x-g.x,y=p.y-g.y,a=-(g.angle||0),u=x*Math.cos(a)-y*Math.sin(a),v=x*Math.sin(a)+y*Math.cos(a);return Math.abs(u)<g.w/2+5&&Math.abs(v)<Math.max(24,g.h/2+4);
+    const g=M.g.search;if(!g)return false;const x=p.x-g.x,y=p.y-g.y,a=-(g.angle||0),u=x*Math.cos(a)-y*Math.sin(a),v=x*Math.sin(a)+y*Math.cos(a);if(runeMode()){
+      const r=runeLayout(),half=Math.max(22,r.size*.5);
+      if(Math.abs(u-r.x)<half&&Math.abs(v-r.y)<half)return true;
+      if(N('gaze.titleOn')&&Math.abs(v-r.labelY)<Math.max(12,N('gaze.titleFont')*.7)&&Math.abs(u-r.x-N('gaze.titleX'))<Math.max(24,N('gaze.title').length*N('gaze.titleFont')*.30))return true;
+      if(N('gaze.touchStyle')==='rune')return false;
+    }
+    return Math.abs(u)<g.w/2+5&&Math.abs(v)<Math.max(24,g.h/2+4);
   }
   // The eye opening is a portal into search, not a text field. All typed words
   // and tools float on the full phone glass; the environment remains visible behind it.
@@ -980,6 +1015,28 @@
       num(d,'Light source','Lighting','camera','light.rockGlow','Warm illuminated rock edges',.42,0,1);
       num(d,'Light source','Lighting','camera','light.rockShade','Dark side of rock',.82,0,1);
       d('Light source','Search','search','search.look','Search appearance','select','gaze',{opts:[['gaze','Hamdils Gaze · optical void'],['capsule','Previous search aperture']]});
+      d('Light source','Search','search','gaze.touchStyle','Search touch target','select','rune',{opts:[['rune','Eye rune stone'],['runeVoid','Eye rune + gas opening'],['void','Guardian eyes / gas opening']]});
+      num(d,'Light source','Eye rune','search','gaze.runeRockSize','Stone size',60,14,240,1,'px');
+      num(d,'Light source','Eye rune','search','gaze.runeX','Stone horizontal offset',0,-220,220,1,'px');
+      num(d,'Light source','Eye rune','search','gaze.runeY','Stone vertical offset',0,-320,320,1,'px');
+      num(d,'Light source','Eye rune','search','gaze.runeRotation','Stone rotation',0,-180,180,1,'°');
+      num(d,'Light source','Eye rune','search','gaze.runeLean','Stone tilt',0,-85,85,1,'°');
+      num(d,'Light source','Eye rune','search','gaze.runeBrightness','Stone brightness',1,0,5,.05,'×');
+      num(d,'Light source','Eye rune','search','gaze.runeOpacity','Stone opacity',1,0,1,.01);
+      num(d,'Light source','Eye rune','search','gaze.runeLabelGap','Name distance from rock',2,-120,160,1,'px');
+      num(d,'Light source','Eye carving','search','gaze.runeFaceX','Eye horizontal position',.63,.05,.95,.005);
+      num(d,'Light source','Eye carving','search','gaze.runeFaceY','Eye vertical position',.58,.05,.95,.005);
+      num(d,'Light source','Eye carving','search','gaze.runeGlyphSize','Eye glyph size',.34,.08,.85,.005,'×');
+      num(d,'Light source','Eye carving','search','gaze.runeAngle','Eye carving angle',-26,-180,180,1,'°');
+      num(d,'Light source','Eye carving','search','gaze.runeSlant','Eye carving slant',.16,-1.5,1.5,.01);
+      num(d,'Light source','Eye carving','search','gaze.runeHeight','Eye height',.82,.25,3,.01);
+      num(d,'Light source','Eye carving','search','gaze.runeWidth','Groove thickness',.038,.003,.16,.001);
+      num(d,'Light source','Eye carving','search','gaze.runeDepth','Groove depth',.85,0,1,.01);
+      d('Light source','Eye carving','search','gaze.runeColor','Rune light color','color','#66e4ff');
+      num(d,'Light source','Eye carving','search','gaze.runeIntensity','Rune light intensity',1.1,0,10,.05);
+      num(d,'Light source','Eye carving','search','gaze.runeGlow','Rune glow spread',.8,0,8,.05);
+      num(d,'Light source','Eye carving','search','gaze.runeCracks','Stone fissure intensity',1,0,5,.05);
+      d('Light source','Eye carving','search','gaze.runeRecolor','Match stone fissures to rune color','bool',false);
       num(d,'Light source','Search','search','gaze.triggerWidthScale','Gaze opening width multiplier',.58,.05,2.5,.01,'×');
       num(d,'Light source','Search','search','gaze.heightScale','Void height multiplier',1.42,.25,5,.01,'×');
       num(d,'Light source','Search','search','gaze.rotation','Void rotation',0,-180,180,1,'°');
@@ -1169,7 +1226,7 @@
     },
     bounds(target){
       const sq=(x,y,s)=>({x:x-s/2,y:y-s/2,s});
-      if(target==='search'){const g=M.g.search;return g?sq(g.x,g.y,g.w*1.24):sq(K.W/2,K.H*.36,K.W);}
+      if(target==='search'){const g=M.g.search;if(g&&runeMode()){const r=runeLayout(),a=g.angle||0;return sq(g.x+r.x*Math.cos(a)-r.y*Math.sin(a),g.y+r.x*Math.sin(a)+r.y*Math.cos(a),Math.max(100,r.size*2.4));}return g?sq(g.x,g.y,g.w*1.24):sq(K.W/2,K.H*.36,K.W);}
       if(['clock','orbitOuter','orbitInner','heat'].includes(target)){const g=M.g.hole;return sq(K.W/2,Math.max(K.W*.30,(g?.y??K.H*.15)),K.W);}
       if(target==='hole'){const g=M.g.hole;return g?sq(g.x,g.y,g.w*1.4):sq(K.W/2,K.H*.36,K.W);}
       if(target?.startsWith('node:')){const o=M.g.nodes?.find(o=>o.a.id===target.split(':')[1]);if(o)return sq(o.p.x,o.p.y,o.size*2.1);}
