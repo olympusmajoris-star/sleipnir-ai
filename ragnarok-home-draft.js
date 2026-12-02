@@ -209,8 +209,14 @@
     return ['outer','inner'].filter(id=>N('orbit.'+id+'.on')).map(id=>{
       const k='orbit.'+id+'.',period=id==='outer'?12:1;
       const angle=tau*(hour/period+N(k+'phase')/360),depth=Math.sin(angle),a=N(k+'tilt')*Math.PI/180;
-      const rx=id==='outer'?W*N(k+'radius'):radius*N(k+'radius');
-      const u=Math.cos(angle)*rx,v=Math.sin(angle)*rx*N(k+'incline');
+      const requestedRx=id==='outer'?W*N(k+'radius'):radius*N(k+'radius');
+      // The distant outer remnant cannot transit the star; only the inner remnant does.
+      // Preserve the continuous ellipse while giving the largest apparent silhouette room.
+      const clearance=radius+Math.max(N(k+'near'),N(k+'far'))*.62+7;
+      const clear=id==='outer'&&N('orbit.outer.clearStar');
+      const rx=clear?Math.max(requestedRx,clearance):requestedRx;
+      const ry=clear?Math.max(requestedRx*N(k+'incline'),clearance):requestedRx*N(k+'incline');
+      const u=Math.cos(angle)*rx,v=Math.sin(angle)*ry;
       const p={x:L.x+u*Math.cos(a)-v*Math.sin(a),y:L.y+u*Math.sin(a)+v*Math.cos(a),s:1};
       const f=Math.pow((depth+1)/2,3.2),size=N(k+'far')+(N(k+'near')-N(k+'far'))*f;
       return {id,p,size,depth,art:N(k+'art'),rot:angle*N(k+'spin'),transit:id==='inner'&&depth>0&&Math.hypot(p.x-L.x,p.y-L.y)<radius};
@@ -600,26 +606,27 @@
       num(d,'Light source','Source','hole','home.starSize','Home star diameter',.185,.06,.5);
       num(d,'Light source','Source','hole','star.diameter','Star diameter',.27,.08,.70);
       num(d,'Light source','Source','hole','star.glow','Star light bloom',.86,0,1);
-      d('Light source','Celestial clock','hole','clock.mode','Time source','select','live',{opts:[['live','Actual local time'],['fixed','Freeze at preview hour'],['preview','Accelerated preview']]});
-      d('Light source','Celestial clock','hole','clock.on','Two clock remnants','bool',true);
+      d('Light source','Celestial clock','clock','clock.mode','Time source','select','live',{opts:[['live','Actual local time (1×)'],['fixed','Freeze at preview hour'],['preview','Accelerated preview (speed slider)']]});
+      d('Light source','Celestial clock','clock','clock.on','Two clock remnants','bool',true);
       num(d,'Light source','Celestial clock','hole','clock.hour','Preview time (24h)',10,0,23.99,.01,'h');
-      num(d,'Light source','Celestial clock','hole','clock.speed','Preview time acceleration',120,0,7200,1,'×');
+      num(d,'Light source','Celestial clock','hole','clock.speed','Preview speed · adjust to start preview',120,0,7200,1,'×');
       d('Light source','Solar path','hole','clock.solarPath','Travel on local-time solar arc','bool',false);
       num(d,'Light source','Solar path','hole','clock.sunrise','Sunrise (local hour)',6,0,12,.05,'h');
       num(d,'Light source','Solar path','hole','clock.sunset','Sunset (local hour)',18,12,24,.05,'h');
       num(d,'Light source','Solar path','hole','clock.solarWidth','Solar arc width',.85,.1,1.8);
       num(d,'Light source','Solar path','hole','clock.solarHeight','Solar arc height',.18,0,.7);
+      d('Light source','Outer · hour remnant','orbitOuter','orbit.outer.clearStar','Keep outer remnant clear of the star','bool',true);
       for(const id of ['outer','inner']){
-        const k='orbit.'+id+'.',sec=id==='outer'?'Outer · hour remnant':'Inner · minute remnant';
-        d('Light source',sec,'hole',k+'on','Show remnant','bool',true);
+        const k='orbit.'+id+'.',sec=id==='outer'?'Outer · hour remnant':'Inner · minute remnant',target=id==='outer'?'orbitOuter':'orbitInner';
+        d('Light source',sec,target,k+'on','Show remnant','bool',true);
         num(d,'Light source',sec,'hole',k+'radius','Orbit radius',id==='outer'?.43:1.32,.06,id==='outer'?1.8:4);
         num(d,'Light source',sec,'hole',k+'incline','Orbit vertical inclination',id==='outer'?.24:.12,0,1.4);
         num(d,'Light source',sec,'hole',k+'tilt','Orbit tilt',id==='outer'?-9:3,-180,180,1,'°');
         num(d,'Light source',sec,'hole',k+'phase','Clock phase alignment',0,-180,180,1,'°');
-        num(d,'Light source',sec,'hole',k+'near','Closest apparent size',id==='outer'?65:4,.3,180,.1,'px');
+        num(d,'Light source',sec,'hole',k+'near','Closest apparent size',id==='outer'?42:4,.3,180,.1,'px');
         num(d,'Light source',sec,'hole',k+'far','Distant apparent size',id==='outer'?1.5:1,.2,25,.1,'px');
         num(d,'Light source',sec,'hole',k+'spin','Rotation per orbit',1,0,30,.1,'×');
-        d('Light source',sec,'hole',k+'art','Rock shape','select',id==='outer'?3:1,{opts:Array.from({length:6},(_,i)=>[i,'Rock '+(i+1)])});
+        d('Light source',sec,target,k+'art','Rock shape','select',id==='outer'?3:1,{opts:Array.from({length:6},(_,i)=>[i,'Rock '+(i+1)])});
       }
       d('Light source','Heat refraction','title','heat.on','Refract name near star','bool',true);
       num(d,'Light source','Heat refraction','title','heat.strength','Heat distortion',2,0,12,.1,'px');
@@ -748,14 +755,20 @@
     },
     onShow(){M.previewClock=N('clock.hour');M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
-    onSet(k){if(k==='clock.mode'||k==='clock.hour')M.previewClock=N('clock.hour');if(k==='light.source'||k==='light.kind'){M.clip=null;goClip(activeSource());}if(k==='light.motion'||k==='search.motion'||k==='search.mode')syncVideos();},
+    onSet(k){if(k==='clock.mode'||k==='clock.hour')M.previewClock=N('clock.hour');
+      // Speed and time are direct preview controls; changing the speed no longer silently
+      // leaves the editor in wall-clock mode. Resetting to the original 120x is safe.
+      if(k==='clock.speed'&&M.active&&!K.componentInstance&&N('clock.mode')!=='preview'&&N('clock.speed')!==120){K.setVal('clock.mode','preview');}
+      if(k==='clock.hour'&&M.active&&!K.componentInstance&&N('clock.mode')==='live'&&N('clock.hour')!==10){K.setVal('clock.mode','fixed');}
+      if(k==='light.source'||k==='light.kind'){M.clip=null;goClip(activeSource());}if(k==='light.motion'||k==='search.motion'||k==='search.mode')syncVideos();},
     update(dt){if(N('clock.mode')==='preview'&&!noMotion)M.previewClock=((M.previewClock??N('clock.hour'))+Math.min(dt,.10)*N('clock.speed')/3600)%24;M.time+=Math.min(dt,.10);if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
     draw,
     highlight(ctx,target,sub,H1){
       if(target==='search'){const g=M.g.search;if(g)H1(()=>{ctx.beginPath();ctx.roundRect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6,g.h/2+3);});}
       else if(target==='title'||target==='logo'){const g=target==='logo'?M.g.logo:M.g.brand;if(g)H1(()=>{ctx.beginPath();ctx.rect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6);});}
-      else if(target==='hole') {
-        const g=M.g.hole;if(g)H1(()=>{ctx.beginPath();ctx.ellipse(g.x,g.y,g.w/2,g.h/2,0,0,tau);});
+      else if(['hole','clock','orbitOuter','orbitInner'].includes(target)) {
+        // Keep the actual sun and its orbit silhouettes clean even during editing.
+        return;
       } else if(target?.startsWith('node:')){
         const o=M.g.nodes?.find(o=>o.a.id===target.split(':')[1]);if(o)H1(()=>{ctx.beginPath();ctx.arc(o.p.x,o.p.y,o.size*.64,0,tau);});
       }else if(target==='dock'){H1(()=>{ctx.beginPath();ctx.rect(5,K.H-N('dock.y')-N('dock.size')/2,K.W-10,N('dock.size')+N('dock.font')+4);});}
@@ -765,6 +778,7 @@
     bounds(target){
       const sq=(x,y,s)=>({x:x-s/2,y:y-s/2,s});
       if(target==='search'){const g=M.g.search;return g?sq(g.x,g.y,g.w*1.24):sq(K.W/2,K.H*.36,K.W);}
+      if(['clock','orbitOuter','orbitInner'].includes(target)){const g=M.g.hole;return sq(K.W/2,Math.max(K.W*.30,(g?.y??K.H*.15)),K.W);}
       if(target==='hole'){const g=M.g.hole;return g?sq(g.x,g.y,g.w*1.4):sq(K.W/2,K.H*.36,K.W);}
       if(target?.startsWith('node:')){const o=M.g.nodes?.find(o=>o.a.id===target.split(':')[1]);if(o)return sq(o.p.x,o.p.y,o.size*2.1);}
       if(target==='dock')return sq(K.W/2,K.H-N('dock.y'),K.W);
