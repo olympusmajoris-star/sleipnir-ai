@@ -191,6 +191,11 @@
     if(mode==='fixed')return N('clock.hour');
     return ((M.previewClock??N('clock.hour'))%24+24)%24;
   }
+  // The inner minute remnant has its own preview clock. Outer ring acceleration
+  // must never change its real-time orbital period.
+  function innerClockHours(){
+    return N('clock.mode')==='preview'?((M.innerPreviewClock??N('clock.hour'))%24+24)%24:clockHours();
+  }
   function clockPhaseHours(){
     const now=new Date(),localDay=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/3600000;
     return localDay+(N('clock.mode')==='preview'?(M.previewClock??N('clock.hour')):clockHours());
@@ -224,7 +229,7 @@
       return {id,p,size,depth,art,rot,alpha,trail,transit:depth>0&&inside};
     }
     if(N('orbit.outer.on')){
-      const k='orbit.outer.',period=Math.max(.01,N('ring.period')),dir=N('ring.direction')==='reverse'?-1:1;
+      const k='orbit.outer.',period=Math.max(.01,N('ring.periodHours')),dir=N('ring.direction')==='reverse'?-1:1;
       const angle=tau*(((clockPhaseHours()/period*dir)%1)+N(k+'phase')/360),tilt=N(k+'tilt')*Math.PI/180;
       const requestedRx=W*N(k+'radius'),clearance=radius+Math.max(N(k+'near'),N(k+'far'))*.62+7;
       const clear=N(k+'clearStar')&&!N('ring.transits');
@@ -257,9 +262,9 @@
       }
     }
     if(N('orbit.inner.on')){
-      const k='orbit.inner.',angle=tau*(hour+N(k+'phase')/360),tilt=N(k+'tilt')*Math.PI/180;
+      const k='orbit.inner.',period=Math.max(.01,N(k+'periodMinutes')),angle=tau*((innerClockHours()*60/period)%1+N(k+'phase')/360),tilt=N(k+'tilt')*Math.PI/180;
       const rx=radius*N(k+'radius'),p=position(angle,rx,rx*N(k+'incline'),tilt);
-      const f=Math.pow((Math.sin(angle)+1)/2,3.2),size=N(k+'far')+(N(k+'near')-N(k+'far'))*f;
+      const f=Math.pow((Math.sin(angle)+1)/2,3.2),size=(N(k+'far')+(N(k+'near')-N(k+'far'))*f)*N(k+'sizeMultiplier');
       out.push(body('inner',angle,p,size,N(k+'art'),angle*N(k+'spin')));
     }
     return out.sort((a,b)=>a.depth-b.depth);
@@ -762,7 +767,7 @@
       d('Light source','Celestial clock','clock','clock.mode','Time source','select','live',{opts:[['live','Actual local time (1×)'],['fixed','Freeze at preview hour'],['preview','Accelerated preview (speed slider)']]});
       d('Light source','Celestial clock','clock','clock.on','Orbiting ring and inner remnant','bool',true);
       num(d,'Light source','Celestial clock','clock','clock.hour','Preview time (24h)',10,0,23.99,.01,'h');
-      num(d,'Light source','Celestial clock','clock','clock.speed','Preview speed · adjust to start preview',120,0,7200,1,'×');
+      num(d,'Light source','Celestial clock','clock','clock.speed','Outer ring preview speed · adjust to start',120,0,7200,1,'×');
       d('Light source','Solar path','hole','clock.solarPath','Travel on local-time solar arc','bool',false);
       num(d,'Light source','Solar path','hole','clock.sunrise','Sunrise (local hour)',6,0,12,.05,'h');
       num(d,'Light source','Solar path','hole','clock.sunset','Sunset (local hour)',18,12,24,.05,'h');
@@ -770,7 +775,7 @@
       num(d,'Light source','Solar path','hole','clock.solarHeight','Solar arc height',.18,0,.7);
       d('Light source','Outer · hour remnant','orbitOuter','orbit.outer.clearStar','Keep outer ring clear when transits disabled','bool',true);
       num(d,'Light source','Outer · hour remnant','orbitOuter','ring.count','Large chunks in ring',4,1,4,1);
-      num(d,'Light source','Outer · hour remnant','orbitOuter','ring.period','Ring revolution time',12,.01,48,.01,'h');
+      num(d,'Light source','Outer · hour remnant','orbitOuter','ring.periodHours','Outer ring revolution time',1,.01,48,.01,'h');
       d('Light source','Outer · hour remnant','orbitOuter','ring.direction','Orbital direction','select','forward',{opts:[['forward','Forward'],['reverse','Reverse']]});
       num(d,'Light source','Outer · hour remnant','orbitOuter','ring.spacing','Spacing multiplier',1,.03,3,.01,'×');
       num(d,'Light source','Outer · hour remnant','orbitOuter','ring.depthCurve','Near/far perspective curve',1.65,.1,8,.05);
@@ -804,6 +809,9 @@
         num(d,'Light source',sec,target,k+'spin','Rotation per orbit',1,0,30,.1,'×');
         d('Light source',sec,target,k+'art','Rock shape','select',id==='outer'?3:1,{opts:Array.from({length:6},(_,i)=>[i,'Rock '+(i+1)])});
       }
+      num(d,'Light source','Inner · minute remnant','orbitInner','orbit.inner.periodMinutes','Inner revolution time',1,.01,720,.01,'min');
+      num(d,'Light source','Inner · minute remnant','orbitInner','orbit.inner.previewRate','Inner preview acceleration (1× = real time)',1,0,7200,1,'×');
+      num(d,'Light source','Inner · minute remnant','orbitInner','orbit.inner.sizeMultiplier','Full inner fragment size multiplier',1,.02,25,.01,'×');
       d('Light source','Heat refraction','heat','heat.on','Refract all foreground objects near star','bool',true);
       num(d,'Light source','Heat refraction','heat','heat.strength','Heat distortion intensity',2,0,250,.1,'px');
       num(d,'Light source','Heat refraction','heat','heat.reach','Heat reach beyond star',42,0,1000,1,'px');
@@ -932,15 +940,15 @@
         num(d,'Bottom navigation',label,'dock',k+'labelGap','Name distance from rock',2,-120,120,1,'px');
       }
     },
-    onShow(){M.previewClock=N('clock.hour');M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
+    onShow(){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
-    onSet(k){if(k==='clock.mode'||k==='clock.hour')M.previewClock=N('clock.hour');
+    onSet(k){if(k==='clock.mode'||k==='clock.hour'){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');}
       // Speed and time are direct preview controls; changing the speed no longer silently
       // leaves the editor in wall-clock mode. Resetting to the original 120x is safe.
       if(k==='clock.speed'&&M.active&&!K.componentInstance&&N('clock.mode')!=='preview'&&N('clock.speed')!==120){K.setVal('clock.mode','preview');}
       if(k==='clock.hour'&&M.active&&!K.componentInstance&&N('clock.mode')==='live'&&N('clock.hour')!==10){K.setVal('clock.mode','fixed');}
       if(k==='light.source'||k==='light.kind'){M.clip=null;goClip(activeSource());}if(k==='light.motion'||k==='search.motion'||k==='search.mode')syncVideos();},
-    update(dt){if(N('clock.mode')==='preview'&&!noMotion)M.previewClock=(M.previewClock??N('clock.hour'))+Math.min(dt,.10)*N('clock.speed')/3600;M.time+=Math.min(dt,.10);if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
+    update(dt){if(N('clock.mode')==='preview'&&!noMotion){const elapsed=Math.min(dt,.10)/3600;M.previewClock=(M.previewClock??N('clock.hour'))+elapsed*N('clock.speed');M.innerPreviewClock=(M.innerPreviewClock??N('clock.hour'))+elapsed*N('orbit.inner.previewRate');}M.time+=Math.min(dt,.10);if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
     draw,
     highlight(ctx,target,sub,H1){
       if(target==='search'){const g=M.g.search;if(g)H1(()=>{ctx.beginPath();ctx.roundRect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6,g.h/2+3);});}
