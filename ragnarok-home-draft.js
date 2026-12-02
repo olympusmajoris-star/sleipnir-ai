@@ -10,7 +10,7 @@
   const tau = Math.PI * 2;
   const M = {time:0, active:false, drag:null, ready:false, g:{}, dustKey:'', clip:null, searchDialog:null};
   const makeCanvas = (w,h) => Object.assign(document.createElement('canvas'),{width:w,height:h});
-  const lightBuffer=makeCanvas(760,430), dustBuffer=makeCanvas(780,600), rockBuffer=makeCanvas(256,256), searchBuffer=makeCanvas(720,180), armsBuffer=makeCanvas(840,840), starBuffer=makeCanvas(360,360), fadeBuffer=makeCanvas(390,844), fadeMask=makeCanvas(180,360), letterBuffer=makeCanvas(640,160), foregroundBuffer=makeCanvas(402,874), heatCanvas=makeCanvas(402,874), heatCpuInput=makeCanvas(402,874), heatCpuOutput=makeCanvas(402,874);
+  const lightBuffer=makeCanvas(760,430), dustBuffer=makeCanvas(780,600), rockBuffer=makeCanvas(256,256), searchBuffer=makeCanvas(720,180), armsBuffer=makeCanvas(840,840), starBuffer=makeCanvas(360,360), fadeBuffer=makeCanvas(390,844), fadeMask=makeCanvas(180,360), letterBuffer=makeCanvas(640,160), foregroundBuffer=makeCanvas(402,874), heatCanvas=makeCanvas(402,874), heatCpuInput=makeCanvas(402,874), heatCpuOutput=makeCanvas(402,874), gazeMask=makeCanvas(480,144), gazeLayer=makeCanvas(480,144), gazeRim=makeCanvas(480,144), gazeTexture=makeCanvas(240,96), eyeBuffer=makeCanvas(300,154);
   const clips=[
     ['v4-pale-disk','White gold • gravitational lens',.49,.48,0],
     ['v1-garg-close','Golden ultramassive',.59,.54,.12],
@@ -26,6 +26,7 @@
   // acknowledgement R. Chandar (University of Toledo) and J. Miller (University of Michigan).
   // The actual M74 dust lanes are projected at an oblique angle; no generated stripe texture.
   const dustPhoto=img('lib/stills/ragnarok-dust-m74.jpg');
+  const guardianEyes=[img('home/heimdall-left.webp'),img('home/heimdall-right.webp')];
   const isStar=()=>N('light.kind')!=='blackhole';
   const activeSource=()=>isStar()?'ragnarok-solar':N('light.source');
   const noMotion=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -614,15 +615,95 @@
     }
     M.g.nodes=nodes;
   }
+  const gazeMode=()=>brightHome()&&N('search.look')!=='capsule';
+  const clamp01=v=>clamp(v,0,1);
+  function gazeSmooth(a,b,x){const z=clamp01((x-a)/Math.max(.0001,b-a));return z*z*(3-2*z);}
+  function gazeHash(x,y){const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);}
+  function gazeNoise(x,y){
+    const ix=Math.floor(x),iy=Math.floor(y),u=gazeSmooth(0,1,x-ix),v=gazeSmooth(0,1,y-iy);
+    return (gazeHash(ix,iy)*(1-u)+gazeHash(ix+1,iy)*u)*(1-v)+(gazeHash(ix,iy+1)*(1-u)+gazeHash(ix+1,iy+1)*u)*v;
+  }
+  function maskGaze(){
+    const tick=N('gaze.motion')&&!noMotion?Math.floor(M.time*12):0;
+    const key=[tick,N('gaze.curve'),N('gaze.feather'),N('gaze.irregularity'),N('gaze.wisps'),N('gaze.rollSpeed'),N('gaze.roll'),N('gaze.leftTaper'),N('gaze.rightTaper'),N('gaze.rimColor'),N('gaze.rimStrength'),N('gaze.rimWidth'),!!dustPhoto.naturalWidth].join('|');
+    if(M.gazeKey===key)return;M.gazeKey=key;
+    const q=gazeMask.getContext('2d'),r=gazeRim.getContext('2d'),w=gazeMask.width,h=gazeMask.height;
+    if(!M.gazePhoto&&dustPhoto.naturalWidth){
+      const z=gazeTexture.getContext('2d',{willReadFrequently:true});
+      z.drawImage(dustPhoto,0,0,gazeTexture.width,gazeTexture.height);M.gazePhoto=z.getImageData(0,0,gazeTexture.width,gazeTexture.height).data;
+    }
+    const m=q.createImageData(w,h),rim=r.createImageData(w,h),alpha=m.data,gas=rim.data;
+    const phase=tick/12*N('gaze.rollSpeed'),roll=N('gaze.roll'),rough=N('gaze.irregularity'),feather=Math.max(.015,N('gaze.feather')),curve=N('gaze.curve'),wisps=N('gaze.wisps');
+    const c=N('gaze.rimColor').replace('#',''),pr=parseInt(c.slice(0,2),16),pg=parseInt(c.slice(2,4),16),pb=parseInt(c.slice(4,6),16),rw=N('gaze.rimWidth');
+    const photo=M.gazePhoto,tw=gazeTexture.width,th=gazeTexture.height;
+    for(let py=0;py<h;py++)for(let px=0;px<w;px++){
+      const x=(px/(w-1)-.5)*2.55,y=(py/(h-1)-.5)*3.35,ax=Math.abs(x);
+      // Curl the sampling coordinate around the tips and advect actual photo detail.
+      const tip=gazeSmooth(.55,1.2,ax),bend=roll*tip*.21*(x<0?-1:1);
+      const nx=x+.13*Math.sin(y*2.5+phase*.24)*bend,ny=y+bend*(x<0?-1:1)*.7;
+      const n1=gazeNoise(nx*5.2-phase*.17,ny*2.8+phase*.12),n2=gazeNoise(nx*13+phase*.28,ny*7-phase*.17);
+      const tx=((Math.floor((nx*.34+.52+phase*.009)*tw)%tw)+tw)%tw,ty=((Math.floor((ny*.20+.5+phase*.005)*th)%th)+th)%th;
+      const j=(ty*tw+tx)*4,lum=photo?(photo[j]*.26+photo[j+1]*.56+photo[j+2]*.18)/255:n2;
+      const taper=x<0?N('gaze.leftTaper'):N('gaze.rightTaper'),stretch=1+tip*(taper-1)*.38;
+      const cy=y-.07*(n1-.5)*rough-.09*tip*bend;
+      const d=Math.pow(Math.pow(ax/stretch,curve)+Math.pow(Math.abs(cy),curve),1/curve)-1+((n1-.5)*.19+(n2-.5)*.10+(lum-.5)*.12)*rough;
+      // Soft, uneven optical depth. No outline, no straight edges or rounded-rect UI.
+      const f=feather*(1+.7*tip*wisps),hole=1-gazeSmooth(-f*.72,f*.64,d);
+      const edge=Math.exp(-Math.pow(d/Math.max(.015,rw),2))*gazeSmooth(.17,.82,lum*.68+n2*.32);
+      const wisp=gazeSmooth(.45,.92,n1)*gazeSmooth(.6,1,tip)*wisps*.22*Math.exp(-Math.pow((d-.05)/Math.max(.05,rw*1.8),2));
+      const i=(py*w+px)*4;alpha[i]=alpha[i+1]=alpha[i+2]=255;alpha[i+3]=Math.round(255*clamp01(hole*(1-wisp*.36)));
+      const tone=.68+.52*lum;gas[i]=Math.min(255,pr*tone);gas[i+1]=Math.min(255,pg*tone);gas[i+2]=Math.min(255,pb*tone);
+      gas[i+3]=Math.round(255*clamp01((edge*.44+wisp)*N('gaze.rimStrength')));
+    }
+    q.putImageData(m,0,0);r.putImageData(rim,0,0);
+  }
+  function drawEye(q,i,x,y,w,h){
+    const im=guardianEyes[i];if(!im.naturalWidth)return;
+    const e=eyeBuffer.getContext('2d');e.clearRect(0,0,eyeBuffer.width,eyeBuffer.height);
+    e.save();e.filter='brightness('+N('gaze.eyeBrightness')+')';e.drawImage(im,0,0,eyeBuffer.width,eyeBuffer.height);e.restore();
+    const tint=N('gaze.eyeTintStrength');if(tint>0){e.save();e.globalCompositeOperation='source-atop';e.globalAlpha=tint*.55;e.fillStyle=N('gaze.eyeTint');e.fillRect(0,0,eyeBuffer.width,eyeBuffer.height);e.restore();}
+    q.save();q.translate(x,y);q.rotate((N('gaze.eyeTilt')+(i===0?N('gaze.leftEyeTilt'):N('gaze.rightEyeTilt')))*Math.PI/180);q.drawImage(eyeBuffer,-w/2,-h/2,w,h);q.restore();
+  }
+  function drawGazeVoid(ctx,L,W,H){
+    if(!gazeMode())return;const g=searchGeometry(L,W,H);if(!g)return;
+    maskGaze();const q=gazeLayer.getContext('2d'),w=gazeLayer.width,h=gazeLayer.height;
+    q.clearRect(0,0,w,h);q.fillStyle=N('gaze.voidColor');q.fillRect(0,0,w,h);
+    // The opening exposes the dark deep-space photograph behind the warm foreground.
+    const bg=ART[N('sky.photo')];if(bg){q.save();q.globalAlpha=N('gaze.skyReveal');q.filter='brightness(.65)';cover(q,bg,0,0,w,h);q.restore();}
+    const dark=q.createRadialGradient(w*.5,h*.5,0,w*.5,h*.5,w*.65);
+    dark.addColorStop(0,'rgba(0,0,0,0)');dark.addColorStop(.7,'rgba(0,0,0,.22)');dark.addColorStop(1,'rgba(0,0,0,.8)');q.fillStyle=dark;q.fillRect(0,0,w,h);
+    const gw=g.w*1.275,gh=g.h*1.675;
+    if(N('gaze.eyesOn')){
+      const depth=N('gaze.eyeDepth'),sx=w/gw,sy=h/gh,scale=1-depth*.5,ew=N('gaze.eyeSize')*scale*sx,eh=N('gaze.eyeSize')*N('gaze.eyeAspect')*scale*sy;
+      const cx=w*.5+N('gaze.eyeX')*sx,cy=h*.5+N('gaze.eyeY')*sy,space=N('gaze.eyeSpacing')*sx*scale;
+      q.save();q.globalAlpha=N('gaze.eyeOpacity')*(1-depth*.48);
+      q.filter='blur('+N('gaze.eyeBlur')+'px)';
+      drawEye(q,0,cx-space/2,cy+N('gaze.leftEyeY')*sy,ew,eh);
+      drawEye(q,1,cx+space/2,cy+N('gaze.rightEyeY')*sy,ew,eh);
+      q.restore();
+    }
+    q.globalCompositeOperation='destination-in';q.drawImage(gazeMask,0,0,w,h);q.globalCompositeOperation='source-over';
+    ctx.save();ctx.translate(g.x,g.y);ctx.rotate(g.angle);ctx.globalAlpha=N('search.opacity');ctx.drawImage(gazeLayer,-gw/2,-gh/2,gw,gh);
+    // Photographically textured, wispy rim: not a solid stroke, fades in both directions.
+    ctx.drawImage(gazeRim,-gw/2,-gh/2,gw,gh);ctx.restore();
+  }
   function searchGeometry(L,W,H){
     const mode=isStar()&&N('search.mode')==='integrated'?'separate':N('search.mode');
     if(mode==='off')return null;
     return {mode,x:mode==='integrated'?L.x:W*N('search.x'),
       y:brightHome()?H*N('home.searchY'):mode==='integrated'?L.y+H*N('search.offset'):H*N('search.y'),
-      w:W*(brightHome()?N('home.searchWidth'):N('search.width')),h:N('search.height')};
+      w:W*(brightHome()?N('home.searchWidth'):N('search.width')),h:N('search.height')*(gazeMode()?N('gaze.heightScale'):1),angle:gazeMode()?N('gaze.rotation')*Math.PI/180:0};
   }
   function drawSearch(ctx,L,W,H){
     const g=searchGeometry(L,W,H); M.g.search=g;if(!g)return;
+    if(gazeMode()){
+      if(!N('gaze.titleOn'))return;
+      ctx.save();ctx.translate(g.x,g.y);ctx.rotate(g.angle);ctx.globalAlpha=N('gaze.titleOpacity')*N('search.opacity');
+      const font=N('gaze.titleFont'),family=N('gaze.titleFamily')==='serif'?'Georgia,serif':'system-ui,sans-serif';
+      ctx.font=N('gaze.titleWeight')+' '+font+'px '+family;ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle=N('gaze.titleColor');ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=N('gaze.titleShadow');
+      ctx.fillText(N('gaze.title'),N('gaze.titleX'),N('gaze.titleY'));ctx.restore();return;
+    }
     const q=searchBuffer.getContext('2d'),bw=searchBuffer.width,bh=searchBuffer.height;
     q.clearRect(0,0,bw,bh);
     const f=media['ragnarok-interaction'];
@@ -658,13 +739,13 @@
     ctx.restore();
   }
   function hitSearch(p){
-    const g=M.g.search;return !!(g&&Math.abs(p.x-g.x)<g.w/2+5&&Math.abs(p.y-g.y)<Math.max(24,g.h/2+4));
+    const g=M.g.search;if(!g)return false;const x=p.x-g.x,y=p.y-g.y,a=-(g.angle||0),u=x*Math.cos(a)-y*Math.sin(a),v=x*Math.sin(a)+y*Math.cos(a);return Math.abs(u)<g.w/2+5&&Math.abs(v)<Math.max(24,g.h/2+4);
   }
   function openSearch(){
     if(M.searchDialog?.open)return;
     if(!M.searchDialog){
       const d=document.createElement('dialog');d.style.cssText='background:#111720;color:#e9e6dd;border:1px solid #6c5947;border-radius:16px;padding:20px;width:min(420px,90vw);box-shadow:0 15px 90px #000;max-height:75vh';
-      d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><strong>Search Sleipnir</strong><button type="button" data-close>Close</button></div><input type="search" aria-label="Search preview" placeholder="Search the universe" style="width:100%;height:42px;margin-bottom:12px;background:#080c12;color:#ede7d9;border:1px solid #78664f;border-radius:25px;padding:0 14px"><p style="font-size:12px;color:#99aaba">Studio preview · categories only. Live product search is not connected here.</p><div data-results></div>';
+      d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><strong data-search-title>Hamdils Gaze</strong><button type="button" data-close>Close</button></div><input type="search" aria-label="Search preview" placeholder="Search the universe" style="width:100%;height:42px;margin-bottom:12px;background:#080c12;color:#ede7d9;border:1px solid #78664f;border-radius:25px;padding:0 14px"><p style="font-size:12px;color:#99aaba">Studio preview · categories only. Live product search is not connected here.</p><div data-results></div>';
       const input=d.querySelector('input'),results=d.querySelector('[data-results]');
       function update(){
         const q=input.value.trim().toLowerCase();results.replaceChildren();
@@ -678,7 +759,7 @@
       d.addEventListener('cancel',()=>{K.previewCovered=false;});
       document.body.appendChild(d);M.searchDialog=d;M.updateSearch=update;
     }
-    M.searchDialog.querySelector('input').value='';M.updateSearch();
+    M.searchDialog.querySelector('[data-search-title]').textContent=gazeMode()?N('gaze.title'):N('search.hint');M.searchDialog.querySelector('input').value='';M.updateSearch();
     K.previewCovered=true;M.searchDialog.showModal();M.searchDialog.querySelector('input').focus();
   }
   function drawDock(ctx,W,H,L){
@@ -707,6 +788,7 @@
     for(const o of objects)if(o.z<0)drawRock(ctx,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);
     for(const o of orbits)if(o.depth<=0&&(L.day===false||Math.hypot(o.p.x-L.x,o.p.y-L.y)>W*N('home.starSize')*.49))drawOrbit(ctx,o,L);
     if(L.day!==false)drawHole(ctx,L,W,H);
+    drawGazeVoid(ctx,L,W,H);
     const useForeground=brightHome();
     const ratio=Math.min(2,window.devicePixelRatio||1),fw=Math.round(W*ratio),fh=Math.round(H*ratio);
     if(useForeground&&(foregroundBuffer.width!==fw||foregroundBuffer.height!==fh)){foregroundBuffer.width=fw;foregroundBuffer.height=fh;}
@@ -833,6 +915,50 @@
       num(d,'Light source','Lighting','camera','light.haze','Scattered gold light',.30,0,1);
       num(d,'Light source','Lighting','camera','light.rockGlow','Warm illuminated rock edges',.42,0,1);
       num(d,'Light source','Lighting','camera','light.rockShade','Dark side of rock',.82,0,1);
+      d('Light source','Search','search','search.look','Search appearance','select','gaze',{opts:[['gaze','Hamdils Gaze · optical void'],['capsule','Previous search aperture']]});
+      num(d,'Light source','Search','search','gaze.heightScale','Void height multiplier',1.42,.25,5,.01,'×');
+      num(d,'Light source','Search','search','gaze.rotation','Void rotation',0,-180,180,1,'°');
+      d('Light source','Gaze gas edges','search','gaze.motion','Moving gas edges','bool',true);
+      num(d,'Light source','Gaze gas edges','search','gaze.curve','Void curvature',2.2,.6,6,.05);
+      num(d,'Light source','Gaze gas edges','search','gaze.feather','Edge feather / dissolve',.27,.015,1.6,.005);
+      num(d,'Light source','Gaze gas edges','search','gaze.irregularity','Irregular edge detail',1.15,0,5,.05);
+      num(d,'Light source','Gaze gas edges','search','gaze.wisps','Wispy taper at ends',1.2,0,5,.05);
+      num(d,'Light source','Gaze gas edges','search','gaze.leftTaper','Left tip extension',1.2,0,3,.05);
+      num(d,'Light source','Gaze gas edges','search','gaze.rightTaper','Right tip extension',1.2,0,3,.05);
+      num(d,'Light source','Gaze gas edges','search','gaze.roll','Gas curling back at tips',1.1,-5,5,.05);
+      num(d,'Light source','Gaze gas edges','search','gaze.rollSpeed','Gas roll speed',.8,0,25,.05,'×');
+      d('Light source','Gaze gas edges','search','gaze.voidColor','Void color','color','#06070b');
+      num(d,'Light source','Gaze gas edges','search','gaze.skyReveal','Dark space visibility',.13,0,1);
+      d('Light source','Gaze gas edges','search','gaze.rimColor','Gas edge color','color','#e8c9a1');
+      num(d,'Light source','Gaze gas edges','search','gaze.rimStrength','Gas edge visibility',.72,0,3,.02);
+      num(d,'Light source','Gaze gas edges','search','gaze.rimWidth','Gas edge width',.23,.015,1.2,.005);
+      d('Light source','Guardian eyes','search','gaze.eyesOn','Show guardian eyes','bool',true);
+      num(d,'Light source','Guardian eyes','search','gaze.eyeX','Eyes group horizontal offset',0,-220,220,1,'px');
+      num(d,'Light source','Guardian eyes','search','gaze.eyeY','Eyes group vertical offset',-9,-100,100,1,'px');
+      num(d,'Light source','Guardian eyes','search','gaze.eyeSize','Eye width',32,2,200,1,'px');
+      num(d,'Light source','Guardian eyes','search','gaze.eyeAspect','Eye height relative to width',.56,.12,2,.01);
+      num(d,'Light source','Guardian eyes','search','gaze.eyeSpacing','Eye separation',61,0,350,1,'px');
+      num(d,'Light source','Guardian eyes','search','gaze.eyeDepth','Eye recession / depth',.32,0,1);
+      num(d,'Light source','Guardian eyes','search','gaze.eyeOpacity','Eye visibility',.76,0,1);
+      num(d,'Light source','Guardian eyes','search','gaze.eyeBrightness','Eye exposure',2.35,.02,8,.05);
+      num(d,'Light source','Guardian eyes','search','gaze.eyeBlur','Eye focus softness',.20,0,10,.05,'px');
+      d('Light source','Guardian eyes','search','gaze.eyeTint','Eye color tint','color','#b99b63');
+      num(d,'Light source','Guardian eyes','search','gaze.eyeTintStrength','Eye color tint intensity',.12,0,1);
+      num(d,'Light source','Guardian eyes','search','gaze.eyeTilt','Both eyes rotation',0,-180,180,1,'°');
+      num(d,'Light source','Guardian eyes','search','gaze.leftEyeTilt','Left eye rotation',0,-180,180,1,'°');
+      num(d,'Light source','Guardian eyes','search','gaze.rightEyeTilt','Right eye rotation',0,-180,180,1,'°');
+      num(d,'Light source','Guardian eyes','search','gaze.leftEyeY','Left eye vertical offset',0,-100,100,1,'px');
+      num(d,'Light source','Guardian eyes','search','gaze.rightEyeY','Right eye vertical offset',0,-100,100,1,'px');
+      d('Light source','Gaze lettering','search','gaze.titleOn','Show gaze name','bool',true);
+      d('Light source','Gaze lettering','search','gaze.title','Gaze name','text','Hamdils Gaze');
+      num(d,'Light source','Gaze lettering','search','gaze.titleX','Title horizontal offset',0,-220,220,1,'px');
+      num(d,'Light source','Gaze lettering','search','gaze.titleY','Title vertical offset',9,-120,120,1,'px');
+      num(d,'Light source','Gaze lettering','search','gaze.titleFont','Title size',13,6,60,.5,'px');
+      d('Light source','Gaze lettering','search','gaze.titleFamily','Title font','select','serif',{opts:[['serif','Norse serif'],['sans','Clean sans-serif']]});
+      d('Light source','Gaze lettering','search','gaze.titleWeight','Title weight','select','500',{opts:[['300','Light'],['400','Regular'],['500','Medium'],['700','Bold']]});
+      d('Light source','Gaze lettering','search','gaze.titleColor','Title color','color','#d5c7ab');
+      num(d,'Light source','Gaze lettering','search','gaze.titleOpacity','Title opacity',.87,0,1);
+      num(d,'Light source','Gaze lettering','search','gaze.titleShadow','Title shadow softness',3,0,20,.5);
       d('Light source','Search','search','search.mode','Search design','select','separate',{opts:[['integrated','Elongated black hole'],['separate','Separate flowing aperture'],['off','Hidden']]});
       num(d,'Light source','Search','search','search.opacity','Search opacity',1,0,1);
       num(d,'Light source','Search','search','search.round','Search corner radius',40,0,80,1,'px');
@@ -951,7 +1077,7 @@
     update(dt){if(N('clock.mode')==='preview'&&!noMotion){const elapsed=Math.min(dt,.10)/3600;M.previewClock=(M.previewClock??N('clock.hour'))+elapsed*N('clock.speed');M.innerPreviewClock=(M.innerPreviewClock??N('clock.hour'))+elapsed*N('orbit.inner.previewRate');}M.time+=Math.min(dt,.10);if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
     draw,
     highlight(ctx,target,sub,H1){
-      if(target==='search'){const g=M.g.search;if(g)H1(()=>{ctx.beginPath();ctx.roundRect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6,g.h/2+3);});}
+      if(target==='search'){if(gazeMode())return;const g=M.g.search;if(g)H1(()=>{ctx.beginPath();ctx.roundRect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6,g.h/2+3);});}
       else if(target==='title'||target==='logo'){const g=target==='logo'?M.g.logo:M.g.brand;if(g)H1(()=>{ctx.beginPath();ctx.rect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6);});}
       else if(['hole','clock','orbitOuter','orbitInner','heat'].includes(target)) {
         // Keep the actual sun and its orbit silhouettes clean even during editing.
