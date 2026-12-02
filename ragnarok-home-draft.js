@@ -651,9 +651,10 @@
       const f=feather*(1+.7*tip*wisps),hole=1-gazeSmooth(-f*.72,f*.64,d);
       const edge=Math.exp(-Math.pow(d/Math.max(.015,rw),2))*gazeSmooth(.17,.82,lum*.68+n2*.32);
       const wisp=gazeSmooth(.45,.92,n1)*gazeSmooth(.6,1,tip)*wisps*.22*Math.exp(-Math.pow((d-.05)/Math.max(.05,rw*1.8),2));
-      const i=(py*w+px)*4;alpha[i]=alpha[i+1]=alpha[i+2]=255;alpha[i+3]=Math.round(255*clamp01(hole*(1-wisp*.36)));
+      const edgeFade=(1-gazeSmooth(.75,1,Math.abs(px/(w-1)-.5)*2))*(1-gazeSmooth(.76,1,Math.abs(py/(h-1)-.5)*2));
+      const i=(py*w+px)*4;alpha[i]=alpha[i+1]=alpha[i+2]=255;alpha[i+3]=Math.round(255*clamp01(hole*(1-wisp*.36))*edgeFade);
       const tone=.68+.52*lum;gas[i]=Math.min(255,pr*tone);gas[i+1]=Math.min(255,pg*tone);gas[i+2]=Math.min(255,pb*tone);
-      gas[i+3]=Math.round(255*clamp01((edge*.44+wisp)*N('gaze.rimStrength')));
+      gas[i+3]=Math.round(255*clamp01((edge*.44+wisp)*N('gaze.rimStrength'))*edgeFade);
     }
     q.putImageData(m,0,0);r.putImageData(rim,0,0);
   }
