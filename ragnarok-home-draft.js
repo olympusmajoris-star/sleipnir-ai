@@ -692,7 +692,7 @@
     if(mode==='off')return null;
     return {mode,x:mode==='integrated'?L.x:W*N('search.x'),
       y:brightHome()?H*N('home.searchY'):mode==='integrated'?L.y+H*N('search.offset'):H*N('search.y'),
-      w:W*(brightHome()?N('home.searchWidth'):N('search.width')),h:N('search.height')*(gazeMode()?N('gaze.heightScale'):1),angle:gazeMode()?N('gaze.rotation')*Math.PI/180:0};
+      w:W*(brightHome()?N('home.searchWidth'):N('search.width'))*(gazeMode()?N('gaze.triggerWidthScale'):1),h:N('search.height')*(gazeMode()?N('gaze.heightScale'):1),angle:gazeMode()?N('gaze.rotation')*Math.PI/180:0};
   }
   function drawSearch(ctx,L,W,H){
     const g=searchGeometry(L,W,H); M.g.search=g;if(!g)return;
@@ -741,26 +741,89 @@
   function hitSearch(p){
     const g=M.g.search;if(!g)return false;const x=p.x-g.x,y=p.y-g.y,a=-(g.angle||0),u=x*Math.cos(a)-y*Math.sin(a),v=x*Math.sin(a)+y*Math.cos(a);return Math.abs(u)<g.w/2+5&&Math.abs(v)<Math.max(24,g.h/2+4);
   }
+  // The eye opening is a portal into search, not a text field. All typed words
+  // and tools float on the full phone glass; the environment remains visible behind it.
+  function holoRGBA(hex,a){const c=hex.replace('#','');return 'rgba('+parseInt(c.slice(0,2),16)+','+parseInt(c.slice(2,4),16)+','+parseInt(c.slice(4,6),16)+','+a+')';}
   function openSearch(){
     if(M.searchDialog?.open)return;
     if(!M.searchDialog){
-      const d=document.createElement('dialog');d.style.cssText='background:#111720;color:#e9e6dd;border:1px solid #6c5947;border-radius:16px;padding:20px;width:min(420px,90vw);box-shadow:0 15px 90px #000;max-height:75vh';
-      d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><strong data-search-title>Hamdils Gaze</strong><button type="button" data-close>Close</button></div><input type="search" aria-label="Search preview" placeholder="Search the universe" style="width:100%;height:42px;margin-bottom:12px;background:#080c12;color:#ede7d9;border:1px solid #78664f;border-radius:25px;padding:0 14px"><p style="font-size:12px;color:#99aaba">Studio preview · categories only. Live product search is not connected here.</p><div data-results></div>';
-      const input=d.querySelector('input'),results=d.querySelector('[data-results]');
-      function update(){
-        const q=input.value.trim().toLowerCase();results.replaceChildren();
-        for(const a of activeCategories().filter(a=>!q||a.label.toLowerCase().includes(q))){
-          const b=document.createElement('button');b.type='button';b.textContent=a.label;b.style.cssText='display:block;width:100%;text-align:left;margin:6px 0;padding:10px';b.onclick=()=>{d.close();K.openSectionOf(sc,'Commerce',a.label+(brightHome()?' · 3D object':''));};results.append(b);
+      const d=document.createElement('dialog');d.id='ragnarok-gaze-hologram';d.setAttribute('aria-label','Hamdils Gaze search');
+      const style=document.createElement('style');style.textContent=`
+         #ragnarok-gaze-hologram{position:fixed;z-index:10000;margin:0;inset:auto;padding:0;max-width:none;max-height:none;box-sizing:border-box;border:0;outline:0;overflow:hidden;background:var(--holo-glass);color:var(--holo-text);border-radius:var(--holo-corner);backdrop-filter:blur(var(--holo-blur)) saturate(.62);-webkit-backdrop-filter:blur(var(--holo-blur)) saturate(.62);box-shadow:none;font-family:Inter,system-ui,sans-serif;}
+        #ragnarok-gaze-hologram::backdrop{background:transparent}
+        #ragnarok-gaze-hologram[open]{animation:gazeMaterialize .28s ease-out both}
+        @keyframes gazeMaterialize{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
+        @media(prefers-reduced-motion:reduce){#ragnarok-gaze-hologram[open]{animation:none}}
+        #ragnarok-gaze-hologram .holo-inner{height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:var(--holo-top) 22px 18px;gap:14px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--holo-tools) transparent;}
+        #ragnarok-gaze-hologram .holo-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+        #ragnarok-gaze-hologram .holo-title{font-family:Georgia,serif;font-weight:600;font-size:var(--holo-heading);letter-spacing:.14em;text-transform:uppercase;color:var(--holo-text);text-shadow:0 0 var(--holo-glow) var(--holo-glow-color)}
+        #ragnarok-gaze-hologram button{font:inherit;border:0;background:transparent;color:var(--holo-tools);padding:8px 2px;cursor:pointer;text-shadow:0 0 var(--holo-glow) var(--holo-glow-color);border-radius:0;box-shadow:none}
+        #ragnarok-gaze-hologram button:focus-visible{outline:1px solid var(--holo-tools);outline-offset:4px}
+        #ragnarok-gaze-hologram .holo-close{font-size:calc(var(--holo-tool-size)*1.5);line-height:1}
+        #ragnarok-gaze-hologram .holo-query{width:100%;flex:none;box-sizing:border-box;background:transparent;color:var(--holo-text);font-family:Georgia,serif;font-size:var(--holo-query-size);font-weight:500;line-height:1.2;text-align:center;border:0;outline:0;resize:none;appearance:none;box-shadow:none;padding:5px 0;min-height:75px;caret-color:var(--holo-tools);text-shadow:0 0 var(--holo-glow) var(--holo-glow-color),0 2px 12px #000;overflow-y:auto}
+        #ragnarok-gaze-hologram .holo-query::placeholder{color:var(--holo-text);opacity:.44}
+        #ragnarok-gaze-hologram .holo-keyline{height:1px;min-height:1px;background:linear-gradient(90deg,transparent,var(--holo-tools),transparent);opacity:var(--holo-line);margin:0 8%}
+        #ragnarok-gaze-hologram .holo-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:var(--holo-tool-size);letter-spacing:.08em;text-transform:uppercase}
+        #ragnarok-gaze-hologram .holo-tools button{text-transform:uppercase;letter-spacing:.075em}
+        #ragnarok-gaze-hologram .holo-realms{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:var(--holo-tool-size)}
+        #ragnarok-gaze-hologram .holo-realms[hidden]{display:none}
+        #ragnarok-gaze-hologram .holo-realms button[aria-pressed=true]{color:var(--holo-text);text-decoration:underline;text-underline-offset:5px}
+        #ragnarok-gaze-hologram .holo-results-head{color:var(--holo-tools);font-size:var(--holo-tool-size);text-transform:uppercase;letter-spacing:.13em;opacity:.73}
+        #ragnarok-gaze-hologram .holo-results{display:flex;flex-direction:column;gap:0;min-height:0}
+        #ragnarok-gaze-hologram .holo-result{display:flex;align-items:center;justify-content:space-between;text-align:left;color:var(--holo-text);font-size:var(--holo-result-size);padding:12px 0;border-bottom:1px solid color-mix(in srgb,var(--holo-tools) 18%,transparent)}
+        #ragnarok-gaze-hologram .holo-result span:last-child{font-size:1.2em;color:var(--holo-tools);opacity:.8}
+        #ragnarok-gaze-hologram .holo-note{font-size:calc(var(--holo-tool-size)*.85);opacity:.55;line-height:1.45;margin-top:auto;color:var(--holo-text)}
+        #ragnarok-gaze-hologram .holo-empty{opacity:.7;text-align:center;padding:18px 0;font-size:var(--holo-result-size)}
+      `;document.head.appendChild(style);
+      d.innerHTML='<div class="holo-inner"><header class="holo-header"><div class="holo-title" data-search-title>Hamdils Gaze</div><button type="button" class="holo-close" data-close aria-label="Close search">×</button></header><textarea class="holo-query" rows="2" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search the universe" placeholder="What do you seek?"></textarea><div class="holo-keyline"></div><div class="holo-tools"><button type="button" data-filter aria-expanded="false">◇ All realms</button><button type="button" data-clear>Clear</button></div><div class="holo-realms" data-realms hidden></div><div class="holo-results-head" data-result-label>Explore realms</div><div class="holo-results" data-results aria-live="polite"></div><div class="holo-note">Studio preview · category navigation only. Live product search is not connected here.</div></div>';
+      const input=d.querySelector('textarea'),results=d.querySelector('[data-results]'),filters=d.querySelector('[data-realms]'),filterButton=d.querySelector('[data-filter]');
+      let realm='all';
+      function realms(){
+        filters.replaceChildren();
+        for(const a of [{id:'all',label:'All realms'},...activeCategories()]){
+          const b=document.createElement('button');b.type='button';b.textContent=a.label;b.setAttribute('aria-pressed',String(a.id===realm));
+          b.onclick=()=>{realm=a.id;filterButton.textContent='◇ '+a.label;filters.hidden=true;filterButton.setAttribute('aria-expanded','false');realms();update();input.focus();};filters.append(b);
         }
-        if(!results.children.length){const e=document.createElement('p');e.textContent='No draft category matches.';results.append(e);}
       }
-      input.addEventListener('input',update);d.querySelector('[data-close]').onclick=()=>d.close();
-      d.addEventListener('close',()=>{K.previewCovered=false;syncVideos();});
-      d.addEventListener('cancel',()=>{K.previewCovered=false;});
-      document.body.appendChild(d);M.searchDialog=d;M.updateSearch=update;
+      function update(){
+        const q=input.value.trim().toLowerCase();
+        d.querySelector('[data-result-label]').textContent=q?'Matching realms':'Explore realms';
+        results.replaceChildren();const matches=activeCategories().filter(a=>(realm==='all'||a.id===realm)&&(!q||a.label.toLowerCase().includes(q)));
+        for(const a of matches){
+          const b=document.createElement('button');b.type='button';b.className='holo-result';
+          const label=document.createElement('span'),arrow=document.createElement('span');label.textContent=a.label;arrow.textContent='›';b.append(label,arrow);
+          b.onclick=()=>{d.close();K.openSectionOf(sc,'Commerce',a.label+(brightHome()?' · 3D object':''));};results.append(b);
+        }
+        if(!matches.length){const e=document.createElement('div');e.className='holo-empty';e.textContent='No matching draft realms.';results.append(e);}
+      }
+      function position(){
+        const stage=document.getElementById('stage');if(!stage)return;
+        const r=stage.getBoundingClientRect(),vv=window.visualViewport,screenBottom=vv?vv.offsetTop+vv.height:window.innerHeight;
+        const top=Math.max(0,r.top),height=Math.max(180,Math.min(r.height,screenBottom-top));
+        d.style.left=r.left+'px';d.style.top=top+'px';d.style.width=r.width+'px';d.style.height=height+'px';
+        d.style.setProperty('--holo-corner',Math.min(55,r.width*.14)+'px');
+      }
+      input.addEventListener('input',update);
+      input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();update();input.blur();}});
+      d.querySelector('[data-close]').onclick=()=>d.close();
+      d.querySelector('[data-clear]').onclick=()=>{input.value='';update();input.focus();};
+      filterButton.onclick=()=>{realms();filters.hidden=!filters.hidden;filterButton.setAttribute('aria-expanded',String(!filters.hidden));};
+      function escape(e){if(e.key==='Escape'&&d.open){e.preventDefault();d.close();}}
+      function close(){K.previewCovered=false;window.removeEventListener('keydown',escape);window.removeEventListener('resize',position);window.visualViewport?.removeEventListener('resize',position);window.visualViewport?.removeEventListener('scroll',position);syncVideos();}
+      d.addEventListener('close',close);
+      d.addEventListener('cancel',close);
+      document.body.appendChild(d);M.searchDialog=d;M.updateSearch=update;M.positionHolo=position;M.escapeHolo=escape;
+      M.resetHolo=()=>{realm='all';filterButton.textContent='◇ All realms';filters.hidden=true;filterButton.setAttribute('aria-expanded','false');input.value='';realms();update();};
     }
-    M.searchDialog.querySelector('[data-search-title]').textContent=gazeMode()?N('gaze.title'):N('search.hint');M.searchDialog.querySelector('input').value='';M.updateSearch();
-    K.previewCovered=true;M.searchDialog.showModal();M.searchDialog.querySelector('input').focus();
+    const d=M.searchDialog;
+    M.applyHolo=()=>{d.querySelector('[data-search-title]').textContent=gazeMode()?N('gaze.title'):N('search.hint');
+    d.querySelector('textarea').placeholder=N('holo.prompt');
+    const props={'--holo-glass':holoRGBA(N('holo.glassColor'),N('holo.opacity')),'--holo-blur':N('holo.blur')+'px','--holo-text':N('holo.textColor'),'--holo-tools':N('holo.toolColor'),'--holo-glow-color':N('holo.glowColor'),'--holo-glow':N('holo.glow')+'px','--holo-top':N('holo.top')+'px','--holo-heading':N('holo.headingSize')+'px','--holo-query-size':N('holo.querySize')+'px','--holo-tool-size':N('holo.toolSize')+'px','--holo-result-size':N('holo.resultSize')+'px','--holo-line':String(N('holo.lineOpacity'))};
+    for(const [key,v] of Object.entries(props))d.style.setProperty(key,v);};M.applyHolo();
+    M.resetHolo();M.positionHolo();
+    window.addEventListener('keydown',M.escapeHolo);window.addEventListener('resize',M.positionHolo);window.visualViewport?.addEventListener('resize',M.positionHolo);window.visualViewport?.addEventListener('scroll',M.positionHolo);
+    // Leave the scene animated behind the translucent glass, and focus the native editor.
+    K.previewCovered=false;d.show();d.querySelector('textarea').focus({preventScroll:true});
   }
   function drawDock(ctx,W,H,L){
     M.g.dock=[];
@@ -916,6 +979,7 @@
       num(d,'Light source','Lighting','camera','light.rockGlow','Warm illuminated rock edges',.42,0,1);
       num(d,'Light source','Lighting','camera','light.rockShade','Dark side of rock',.82,0,1);
       d('Light source','Search','search','search.look','Search appearance','select','gaze',{opts:[['gaze','Hamdils Gaze · optical void'],['capsule','Previous search aperture']]});
+      num(d,'Light source','Search','search','gaze.triggerWidthScale','Gaze opening width multiplier',.58,.05,2.5,.01,'×');
       num(d,'Light source','Search','search','gaze.heightScale','Void height multiplier',1.42,.25,5,.01,'×');
       num(d,'Light source','Search','search','gaze.rotation','Void rotation',0,-180,180,1,'°');
       d('Light source','Gaze gas edges','search','gaze.motion','Moving gas edges','bool',true);
@@ -959,6 +1023,20 @@
       d('Light source','Gaze lettering','search','gaze.titleColor','Title color','color','#d5c7ab');
       num(d,'Light source','Gaze lettering','search','gaze.titleOpacity','Title opacity',.87,0,1);
       num(d,'Light source','Gaze lettering','search','gaze.titleShadow','Title shadow softness',3,0,20,.5);
+      d('Light source','Holographic search','search','holo.prompt','Floating text prompt','text','What do you seek?');
+      d('Light source','Holographic search','search','holo.glassColor','Glass tint','color','#071018');
+      num(d,'Light source','Holographic search','search','holo.opacity','Background obscuration',.78,0,1);
+      num(d,'Light source','Holographic search','search','holo.blur','Glass blur',14,0,80,1,'px');
+      d('Light source','Holographic search','search','holo.textColor','Floating text color','color','#e4faff');
+      d('Light source','Holographic search','search','holo.toolColor','Tools color','color','#83d9e3');
+      d('Light source','Holographic search','search','holo.glowColor','Hologram glow color','color','#5dbbc9');
+      num(d,'Light source','Holographic search','search','holo.glow','Hologram glow intensity',12,0,60,1,'px');
+      num(d,'Light source','Holographic search','search','holo.top','Controls top inset',58,10,220,1,'px');
+      num(d,'Light source','Holographic search','search','holo.headingSize','Hologram title size',17,8,38,.5,'px');
+      num(d,'Light source','Holographic search','search','holo.querySize','Floating typed text size',30,12,70,.5,'px');
+      num(d,'Light source','Holographic search','search','holo.toolSize','Tool label size',12,7,30,.5,'px');
+      num(d,'Light source','Holographic search','search','holo.resultSize','Result size',17,8,38,.5,'px');
+      num(d,'Light source','Holographic search','search','holo.lineOpacity','Light line visibility',.55,0,1);
       d('Light source','Search','search','search.mode','Search design','select','separate',{opts:[['integrated','Elongated black hole'],['separate','Separate flowing aperture'],['off','Hidden']]});
       num(d,'Light source','Search','search','search.opacity','Search opacity',1,0,1);
       num(d,'Light source','Search','search','search.round','Search corner radius',40,0,80,1,'px');
@@ -1067,8 +1145,8 @@
       }
     },
     onShow(){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
-    onHide(){M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
-    onSet(k){if(k==='clock.mode'||k==='clock.hour'){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');}
+    onHide(){if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
+    onSet(k){if(M.searchDialog?.open&&(k.startsWith('holo.')||k==='gaze.title'))M.applyHolo?.();if(k==='clock.mode'||k==='clock.hour'){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');}
       // Speed and time are direct preview controls; changing the speed no longer silently
       // leaves the editor in wall-clock mode. Resetting to the original 120x is safe.
       if(k==='clock.speed'&&M.active&&!K.componentInstance&&N('clock.mode')!=='preview'&&N('clock.speed')!==120){K.setVal('clock.mode','preview');}
