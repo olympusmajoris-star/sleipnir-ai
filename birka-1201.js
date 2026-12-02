@@ -126,7 +126,8 @@ const sc=K.screen({id:'birka',title:'Birka',area:'Asgard',docId:'birka_marketpla
   const flow=k=>P['birka.direction']==='mix'?(rand(k+300)<.5?-1:1):P['birka.direction']==='ltr'?1:-1;
   const spin=k=>P['birka.spinDirection']==='mixed'?(rand(k+600)<.5?-1:1):P['birka.spinDirection']==='counter'?-1:1;
   const fieldH=Math.max(1,bottom-top); // Full visible product viewport, not the first photo row.
-  const py=(k,position=rand(k+90))=>top+fieldH*Math.max(.025,Math.min(.975,P['birka.dealY']+(position-.5)*P['birka.spread']))+Math.sin(t*.6+k)*5;
+  const spread=Math.max(0,Math.min(1,P['birka.spread'])),center=Math.max(spread/2,Math.min(1-spread/2,P['birka.dealY']));
+  const py=(k,position=rand(k+90))=>top+fieldH*(.025+.95*(center+(position-.5)*spread))+Math.sin(t*.6+k)*5;
   const tumble=(g,k,angular)=>{const angle=roll*angular*Math.PI/180*(.5+rand(k+21)*.7)+rand(k+18)*Math.PI*2;g.rotate(angle*spin(k));const tilt=P['birka.tumble'];g.scale(1-tilt*(.5+.5*Math.sin(angle*.72+k)),1-tilt*.32*(.5+.5*Math.cos(angle*.9+k)));};
   if(u<1){const ids=['home','track','share','swap','messages'],asset=nav?.assets?.[ids[n%ids.length]],base=asset?.base;
    const max=P['birka.dealWidth'],min=Math.min(max,P['birka.largeMin']),d=min+(max-min)*rand(n+29),direction=flow(n),x=direction<0?W+d-(W+2*d)*u:-d+(W+2*d)*u,y=py(n+3);
