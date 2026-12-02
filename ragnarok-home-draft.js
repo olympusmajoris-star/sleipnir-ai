@@ -10,7 +10,7 @@
   const tau = Math.PI * 2;
   const M = {time:0, active:false, drag:null, ready:false, g:{}, dustKey:'', clip:null, searchDialog:null};
   const makeCanvas = (w,h) => Object.assign(document.createElement('canvas'),{width:w,height:h});
-  const lightBuffer=makeCanvas(760,430), dustBuffer=makeCanvas(780,600), rockBuffer=makeCanvas(256,256), searchBuffer=makeCanvas(720,180), armsBuffer=makeCanvas(840,840), starBuffer=makeCanvas(360,360), fadeBuffer=makeCanvas(390,844), fadeMask=makeCanvas(180,360), letterBuffer=makeCanvas(640,160);
+  const lightBuffer=makeCanvas(760,430), dustBuffer=makeCanvas(780,600), rockBuffer=makeCanvas(256,256), searchBuffer=makeCanvas(720,180), armsBuffer=makeCanvas(840,840), starBuffer=makeCanvas(360,360), fadeBuffer=makeCanvas(390,844), fadeMask=makeCanvas(180,360), letterBuffer=makeCanvas(640,160), foregroundBuffer=makeCanvas(402,874), heatCanvas=makeCanvas(402,874);
   const clips=[
     ['v4-pale-disk','White gold • gravitational lens',.49,.48,0],
     ['v1-garg-close','Golden ultramassive',.59,.54,.12],
@@ -191,6 +191,10 @@
     if(mode==='fixed')return N('clock.hour');
     return ((M.previewClock??N('clock.hour'))%24+24)%24;
   }
+  function clockPhaseHours(){
+    const now=new Date(),localDay=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/3600000;
+    return localDay+(N('clock.mode')==='preview'?(M.previewClock??N('clock.hour')):clockHours());
+  }
   function starPosition(W,H){
     const p={x:W*N('light.x'),y:H*(brightHome()?N('home.starY'):N('light.y'))};
     if(brightHome()&&isStar()&&N('clock.solarPath')){
@@ -203,30 +207,149 @@
     }
     return p;
   }
+  // A real debris belt: orbit positions are continuous, individual chunks and trailing
+  // particles share the same tilted plane, with perspective-dependent apparent sizes.
+  const orbitRand=seeded(90210);
+  const trailSeeds=Array.from({length:4},()=>Array.from({length:240},()=>({u:orbitRand(),r:orbitRand()*2-1,z:orbitRand()*2-1,size:.25+Math.pow(orbitRand(),2)*3.5,art:Math.floor(orbitRand()*6),rot:orbitRand()*tau})));
+  const beltSeeds=Array.from({length:600},()=>({u:orbitRand(),r:orbitRand()*2-1,z:orbitRand()*2-1,size:.18+Math.pow(orbitRand(),2)*2.0,art:Math.floor(orbitRand()*6),rot:orbitRand()*tau}));
   function orbitBodies(L,W,H){
     if(!brightHome()||!isStar()||!N('clock.on'))return [];
-    const hour=clockHours(),radius=W*N('home.starSize')*.5;
-    return ['outer','inner'].filter(id=>N('orbit.'+id+'.on')).map(id=>{
-      const k='orbit.'+id+'.',period=id==='outer'?12:1;
-      const angle=tau*(hour/period+N(k+'phase')/360),depth=Math.sin(angle),a=N(k+'tilt')*Math.PI/180;
-      const requestedRx=id==='outer'?W*N(k+'radius'):radius*N(k+'radius');
-      // The distant outer remnant cannot transit the star; only the inner remnant does.
-      // Preserve the continuous ellipse while giving the largest apparent silhouette room.
-      const clearance=radius+Math.max(N(k+'near'),N(k+'far'))*.62+7;
-      const clear=id==='outer'&&N('orbit.outer.clearStar');
+    const hour=clockHours(),radius=W*N('home.starSize')*.5,out=[];
+    function position(angle,rx,ry,tilt,radial=1,vertical=0){
+      const u=Math.cos(angle)*rx*radial,v=Math.sin(angle)*ry*radial+vertical;
+      return {x:L.x+u*Math.cos(tilt)-v*Math.sin(tilt),y:L.y+u*Math.sin(tilt)+v*Math.cos(tilt),s:1};
+    }
+    function body(id,angle,p,size,art,rot,alpha=1,trail=false){
+      const depth=Math.sin(angle),inside=Math.hypot(p.x-L.x,p.y-L.y)<radius;
+      return {id,p,size,depth,art,rot,alpha,trail,transit:depth>0&&inside};
+    }
+    if(N('orbit.outer.on')){
+      const k='orbit.outer.',period=Math.max(.01,N('ring.period')),dir=N('ring.direction')==='reverse'?-1:1;
+      const angle=tau*(((clockPhaseHours()/period*dir)%1)+N(k+'phase')/360),tilt=N(k+'tilt')*Math.PI/180;
+      const requestedRx=W*N(k+'radius'),clearance=radius+Math.max(N(k+'near'),N(k+'far'))*.62+7;
+      const clear=N(k+'clearStar')&&!N('ring.transits');
       const rx=clear?Math.max(requestedRx,clearance):requestedRx;
       const ry=clear?Math.max(requestedRx*N(k+'incline'),clearance):requestedRx*N(k+'incline');
-      const u=Math.cos(angle)*rx,v=Math.sin(angle)*ry;
-      const p={x:L.x+u*Math.cos(a)-v*Math.sin(a),y:L.y+u*Math.sin(a)+v*Math.cos(a),s:1};
-      const f=Math.pow((depth+1)/2,3.2),size=N(k+'far')+(N(k+'near')-N(k+'far'))*f;
-      return {id,p,size,depth,art:N(k+'art'),rot:angle*N(k+'spin'),transit:id==='inner'&&depth>0&&Math.hypot(p.x-L.x,p.y-L.y)<radius};
-    });
+      const count=Math.max(1,Math.min(4,Math.round(N('ring.count'))));
+      const perspective=theta=>Math.pow((Math.sin(theta)+1)/2,N('ring.depthCurve'));
+      const apparent=theta=>N(k+'far')+(N(k+'near')-N(k+'far'))*perspective(theta);
+      const spread=N('ring.trailSpread'),length=N('ring.trailLength')*Math.PI/180;
+      function tiny(id,theta,seed,scale,alpha){
+        const p=position(theta,rx,ry,tilt,Math.max(.08,1+seed.r*spread),seed.z*W*spread*.18);
+        const size=Math.max(.12,seed.size*scale*(.22+.78*perspective(theta)));
+        out.push(body(id,theta,p,size,seed.art,seed.rot+theta*.35,alpha,true));
+      }
+      for(let i=0;i<count;i++){
+        const k2='ring.chunk'+(i+1)+'.';
+        if(!N(k2+'on'))continue;
+        const theta=angle+tau*i/count*N('ring.spacing')+N(k2+'phase')*Math.PI/180;
+        const p=position(theta,rx,ry,tilt),size=apparent(theta)*N(k2+'scale');
+        const art=i===0?N(k+'art'):N(k2+'art');
+        out.push(body('outer-'+i,theta,p,size,art,theta*N(k+'spin')+i*.71));
+        // Follow each large chunk, with the wake receding along the same orbital arc.
+        if(N('ring.trailsOn'))for(const seed of trailSeeds[i].slice(0,Math.round(N('ring.trailDensity')))){
+          const delta=(.015+Math.pow(seed.u,1.45)*length)*dir;
+          tiny('tail-'+i,theta-delta,seed,N('ring.trailSize'),N('ring.trailOpacity')*(1-seed.u*.54));
+        }
+      }
+      if(N('ring.beltOn'))for(const seed of beltSeeds.slice(0,Math.round(N('ring.beltDensity')))){
+        tiny('belt',angle+seed.u*tau,seed,N('ring.beltSize'),N('ring.beltOpacity'));
+      }
+    }
+    if(N('orbit.inner.on')){
+      const k='orbit.inner.',angle=tau*(hour+N(k+'phase')/360),tilt=N(k+'tilt')*Math.PI/180;
+      const rx=radius*N(k+'radius'),p=position(angle,rx,rx*N(k+'incline'),tilt);
+      const f=Math.pow((Math.sin(angle)+1)/2,3.2),size=N(k+'far')+(N(k+'near')-N(k+'far'))*f;
+      out.push(body('inner',angle,p,size,N(k+'art'),angle*N(k+'spin')));
+    }
+    return out.sort((a,b)=>a.depth-b.depth);
   }
   function drawOrbit(ctx,o,L){
-    if(o.transit){
-      // The dark foreground silhouette, not an invented shadow painted on the photosphere.
-      ctx.save();ctx.translate(o.p.x,o.p.y);ctx.rotate(o.rot);ctx.filter='brightness(.035)';actualRock(ctx,o.art,o.size);ctx.restore();
-    }else drawRock(ctx,o.p,L,o.size,o.art,o.rot,.94);
+    if(o.transit&&L.day!==false){
+      // A real foreground occlusion, including larger fragments; warm rim light stays
+      // on the textured silhouette rather than painting a dot onto the solar video.
+      ctx.save();ctx.translate(o.p.x,o.p.y);ctx.rotate(o.rot);ctx.globalAlpha=o.alpha;
+      ctx.filter=o.size<8?'brightness(.035)':'brightness(.30) saturate(.72)';
+      actualRock(ctx,o.art,o.size);ctx.restore();
+    } else drawRock(ctx,o.p,L,o.size,o.art,o.rot,o.alpha*.94);
+  }
+  // The foreground compositing pass refracts every visible object in the hot region:
+  // rocks, small debris, logo, lettering, search and category artwork. No warping
+  // the star video or distant dust. WebGL samples a transparent foreground texture
+  // with an animated smooth 2-D turbulence field.
+  let heatGL=null,heatFailed=false;
+  function setupHeat(){
+    if(heatGL||heatFailed)return heatGL;
+    try{
+      const gl=heatCanvas.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,preserveDrawingBuffer:true});
+      if(!gl)throw Error('WebGL unavailable');
+      function shader(type,src){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
+      const vert=shader(gl.VERTEX_SHADER,`attribute vec2 position;varying vec2 uv;void main(){uv=position*.5+.5;gl_Position=vec4(position,0.,1.);}`);
+      const frag=shader(gl.FRAGMENT_SHADER,`precision mediump float;
+        varying vec2 uv;uniform sampler2D layer;uniform vec2 dims,center;
+        uniform float radius,reach,amount,time,detail,vertical,core;
+        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+        void main(){
+          vec2 p=vec2(uv.x,1.-uv.y)*dims;
+          float d=length(p-center),r=max(1.,radius*core),outer=max(r+.001,r+reach);
+          float fall=1.-smoothstep(r*.23,outer,d);
+          vec2 q=(p-center)*(.022*detail);
+          float t=time;
+          float n1=noise(q+vec2(t*.12,-t*.66))*.65+noise(q*2.6+vec2(-t*.24,-t*.93))*.35;
+          float n2=noise(q+vec2(31.7,-t*.42))*.58+noise(q*2.1+vec2(4.91,t*.36))*.42;
+          vec2 displaced=p+vec2((n1-.5)*2.,(n2-.5)*2.*vertical)*amount*fall;
+          if(displaced.x<0.||displaced.y<0.||displaced.x>dims.x||displaced.y>dims.y){gl_FragColor=vec4(0.);return;}
+          gl_FragColor=texture2D(layer,vec2(displaced.x/dims.x,1.-displaced.y/dims.y));
+        }`);
+      const prog=gl.createProgram();gl.attachShader(prog,vert);gl.attachShader(prog,frag);gl.linkProgram(prog);
+      if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+      gl.useProgram(prog);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+      const attr=gl.getAttribLocation(prog,'position');gl.enableVertexAttribArray(attr);gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);
+      const texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+      const uniforms={};for(const k of ['layer','dims','center','radius','reach','amount','time','detail','vertical','core'])uniforms[k]=gl.getUniformLocation(prog,k);
+      gl.uniform1i(uniforms.layer,0);heatGL={gl,uniforms,texture,prog};return heatGL;
+    }catch(e){heatFailed=true;console.warn('Ragnarok heat: using canvas refraction',e.message);return null;}
+  }
+  function refractForeground(ctx,W,H,L){
+    const amount=N('heat.strength'),reach=N('heat.reach'),radius=W*N('home.starSize')*.5;
+    if(!N('heat.on')||!isStar()||L.day===false||amount===0||noMotion){ctx.drawImage(foregroundBuffer,0,0,W,H);return;}
+    const t=M.time*N('heat.speed'),detail=N('heat.detail'),vertical=N('heat.vertical'),core=N('heat.core');
+    const gp=setupHeat();
+    if(gp){
+      try{
+        const {gl,uniforms:u,texture}=gp;
+        if(heatCanvas.width!==foregroundBuffer.width||heatCanvas.height!==foregroundBuffer.height){heatCanvas.width=foregroundBuffer.width;heatCanvas.height=foregroundBuffer.height;}
+        if(gl.isContextLost())throw Error('context lost');
+        gl.viewport(0,0,heatCanvas.width,heatCanvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.useProgram(gp.prog);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,foregroundBuffer);
+        gl.uniform2f(u.dims,W,H);gl.uniform2f(u.center,L.x,L.y);gl.uniform1f(u.radius,radius);gl.uniform1f(u.reach,reach);
+        gl.uniform1f(u.amount,amount);gl.uniform1f(u.time,t);gl.uniform1f(u.detail,detail);gl.uniform1f(u.vertical,vertical);gl.uniform1f(u.core,core);
+        gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+        ctx.drawImage(heatCanvas,0,0,W,H);return;
+      }catch(e){heatFailed=true;heatGL=null;console.warn('Ragnarok heat fallback',e.message);}
+    }
+    // Canvas fallback: subdivide the affected foreground into small tiles, never
+    // make the text alone shimmer or apply an artificial global wave.
+    const sw=foregroundBuffer.width/W,sh=foregroundBuffer.height/H,rr=Math.max(1,radius*core+reach);
+    // Unaffected area is transferred in a single draw. Only sample the local hot region.
+    const left=Math.max(0,Math.floor(L.x-rr)),right=Math.min(W,Math.ceil(L.x+rr)),top=Math.max(0,Math.floor(L.y-rr)),bottom=Math.min(H,Math.ceil(L.y+rr));
+    if(right<=left||bottom<=top){ctx.drawImage(foregroundBuffer,0,0,W,H);return;}
+    ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(left,top,right-left,bottom-top);ctx.clip('evenodd');
+    ctx.drawImage(foregroundBuffer,0,0,W,H);ctx.restore();
+    const step=Math.max(5,Math.ceil(Math.sqrt((right-left)*(bottom-top)/800)));
+    for(let y=top;y<bottom;y+=step)for(let x=left;x<right;x+=step){
+      const ww=Math.min(step,right-x),hh=Math.min(step,bottom-y),px=x+ww*.5,py=y+hh*.5;
+      const f=clamp(1-Math.hypot(px-L.x,py-L.y)/rr,0,1),k=f*f*(3-2*f)*amount;
+      const dx=k*(Math.sin(py*.071*detail+t*2.8)*.56+Math.sin((px+py)*.037*detail-t*1.4)*.44);
+      const dy=k*vertical*(Math.sin(px*.053*detail-t*1.3)*.62+Math.sin(py*.033*detail+t*2.1)*.38);
+      ctx.drawImage(foregroundBuffer,(x+dx)*sw,(y+dy)*sh,ww*sw,hh*sh,x,y,ww,hh);
+    }
   }
   // Photographic dust. All visible fine structure is measured Hubble image data.
   // Tone mapping and a broad feathered mask remove the galaxy nucleus and outer photo edge.
@@ -425,15 +548,7 @@
     q.clearRect(0,0,cw,ch);q.save();q.font='700 '+fs*2+'px Georgia,serif';q.textAlign='center';q.textBaseline='middle';
     q.shadowColor='rgba(16,9,4,.75)';q.shadowBlur=N('home.brandShadow')*2;q.fillStyle=N('home.brandColor');q.fillText(txt,cw/2,ch/2);q.restore();
     ctx.translate(x,y);ctx.rotate(N('home.brandRot')*Math.PI/180);ctx.globalAlpha=N('home.brandOpacity');
-    const d=Math.hypot((x-L.x)*.75,y-L.y),r=W*N('home.starSize')*.5;
-    const shimmer=N('heat.on')&&isStar()&&!noMotion?N('heat.strength')*clamp(1-d/(r+N('heat.reach')),0,1):0;
-    if(shimmer>.015){
-      // Narrow refractive bands: the gas distorts light, not the text object itself.
-      for(let row=0;row<ch;row+=2){
-        const yy=(row-ch/2)/2,t=M.time*N('heat.speed'),shift=shimmer*(Math.sin(row*.14+t*4.2)*.65+Math.sin(row*.047-t*2.7)*.35);
-        ctx.drawImage(letterBuffer,0,row,cw,2,-cw/4+shift,yy,cw/2,1);
-      }
-    }else ctx.drawImage(letterBuffer,-cw/4,-ch/4,cw/2,ch/2);
+    ctx.drawImage(letterBuffer,-cw/4,-ch/4,cw/2,ch/2);
     ctx.restore();
   }
   function drawHomeObjects(ctx,W,H,L){
@@ -555,15 +670,21 @@
     for(const o of objects)if(o.z<0)drawRock(ctx,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);
     for(const o of orbits)if(o.depth<=0&&(L.day===false||Math.hypot(o.p.x-L.x,o.p.y-L.y)>W*N('home.starSize')*.49))drawOrbit(ctx,o,L);
     if(L.day!==false)drawHole(ctx,L,W,H);
-    for(const o of orbits)if(o.depth>0)drawOrbit(ctx,o,L);
-    for(const o of objects)if(o.z>=0)shadow(ctx,o.p,L,o.size,o.alpha*(o.kind==='node'?1:.65));
-    for(const o of objects)if(o.z>=0)drawRock(ctx,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);
-    if(brightHome()){drawHomeHeader(ctx,W,H,L);drawHomeObjects(ctx,W,H,L);}else{drawLabels(ctx,objects);M.g.nodes=objects.filter(o=>o.kind==='node');}
+    const useForeground=brightHome();
+    const ratio=Math.min(2,window.devicePixelRatio||1),fw=Math.round(W*ratio),fh=Math.round(H*ratio);
+    if(useForeground&&(foregroundBuffer.width!==fw||foregroundBuffer.height!==fh)){foregroundBuffer.width=fw;foregroundBuffer.height=fh;}
+    const fg=useForeground?foregroundBuffer.getContext('2d'):ctx;
+    if(useForeground){fg.setTransform(ratio,0,0,ratio,0,0);fg.clearRect(0,0,W,H);}
+    for(const o of orbits)if(o.depth>0)drawOrbit(fg,o,L);
+    for(const o of objects)if(o.z>=0)shadow(fg,o.p,L,o.size,o.alpha*(o.kind==='node'?1:.65));
+    for(const o of objects)if(o.z>=0)drawRock(fg,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);
+    if(brightHome()){drawHomeHeader(fg,W,H,L);drawHomeObjects(fg,W,H,L);}else{drawLabels(ctx,objects);M.g.nodes=objects.filter(o=>o.kind==='node');}
     const v=ctx.createLinearGradient(0,0,0,H);v.addColorStop(0,brightHome()?'rgba(0,0,0,.04)':'rgba(0,0,0,.22)');v.addColorStop(.13,'rgba(0,0,0,0)');v.addColorStop(.82,'rgba(0,0,0,0)');v.addColorStop(1,brightHome()?'rgba(0,0,0,.04)':'rgba(0,0,0,.25)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
     if(!brightHome()&&N('title.on')){ctx.save();ctx.font='500 '+N('title.size')+'px Georgia,serif';ctx.fillStyle='#e1d1b6';ctx.textAlign='center';ctx.textBaseline='top';ctx.letterSpacing='5px';ctx.fillText(N('title.text'),W/2,34);ctx.restore();}
     if(!brightHome()&&N('light.searchLabel')){ctx.save();ctx.fillStyle='rgba(235,222,202,.85)';ctx.font='500 11px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('SEARCH',L.x,L.y+W*N('light.size')*.30+12);ctx.restore();}
-    drawSearch(ctx,L,W,H);
-    drawDock(ctx,W,H,L);
+    drawSearch(fg,L,W,H);
+    drawDock(fg,W,H,L);
+    if(useForeground)refractForeground(ctx,W,H,L);
     if(studio)K.hl(ctx,now);
   }
   function hitBox(p,b){return !!b&&Math.abs(p.x-b.x)<b.w/2+5&&Math.abs(p.y-b.y)<b.h/2+5;}
@@ -607,31 +728,57 @@
       num(d,'Light source','Source','hole','star.diameter','Star diameter',.27,.08,.70);
       num(d,'Light source','Source','hole','star.glow','Star light bloom',.86,0,1);
       d('Light source','Celestial clock','clock','clock.mode','Time source','select','live',{opts:[['live','Actual local time (1×)'],['fixed','Freeze at preview hour'],['preview','Accelerated preview (speed slider)']]});
-      d('Light source','Celestial clock','clock','clock.on','Two clock remnants','bool',true);
-      num(d,'Light source','Celestial clock','hole','clock.hour','Preview time (24h)',10,0,23.99,.01,'h');
-      num(d,'Light source','Celestial clock','hole','clock.speed','Preview speed · adjust to start preview',120,0,7200,1,'×');
+      d('Light source','Celestial clock','clock','clock.on','Orbiting ring and inner remnant','bool',true);
+      num(d,'Light source','Celestial clock','clock','clock.hour','Preview time (24h)',10,0,23.99,.01,'h');
+      num(d,'Light source','Celestial clock','clock','clock.speed','Preview speed · adjust to start preview',120,0,7200,1,'×');
       d('Light source','Solar path','hole','clock.solarPath','Travel on local-time solar arc','bool',false);
       num(d,'Light source','Solar path','hole','clock.sunrise','Sunrise (local hour)',6,0,12,.05,'h');
       num(d,'Light source','Solar path','hole','clock.sunset','Sunset (local hour)',18,12,24,.05,'h');
       num(d,'Light source','Solar path','hole','clock.solarWidth','Solar arc width',.85,.1,1.8);
       num(d,'Light source','Solar path','hole','clock.solarHeight','Solar arc height',.18,0,.7);
-      d('Light source','Outer · hour remnant','orbitOuter','orbit.outer.clearStar','Keep outer remnant clear of the star','bool',true);
+      d('Light source','Outer · hour remnant','orbitOuter','orbit.outer.clearStar','Keep outer ring clear when transits disabled','bool',true);
+      num(d,'Light source','Outer · hour remnant','orbitOuter','ring.count','Large chunks in ring',4,1,4,1);
+      num(d,'Light source','Outer · hour remnant','orbitOuter','ring.period','Ring revolution time',12,.01,48,.01,'h');
+      d('Light source','Outer · hour remnant','orbitOuter','ring.direction','Orbital direction','select','forward',{opts:[['forward','Forward'],['reverse','Reverse']]});
+      num(d,'Light source','Outer · hour remnant','orbitOuter','ring.spacing','Spacing multiplier',1,.03,3,.01,'×');
+      num(d,'Light source','Outer · hour remnant','orbitOuter','ring.depthCurve','Near/far perspective curve',1.65,.1,8,.05);
+      d('Light source','Outer · hour remnant','orbitOuter','ring.transits','Allow large chunks to pass in front of star','bool',true);
+      for(let i=1;i<=4;i++){
+        const key='ring.chunk'+i+'.',sec='Ring chunk '+i;
+        d('Light source',sec,'orbitOuter',key+'on','Visible','bool',true);
+        num(d,'Light source',sec,'orbitOuter',key+'phase','Individual spacing / orbital phase',0,-360,360,1,'°');
+        num(d,'Light source',sec,'orbitOuter',key+'scale','Individual size',1,.03,8,.01,'×');
+        if(i>1)d('Light source',sec,'orbitOuter',key+'art','Rock shape','select',(i+1)%6,{opts:Array.from({length:6},(_,j)=>[j,'Rock '+(j+1)])});
+      }
+      d('Light source','Orbital debris','orbitOuter','ring.trailsOn','Trailing debris clouds','bool',true);
+      num(d,'Light source','Orbital debris','orbitOuter','ring.trailDensity','Trailing fragments per chunk',55,0,240,1);
+      num(d,'Light source','Orbital debris','orbitOuter','ring.trailLength','Trail length',46,0,360,1,'°');
+      num(d,'Light source','Orbital debris','orbitOuter','ring.trailSpread','Trail radial/depth spread',.13,0,.9,.005);
+      num(d,'Light source','Orbital debris','orbitOuter','ring.trailSize','Trailing debris size',.85,.03,12,.01,'×');
+      num(d,'Light source','Orbital debris','orbitOuter','ring.trailOpacity','Trailing debris opacity',.85,0,1);
+      d('Light source','Orbital debris','orbitOuter','ring.beltOn','Continuous fine debris belt','bool',true);
+      num(d,'Light source','Orbital debris','orbitOuter','ring.beltDensity','Belt debris count',80,0,600,1);
+      num(d,'Light source','Orbital debris','orbitOuter','ring.beltSize','Belt debris size',.72,.03,12,.01,'×');
+      num(d,'Light source','Orbital debris','orbitOuter','ring.beltOpacity','Belt debris opacity',.60,0,1);
       for(const id of ['outer','inner']){
         const k='orbit.'+id+'.',sec=id==='outer'?'Outer · hour remnant':'Inner · minute remnant',target=id==='outer'?'orbitOuter':'orbitInner';
         d('Light source',sec,target,k+'on','Show remnant','bool',true);
-        num(d,'Light source',sec,'hole',k+'radius','Orbit radius',id==='outer'?.43:1.32,.06,id==='outer'?1.8:4);
-        num(d,'Light source',sec,'hole',k+'incline','Orbit vertical inclination',id==='outer'?.24:.12,0,1.4);
-        num(d,'Light source',sec,'hole',k+'tilt','Orbit tilt',id==='outer'?-9:3,-180,180,1,'°');
-        num(d,'Light source',sec,'hole',k+'phase','Clock phase alignment',0,-180,180,1,'°');
-        num(d,'Light source',sec,'hole',k+'near','Closest apparent size',id==='outer'?42:4,.3,180,.1,'px');
-        num(d,'Light source',sec,'hole',k+'far','Distant apparent size',id==='outer'?1.5:1,.2,25,.1,'px');
-        num(d,'Light source',sec,'hole',k+'spin','Rotation per orbit',1,0,30,.1,'×');
+        num(d,'Light source',sec,target,k+'radius','Orbit radius',id==='outer'?.43:1.32,.06,id==='outer'?1.8:4);
+        num(d,'Light source',sec,target,k+'incline','Orbit vertical inclination',id==='outer'?.38:.12,0,1.4);
+        num(d,'Light source',sec,target,k+'tilt','Orbit tilt',id==='outer'?-9:3,-180,180,1,'°');
+        num(d,'Light source',sec,target,k+'phase','Clock phase alignment',0,-180,180,1,'°');
+        num(d,'Light source',sec,target,k+'near','Closest apparent size',id==='outer'?42:4,.3,180,.1,'px');
+        num(d,'Light source',sec,target,k+'far','Distant apparent size',id==='outer'?6:1,.2,25,.1,'px');
+        num(d,'Light source',sec,target,k+'spin','Rotation per orbit',1,0,30,.1,'×');
         d('Light source',sec,target,k+'art','Rock shape','select',id==='outer'?3:1,{opts:Array.from({length:6},(_,i)=>[i,'Rock '+(i+1)])});
       }
-      d('Light source','Heat refraction','title','heat.on','Refract name near star','bool',true);
-      num(d,'Light source','Heat refraction','title','heat.strength','Heat distortion',2,0,12,.1,'px');
-      num(d,'Light source','Heat refraction','title','heat.reach','Heat reach',42,0,200,1,'px');
-      num(d,'Light source','Heat refraction','title','heat.speed','Shimmer speed',.75,0,5,.05,'×');
+      d('Light source','Heat refraction','heat','heat.on','Refract all foreground objects near star','bool',true);
+      num(d,'Light source','Heat refraction','title','heat.strength','Heat distortion intensity',2,0,250,.1,'px');
+      num(d,'Light source','Heat refraction','title','heat.reach','Heat reach beyond star',42,0,1000,1,'px');
+      num(d,'Light source','Heat refraction','title','heat.speed','Shimmer speed',.75,0,30,.05,'×');
+      num(d,'Light source','Heat refraction','title','heat.detail','Turbulence detail',1,.1,12,.05,'×');
+      num(d,'Light source','Heat refraction','title','heat.vertical','Vertical distortion scale',.55,0,4,.05,'×');
+      num(d,'Light source','Heat refraction','title','heat.core','Heat field radius multiplier',1,.1,5,.05,'×');
       d('Light source','Black hole','hole','light.source','Optional black hole footage','select','v1-garg-edge',{opts:clips.filter(c=>c[0]!=='ragnarok-solar').map(c=>[c[0],c[1]])});
       d('Light source','Source','hole','light.motion','Play footage','bool',true);
       num(d,'Light source','Source','hole','light.x','Horizontal position',.50,.02,.98);
@@ -761,12 +908,12 @@
       if(k==='clock.speed'&&M.active&&!K.componentInstance&&N('clock.mode')!=='preview'&&N('clock.speed')!==120){K.setVal('clock.mode','preview');}
       if(k==='clock.hour'&&M.active&&!K.componentInstance&&N('clock.mode')==='live'&&N('clock.hour')!==10){K.setVal('clock.mode','fixed');}
       if(k==='light.source'||k==='light.kind'){M.clip=null;goClip(activeSource());}if(k==='light.motion'||k==='search.motion'||k==='search.mode')syncVideos();},
-    update(dt){if(N('clock.mode')==='preview'&&!noMotion)M.previewClock=((M.previewClock??N('clock.hour'))+Math.min(dt,.10)*N('clock.speed')/3600)%24;M.time+=Math.min(dt,.10);if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
+    update(dt){if(N('clock.mode')==='preview'&&!noMotion)M.previewClock=(M.previewClock??N('clock.hour'))+Math.min(dt,.10)*N('clock.speed')/3600;M.time+=Math.min(dt,.10);if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
     draw,
     highlight(ctx,target,sub,H1){
       if(target==='search'){const g=M.g.search;if(g)H1(()=>{ctx.beginPath();ctx.roundRect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6,g.h/2+3);});}
       else if(target==='title'||target==='logo'){const g=target==='logo'?M.g.logo:M.g.brand;if(g)H1(()=>{ctx.beginPath();ctx.rect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6);});}
-      else if(['hole','clock','orbitOuter','orbitInner'].includes(target)) {
+      else if(['hole','clock','orbitOuter','orbitInner','heat'].includes(target)) {
         // Keep the actual sun and its orbit silhouettes clean even during editing.
         return;
       } else if(target?.startsWith('node:')){
@@ -778,7 +925,7 @@
     bounds(target){
       const sq=(x,y,s)=>({x:x-s/2,y:y-s/2,s});
       if(target==='search'){const g=M.g.search;return g?sq(g.x,g.y,g.w*1.24):sq(K.W/2,K.H*.36,K.W);}
-      if(['clock','orbitOuter','orbitInner'].includes(target)){const g=M.g.hole;return sq(K.W/2,Math.max(K.W*.30,(g?.y??K.H*.15)),K.W);}
+      if(['clock','orbitOuter','orbitInner','heat'].includes(target)){const g=M.g.hole;return sq(K.W/2,Math.max(K.W*.30,(g?.y??K.H*.15)),K.W);}
       if(target==='hole'){const g=M.g.hole;return g?sq(g.x,g.y,g.w*1.4):sq(K.W/2,K.H*.36,K.W);}
       if(target?.startsWith('node:')){const o=M.g.nodes?.find(o=>o.a.id===target.split(':')[1]);if(o)return sq(o.p.x,o.p.y,o.size*2.1);}
       if(target==='dock')return sq(K.W/2,K.H-N('dock.y'),K.W);
