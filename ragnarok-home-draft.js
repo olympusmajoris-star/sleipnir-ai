@@ -49,14 +49,14 @@
   const crops=[[36,65,113,156],[194,102,111,107],[363,81,128,136],
     [24,312,132,120],[206,317,117,113],[374,313,110,126]];
   const categories=[
-    {id:'grocery',label:'Grocery',x:-.66,z:.16,size:52,art:3,rot:-8},
-    {id:'fastfood',label:'Fast food',x:.66,z:.18,size:51,art:1,rot:7},
-    {id:'retail',label:'Retail',x:-.30,z:.48,size:52,art:2,rot:-22},
-    {id:'fastcasual',label:'Fast casual',x:.31,z:.49,size:52,art:4,rot:3},
+    {id:'grocery',label:'Grocery',x:-.70,z:.10,size:49,art:3,rot:-8},
+    {id:'fastfood',label:'Fast food',x:.68,z:.24,size:48,art:1,rot:7},
+    {id:'retail',label:'Retail',x:-.38,z:.45,size:46,art:2,rot:-22},
+    {id:'fastcasual',label:'Fast casual',x:.24,z:.56,size:49,art:4,rot:3},
     {id:'restaurant',label:'Restaurants',x:-.76,z:-.49,size:44,art:0,rot:8},
     {id:'valhalla',label:'Valhalla',x:.74,z:-.62,size:48,art:5,rot:-4},
-    {id:'convenience',label:'Convenience',x:-.22,z:.87,size:49,art:6,rot:11},
-    {id:'pharmacy',label:'Pharmacy',x:.47,z:.90,size:48,art:7,rot:-5}
+    {id:'convenience',label:'Convenience',x:-.24,z:.88,size:47,art:6,rot:11},
+    {id:'pharmacy',label:'Pharmacy',x:.53,z:.83,size:45,art:7,rot:-5}
   ];
   const dock=[['home','Asgard'],['swap','Birka'],['track','Track'],['messages','Raven']];
   const num=(d,g,s,t,key,label,value,min,max,step=.01,unit='')=>d(g,s,t,key,label,'num',value,{min,max,step,unit});
@@ -97,7 +97,7 @@
   // Actual accretion footage projected into a feathered, oblique dust plane.
   function prepareDust(){
     const src=media['v1-garg-close'].still;if(!src.naturalWidth)return false;
-    const key=String(N('dust.texture'))+'|'+String(N('dust.warmth'));if(key===M.dustKey)return true;M.dustKey=key;
+    const key=String(N('dust.texture'))+'|'+String(N('dust.warmth'))+'|'+!!ART.space2_07;if(key===M.dustKey)return true;M.dustKey=key;
     const q=dustBuffer.getContext('2d'),w=dustBuffer.width,h=dustBuffer.height;
     q.clearRect(0,0,w,h);
     const g=q.createRadialGradient(w*.5,h*.39,12,w*.5,h*.46,w*.5);
@@ -111,10 +111,20 @@
     q.drawImage(src,sw*.025,sh*.42,sw*.42,sh*.40,-w*.73,-h*.52,w*1.46,h*1.04);
     q.restore();
     // Smooth elliptical edges, not a hard ellipse or UI ring.
+    // Real nebula microstructure blended into the disk dust.
+    if(ART.space2_07) {
+      q.save();q.globalCompositeOperation='screen';q.globalAlpha=.32*N('dust.texture');
+      q.filter='brightness(.48) saturate(.45) sepia(.38)';
+      const n=ART.space2_07;
+      q.drawImage(n,0,n.naturalHeight*.25,n.naturalWidth,n.naturalHeight*.52,0,0,w,h);
+      q.restore();
+    }
     q.globalCompositeOperation='destination-in';
-    const edge=q.createRadialGradient(w*.5,h*.5,w*.05,w*.5,h*.5,w*.49);
-    edge.addColorStop(0,'#fff');edge.addColorStop(.44,'rgba(255,255,255,.98)');edge.addColorStop(.73,'rgba(255,255,255,.64)');edge.addColorStop(1,'rgba(255,255,255,0)');
-    q.fillStyle=edge;q.fillRect(0,0,w,h);q.globalCompositeOperation='source-over';
+    q.save();q.translate(w*.5,h*.5);q.scale(w*.5,h*.5);
+    const edge=q.createRadialGradient(0,0,.05,0,0,1);
+    edge.addColorStop(0,'#fff');edge.addColorStop(.37,'rgba(255,255,255,.96)');
+    edge.addColorStop(.70,'rgba(255,255,255,.54)');edge.addColorStop(1,'rgba(255,255,255,0)');
+    q.fillStyle=edge;q.fillRect(-1,-1,2,2);q.restore();q.globalCompositeOperation='source-over';
     return true;
   }
   function drawPlane(ctx,W,H,L){
@@ -149,9 +159,10 @@
     q.drawImage(i,0,top,iw,sourceH,bw*(.5-config[2]),bh*(.5-config[3]),bw,bh);
     q.restore();
     q.globalCompositeOperation='destination-in';
-    const g=q.createRadialGradient(bw*.5,bh*.48,bw*.11,bw*.5,bh*.48,bw*.49);
-    g.addColorStop(0,'#fff');g.addColorStop(.54,'#fff');g.addColorStop(.84,'rgba(255,255,255,.46)');g.addColorStop(1,'rgba(255,255,255,0)');
-    q.fillStyle=g;q.fillRect(0,0,bw,bh);q.globalCompositeOperation='source-over';
+    q.save();q.translate(bw*.5,bh*.5);q.scale(bw*.5,bh*.5);
+    const g=q.createRadialGradient(0,0,.05,0,0,1);
+    g.addColorStop(0,'#fff');g.addColorStop(.52,'#fff');g.addColorStop(.78,'rgba(255,255,255,.65)');g.addColorStop(1,'rgba(255,255,255,0)');
+    q.fillStyle=g;q.fillRect(-1,-1,2,2);q.restore();q.globalCompositeOperation='source-over';
     ctx.save();ctx.translate(L.x,L.y);ctx.rotate(N('light.roll')*Math.PI/180);
     ctx.drawImage(lightBuffer,-size/2,-hh/2,size,hh);ctx.restore();
   }
@@ -264,7 +275,7 @@
     spec(d){
       num(d,'Camera','Perspective','camera','camera.tilt','Camera pitch / plane depth',.80,.25,1.25);
       num(d,'Camera','Perspective','camera','camera.depth','Near / far size difference',.24,0,.65);
-      num(d,'Camera','Perspective','camera','camera.roll','Dust plane roll',-5,-30,30,1,'°');
+      num(d,'Camera','Perspective','camera','camera.roll','Dust plane roll',-3,-30,30,1,'°');
       d('Camera','Title','title','title.on','Show homepage title','bool',false);
       d('Camera','Title','title','title.text','Title','text','SLEIPNIR');
       num(d,'Camera','Title','title','title.size','Title size',15,10,30,1,'px');
@@ -286,13 +297,13 @@
       d('Environment','Cosmic dust','camera','dust.on','Show dusty plane','bool',true);
       num(d,'Environment','Cosmic dust','camera','dust.width','Plane width',1.7,.8,3);
       num(d,'Environment','Cosmic dust','camera','dust.depth','Plane depth',.95,.45,1.8);
-      num(d,'Environment','Cosmic dust','camera','dust.strength','Dust visibility',.77,0,1);
-      num(d,'Environment','Cosmic dust','camera','dust.texture','Real disk texture opacity',.50,0,1);
+      num(d,'Environment','Cosmic dust','camera','dust.strength','Dust visibility',.83,0,1);
+      num(d,'Environment','Cosmic dust','camera','dust.texture','Real disk texture opacity',.76,0,1);
       num(d,'Environment','Cosmic dust','camera','dust.warmth','Dust saturation',.62,0,1.6);
       d('Environment','Shadows','camera','shadow.on','Projected shadows','bool',true);
       num(d,'Environment','Shadows','camera','shadow.length','Shadow length multiplier',3.1,.2,7,.1,'×');
-      num(d,'Environment','Shadows','camera','shadow.strength','Shadow darkness',.79,0,1);
-      num(d,'Environment','Shadows','camera','shadow.softness','Penumbra softness',2.4,0,12,.2,'px');
+      num(d,'Environment','Shadows','camera','shadow.strength','Shadow darkness',.70,0,1);
+      num(d,'Environment','Shadows','camera','shadow.softness','Penumbra softness',4.1,0,12,.2,'px');
       d('Fragments','Small debris','camera','fragments.motion','Slow drift','bool',true);
       num(d,'Fragments','Small debris','camera','fragments.count','Tiny debris count',85,0,130,1);
       num(d,'Fragments','Small debris','camera','fragments.size','Tiny debris size',.66,.15,2);
