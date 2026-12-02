@@ -10,7 +10,7 @@
   const tau = Math.PI * 2;
   const M = {time:0, active:false, drag:null, ready:false, g:{}, dustKey:'', clip:null, searchDialog:null};
   const makeCanvas = (w,h) => Object.assign(document.createElement('canvas'),{width:w,height:h});
-  const lightBuffer=makeCanvas(760,430), dustBuffer=makeCanvas(780,600), rockBuffer=makeCanvas(256,256), searchBuffer=makeCanvas(720,180), armsBuffer=makeCanvas(840,840), starBuffer=makeCanvas(360,360), fadeBuffer=makeCanvas(390,844), fadeMask=makeCanvas(180,360), letterBuffer=makeCanvas(640,160), foregroundBuffer=makeCanvas(402,874), heatCanvas=makeCanvas(402,874);
+  const lightBuffer=makeCanvas(760,430), dustBuffer=makeCanvas(780,600), rockBuffer=makeCanvas(256,256), searchBuffer=makeCanvas(720,180), armsBuffer=makeCanvas(840,840), starBuffer=makeCanvas(360,360), fadeBuffer=makeCanvas(390,844), fadeMask=makeCanvas(180,360), letterBuffer=makeCanvas(640,160), foregroundBuffer=makeCanvas(402,874), heatCanvas=makeCanvas(402,874), heatCpuInput=makeCanvas(402,874), heatCpuOutput=makeCanvas(402,874);
   const clips=[
     ['v4-pale-disk','White gold • gravitational lens',.49,.48,0],
     ['v1-garg-close','Golden ultramassive',.59,.54,.12],
@@ -334,22 +334,54 @@
         ctx.drawImage(heatCanvas,0,0,W,H);return;
       }catch(e){heatFailed=true;heatGL=null;console.warn('Ragnarok heat fallback',e.message);}
     }
-    // Canvas fallback: subdivide the affected foreground into small tiles, never
-    // make the text alone shimmer or apply an artificial global wave.
-    const sw=foregroundBuffer.width/W,sh=foregroundBuffer.height/H,rr=Math.max(1,radius*core+reach);
-    // Unaffected area is transferred in a single draw. Only sample the local hot region.
-    const left=Math.max(0,Math.floor(L.x-rr)),right=Math.min(W,Math.ceil(L.x+rr)),top=Math.max(0,Math.floor(L.y-rr)),bottom=Math.min(H,Math.ceil(L.y+rr));
+    // CPU fallback: sample a continuous displacement field per pixel, rather than
+    // displaying displaced rectangular patches. This keeps high intensities fluid
+    // on devices without WebGL. Work only in the region around the moving star.
+    const rr=Math.max(1,radius*core+reach),left=Math.max(0,Math.floor(L.x-rr)),right=Math.min(W,Math.ceil(L.x+rr)),
+      top=Math.max(0,Math.floor(L.y-rr)),bottom=Math.min(H,Math.ceil(L.y+rr));
     if(right<=left||bottom<=top){ctx.drawImage(foregroundBuffer,0,0,W,H);return;}
-    ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(left,top,right-left,bottom-top);ctx.clip('evenodd');
-    ctx.drawImage(foregroundBuffer,0,0,W,H);ctx.restore();
-    const step=Math.max(5,Math.ceil(Math.sqrt((right-left)*(bottom-top)/800)));
-    for(let y=top;y<bottom;y+=step)for(let x=left;x<right;x+=step){
-      const ww=Math.min(step,right-x),hh=Math.min(step,bottom-y),px=x+ww*.5,py=y+hh*.5;
-      const f=clamp(1-Math.hypot(px-L.x,py-L.y)/rr,0,1),k=f*f*(3-2*f)*amount;
-      const dx=k*(Math.sin(py*.071*detail+t*2.8)*.56+Math.sin((px+py)*.037*detail-t*1.4)*.44);
-      const dy=k*vertical*(Math.sin(px*.053*detail-t*1.3)*.62+Math.sin(py*.033*detail+t*2.1)*.38);
-      ctx.drawImage(foregroundBuffer,(x+dx)*sw,(y+dy)*sh,ww*sw,hh*sh,x,y,ww,hh);
+    const w=right-left,h=bottom-top,iw=Math.round(W),ih=Math.round(H);
+    if(heatCpuInput.width!==iw||heatCpuInput.height!==ih){heatCpuInput.width=iw;heatCpuInput.height=ih;}
+    const iq=heatCpuInput.getContext('2d',{willReadFrequently:true});
+    iq.clearRect(0,0,iw,ih);iq.drawImage(foregroundBuffer,0,0,iw,ih);
+    const src=iq.getImageData(0,0,iw,ih).data;
+    if(heatCpuOutput.width!==w||heatCpuOutput.height!==h){heatCpuOutput.width=w;heatCpuOutput.height=h;}
+    const oq=heatCpuOutput.getContext('2d'),im=oq.createImageData(w,h),dst=im.data;
+    const stride=6,cols=Math.ceil(w/stride)+1,rows=Math.ceil(h/stride)+1;
+    const dxs=new Float32Array(cols*rows),dys=new Float32Array(cols*rows),r=Math.max(1,radius*core);
+    function hash(x,y){let n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);}
+    function noise(x,y){let ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy;u=u*u*(3-2*u);v=v*v*(3-2*v);return (hash(ix,iy)*(1-u)+hash(ix+1,iy)*u)*(1-v)+(hash(ix,iy+1)*(1-u)+hash(ix+1,iy+1)*u)*v;}
+    for(let gy=0;gy<rows;gy++)for(let gx=0;gx<cols;gx++){
+      const px=left+gx*stride,py=top+gy*stride,d=Math.hypot(px-L.x,py-L.y);
+      let f=clamp((d-r*.23)/Math.max(.001,rr-r*.23),0,1);f=1-f*f*(3-2*f);
+      const qx=(px-L.x)*.022*detail,qy=(py-L.y)*.022*detail,index=gy*cols+gx;
+      const n1=noise(qx+t*.12,qy-t*.66)*.65+noise(qx*2.6-t*.24,qy*2.6-t*.93)*.35;
+      const n2=noise(qx+31.7,qy-t*.42)*.58+noise(qx*2.1+4.91,qy*2.1+t*.36)*.42;
+      dxs[index]=(n1-.5)*2*amount*f;dys[index]=(n2-.5)*2*amount*f*vertical;
     }
+    for(let y=0;y<h;y++){
+      const gy=Math.floor(y/stride),v=y/stride-gy,row=gy*cols;
+      for(let x=0;x<w;x++){
+        const gx=Math.floor(x/stride),u=x/stride-gx,i=row+gx;
+        const dx=(dxs[i]*(1-u)+dxs[i+1]*u)*(1-v)+(dxs[i+cols]*(1-u)+dxs[i+cols+1]*u)*v;
+        const dy=(dys[i]*(1-u)+dys[i+1]*u)*(1-v)+(dys[i+cols]*(1-u)+dys[i+cols+1]*u)*v;
+        const sx=left+x+dx,sy=top+y+dy,di=(y*w+x)*4;
+        if(sx<0||sy<0||sx>=iw-1||sy>=ih-1)continue;
+        const ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy,j=(iy*iw+ix)*4;
+        const j1=j+4,j2=j+iw*4,j3=j2+4;
+        const a0=(1-fx)*(1-fy)*src[j+3],a1=fx*(1-fy)*src[j1+3],a2=(1-fx)*fy*src[j2+3],a3=fx*fy*src[j3+3],alpha=a0+a1+a2+a3;
+        if(alpha<.01)continue;
+        dst[di]=(src[j]*a0+src[j1]*a1+src[j2]*a2+src[j3]*a3)/alpha;
+        dst[di+1]=(src[j+1]*a0+src[j1+1]*a1+src[j2+1]*a2+src[j3+1]*a3)/alpha;
+        dst[di+2]=(src[j+2]*a0+src[j1+2]*a1+src[j2+2]*a2+src[j3+2]*a3)/alpha;
+        dst[di+3]=alpha;
+      }
+    }
+    oq.putImageData(im,0,0);
+    ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(left,top,w,h);ctx.clip('evenodd');
+    ctx.drawImage(foregroundBuffer,0,0,W,H);ctx.restore();
+    ctx.drawImage(heatCpuOutput,left,top,w,h);
+
   }
   // Photographic dust. All visible fine structure is measured Hubble image data.
   // Tone mapping and a broad feathered mask remove the galaxy nucleus and outer photo edge.
@@ -773,12 +805,12 @@
         d('Light source',sec,target,k+'art','Rock shape','select',id==='outer'?3:1,{opts:Array.from({length:6},(_,i)=>[i,'Rock '+(i+1)])});
       }
       d('Light source','Heat refraction','heat','heat.on','Refract all foreground objects near star','bool',true);
-      num(d,'Light source','Heat refraction','title','heat.strength','Heat distortion intensity',2,0,250,.1,'px');
-      num(d,'Light source','Heat refraction','title','heat.reach','Heat reach beyond star',42,0,1000,1,'px');
-      num(d,'Light source','Heat refraction','title','heat.speed','Shimmer speed',.75,0,30,.05,'×');
-      num(d,'Light source','Heat refraction','title','heat.detail','Turbulence detail',1,.1,12,.05,'×');
-      num(d,'Light source','Heat refraction','title','heat.vertical','Vertical distortion scale',.55,0,4,.05,'×');
-      num(d,'Light source','Heat refraction','title','heat.core','Heat field radius multiplier',1,.1,5,.05,'×');
+      num(d,'Light source','Heat refraction','heat','heat.strength','Heat distortion intensity',2,0,250,.1,'px');
+      num(d,'Light source','Heat refraction','heat','heat.reach','Heat reach beyond star',42,0,1000,1,'px');
+      num(d,'Light source','Heat refraction','heat','heat.speed','Shimmer speed',.75,0,30,.05,'×');
+      num(d,'Light source','Heat refraction','heat','heat.detail','Turbulence detail',1,.1,12,.05,'×');
+      num(d,'Light source','Heat refraction','heat','heat.vertical','Vertical distortion scale',.55,0,4,.05,'×');
+      num(d,'Light source','Heat refraction','heat','heat.core','Heat field radius multiplier',1,.1,5,.05,'×');
       d('Light source','Black hole','hole','light.source','Optional black hole footage','select','v1-garg-edge',{opts:clips.filter(c=>c[0]!=='ragnarok-solar').map(c=>[c[0],c[1]])});
       d('Light source','Source','hole','light.motion','Play footage','bool',true);
       num(d,'Light source','Source','hole','light.x','Horizontal position',.50,.02,.98);
