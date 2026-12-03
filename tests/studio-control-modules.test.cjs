@@ -53,16 +53,21 @@ test('every real Home topic keeps all fields in modules of at most six controls'
 });
 
 test('each category object has separate placement, surface, artwork and shadow modules',()=>{
-  for(const subject of ['Grocery','Fast Food','Restaurant','Retail','Convenience Store']){
+  for(const subject of ['Grocery','Fast Food','Restaurant','Retail','Convenience Store','Fast Casual','Pharmacy','Valhalla','PicScan','Virtual Shop','P2P']){
     const spec=topic('Commerce',subject+' · 3D object'),cards=modules(spec);
-    assert.equal(spec.length,29);
-    assert.equal(cards.size,8);
+    assert.equal(spec.length,26);
+    assert.equal(cards.size,7);
     assert.equal(cards.get('Object & placement').length,5);
     assert.equal(cards.get('Artwork position & size').length,4);
     assert.equal(cards.get('Artwork on the rock').length,4);
     assert.ok(cards.get('Artwork on the rock').every(k=>/\.tile(?:Squash|Slant|Relief|Follow)$/.test(k)));
     assert.equal(cards.get('Shadow shape').length,5);
     assert.equal(cards.get('Shadow appearance').length,2);
+    const labels=modules(topic('Commerce',subject+' · Lettering'));
+    assert.equal(labels.get('Text & visibility').length,2);
+    assert.equal(labels.get('Lettering placement').length,3);
+    assert.equal(labels.get('Font & weight').length,2);
+    assert.equal(labels.get('Lettering color & finish').length,4);
   }
 });
 

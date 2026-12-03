@@ -18,7 +18,10 @@
   const fields=groups=>Object.fromEntries(Object.entries(groups).flatMap(([title,keys])=>keys.split(' ').map(key=>[key,title])));
   const objectModules=fields({
     'Object & placement':'on x y size rot',
-    'Object name':'labelX labelGap labelScale',
+    'Text & visibility':'labelText labelOn',
+    'Lettering placement':'labelX labelGap labelScale',
+    'Font & weight':'labelFamily labelWeight',
+    'Lettering color & finish':'labelColorSource labelColor labelOpacity labelShadowScale',
     'Rock surface':'rockAsset rockBrightness rockCyan',
     'Artwork position & size':'tileX tileY tileScale tileRotation',
     'Artwork on the rock':'tileSquash tileSlant tileRelief tileFollow',
@@ -102,6 +105,10 @@
     'Field & depth':'fragments.depth fragments.opacity fragments.armMix fragments.spread',
     'Category artwork':'nodes.scale home.objectMaterial home.objectScale',
     'Category names':'nodes.labels nodes.font nodes.labelColor home.labelSize home.labelColor',
+    'Shared font & color':'home.labelFamily home.labelWeight home.labelOpacity',
+    'Text shadow':'home.labelShadowColor home.labelShadowOpacity home.labelShadowBlur home.labelShadowX home.labelShadowY',
+    'Glass surface':'home.glassTint home.glassOpacity home.glassGloss',
+    'Tile shape & artwork':'home.glassRadius home.glassBorder home.glassArtScale',
     'Object shadows':'home.remnantShadows home.objectShadow',
     'Dock placement':'dock.on dock.size dock.y',
     'Dock labels':'dock.labels dock.font',

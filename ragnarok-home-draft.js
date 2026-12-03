@@ -26,7 +26,8 @@
   const treeReady = () => !!(treePreviewArt?.complete && treePreviewArt.naturalWidth);
   // Comparison mode is local to this URL; selecting a category material in Studio
   // takes precedence, and the ordinary Home continues to use its saved material.
-  let originalTilesPreview = typeof location !== 'undefined' && new URLSearchParams(location.search).get('categoryArtPreview') === 'originalTiles';
+  const requestedCategoryPreview = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('categoryArtPreview') : null;
+  let categoryPreview = ['originalTiles','glassTiles'].includes(requestedCategoryPreview) ? requestedCategoryPreview : null;
   clips.forEach(([id])=>{ media[id]={still:img('lib/stills/'+id+'.jpg')}; });
   // Solar footage: NASA/GSFC/SDO, Solar Visualization Studio (SVS 5577).
   // Dust photograph: NASA, ESA, Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration;
@@ -189,7 +190,13 @@
     {id:'fastfood',label:'Fast Food',x:.75,y:.44,size:118},
     {id:'restaurant',label:'Restaurant',x:.25,y:.61,size:118},
     {id:'retail',label:'Retail',x:.75,y:.61,size:118},
-    {id:'convenience',label:'Convenience Store',x:.50,y:.785,size:116}
+    {id:'convenience',label:'Convenience Store',x:.50,y:.785,size:116},
+    {id:'fastcasual',label:'Fast Casual',x:.375,y:.58,size:82,asset:'fastcasual-icon.svg'},
+    {id:'pharmacy',label:'Pharmacy',x:.625,y:.58,size:82},
+    {id:'valhalla',label:'Valhalla',x:.875,y:.58,size:82,asset:'valhalla-icon.svg'},
+    {id:'picscan',label:'PicScan',x:.125,y:.73,size:82},
+    {id:'virtualshop',label:'Virtual Shop',x:.375,y:.73,size:82},
+    {id:'p2p',label:'P2P',x:.625,y:.73,size:82,asset:'p2p-icon.svg'}
   ];
   const objectsById=Object.fromEntries(homeObjects.map(a=>[a.id,a]));
   const objectArt={},objectClean={},tileRockCache={};
@@ -197,11 +204,11 @@
   // surface rather than placed on a card or a diorama.
   const tileRockIds=['home','swap','track','messages','share'];
   const originalTileArt={};
-  for(const a of homeObjects)originalTileArt[a.id]=img('home/'+a.id+'.webp');
+  for(const a of homeObjects)originalTileArt[a.id]=img('home/'+(a.asset||a.id+'.webp'));
   // One transparent photographic atlas; crops are fitted without stretching.
   const remnantAtlas=img('home/ragnarok-asgard-remnants.webp');
   const remnantCrops={grocery:[0,28,540,476],fastfood:[594,0,951,508],restaurant:[1010,0,1536,500],retail:[0,540,540,1024],convenience:[590,512,955,1024]};
-  for(const a of homeObjects){
+  for(const a of homeObjects.slice(0,5)){
     objectArt['modern:'+a.id]=img('home/ragnarok-'+a.id+'.webp');
     objectArt['norse:'+a.id]=img('home/ragnarok-norse-'+a.id+'.webp');
   }
@@ -244,15 +251,20 @@
   }
   function cleanObject(id){
     const material=categoryMaterial();if(material==='debrisTiles')return tileRock(id);
-    if(material==='originalTiles'){
-      const key='originalTiles:'+id;
-      if(objectClean[key])return objectClean[key];
-      const i=originalTileArt[id];if(!i?.naturalWidth||!i.naturalHeight)return null;
-      const c=makeCanvas(384,384),q=c.getContext('2d'),s=c.width*.93/Math.max(i.naturalWidth,i.naturalHeight);
-      const w=i.naturalWidth*s,h=i.naturalHeight*s;
-      // Keep the actual original artwork and its alpha; no stone, new tile backing,
-      // clipping or recoloring. The same silhouette is used for the sunlight shadow.
-      q.drawImage(i,(c.width-w)/2,(c.height-h)/2,w,h);return objectClean[key]=c;
+    if(material==='originalTiles'||material==='glassTiles'||!remnantCrops[id]){
+      const glass=material==='glassTiles',i=originalTileArt[id];if(!i?.naturalWidth||!i.naturalHeight)return null;
+      const key=glass?['glass',N('home.glassTint'),N('home.glassOpacity'),N('home.glassRadius'),N('home.glassBorder'),N('home.glassArtScale'),N('home.glassGloss')].join('|'):'original';
+      const cacheKey='flat:'+id;if(objectClean[cacheKey]?.key===key)return objectClean[cacheKey].canvas;
+      const c=makeCanvas(384,384),q=c.getContext('2d');
+      if(glass){
+        const pad=17,sz=350,r=N('home.glassRadius')*sz,op=N('home.glassOpacity'),edge=N('home.glassBorder'),gloss=N('home.glassGloss');
+        const grad=q.createLinearGradient(0,pad,sz,sz+pad);grad.addColorStop(0,holoRGBA('#fff3de',op*.83));grad.addColorStop(.48,holoRGBA(N('home.glassTint'),op*.70));grad.addColorStop(1,holoRGBA('#151c2b',op*.80));
+        q.save();q.beginPath();q.roundRect(pad,pad,sz,sz,r);q.fillStyle=grad;q.fill();q.clip();
+        const shine=q.createLinearGradient(0,pad,0,sz*.77);shine.addColorStop(0,holoRGBA('#ffffff',gloss*.65));shine.addColorStop(.35,holoRGBA('#ffffff',gloss*.14));shine.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=shine;q.fillRect(pad,pad,sz,sz);q.restore();
+        if(edge>0){q.beginPath();q.roundRect(pad+2,pad+2,sz-4,sz-4,r);q.strokeStyle=holoRGBA('#fff4dc',edge);q.lineWidth=4;q.stroke();}
+      }
+      const s=c.width*(glass?N('home.glassArtScale'):.93)/Math.max(i.naturalWidth,i.naturalHeight),w=i.naturalWidth*s,h=i.naturalHeight*s;
+      q.drawImage(i,(c.width-w)/2,(c.height-h)/2,w,h);objectClean[cacheKey]={key,canvas:c};return c;
     }
     const key=(material==='remnants'?'remnants':material==='modern'?'modern':'norse')+':'+id;
     if(objectClean[key])return objectClean[key];
@@ -273,7 +285,7 @@
   const dock=[['home','Asgard'],['swap','Birka'],['track','Track'],['messages','Raven']];
   const num=(d,g,s,t,key,label,value,min,max,step=.01,unit='')=>d(g,s,t,key,label,'num',value,{min,max,step,unit});
   const N=(k)=>sc.P[k];
-  const categoryMaterial=()=>originalTilesPreview?'originalTiles':N('home.objectMaterial');
+  const categoryMaterial=()=>categoryPreview||N('home.objectMaterial');
   function seeded(seed){let a=seed>>>0;return ()=>{a=(Math.imul(1664525,a)+1013904223)>>>0;return a/4294967296;};}
   const rng=seeded(42);
   const fragments=Array.from({length:1200},(_,i)=>({x:(rng()*2-1)*1.33,z:rng()*2-.82,s:2+rng()*9,rot:rng()*tau,phase:rng()*tau,art:i%6,rate:.5+rng(),r:.13+Math.sqrt(rng())*.92,branch:i%5,scatter:(rng()-.5)*.55}));
@@ -795,12 +807,14 @@
         ctx.shadowBlur=7;ctx.shadowOffsetY=6;
         ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore();
       }
-      if(N('nodes.labels')){
-        ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='700 '+N('home.labelSize')+'px system-ui,sans-serif';
-        ctx.fillStyle=N('home.labelColor');ctx.shadowBlur=4;ctx.shadowColor='rgba(10,5,2,.88)';
+      if(N('nodes.labels')&&N(k+'labelOn')){
+        const text=N(k+'labelText'),fontSize=N('home.labelSize')*N(k+'labelScale'),family=N(k+'labelFamily')==='shared'?N('home.labelFamily'):N(k+'labelFamily'),weight=N(k+'labelWeight')==='shared'?N('home.labelWeight'):N(k+'labelWeight');
         const lx=p.x+N(k+'labelX'),ly=p.y+size*.49+N(k+'labelGap');
-        ctx.font='700 '+N('home.labelSize')*N(k+'labelScale')+'px system-ui,sans-serif';ctx.fillText(a.label,lx,ly);
-        const lw=ctx.measureText(a.label).width;o.labelBox={x:lx,y:ly+N('home.labelSize')*.5,w:lw+8,h:N('home.labelSize')*1.8};ctx.restore();
+        ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font=weight+' '+fontSize+'px '+(family==='serif'?'Georgia,serif':family==='mono'?'ui-monospace,monospace':'system-ui,sans-serif');
+        ctx.globalAlpha=N('home.labelOpacity')*N(k+'labelOpacity');ctx.fillStyle=N(k+'labelColorSource')==='custom'?N(k+'labelColor'):N('home.labelColor');
+        ctx.shadowBlur=N('home.labelShadowBlur')*N(k+'labelShadowScale');ctx.shadowColor=holoRGBA(N('home.labelShadowColor'),N('home.labelShadowOpacity')*Math.min(1,N(k+'labelShadowScale')));
+        ctx.shadowOffsetX=N('home.labelShadowX');ctx.shadowOffsetY=N('home.labelShadowY');ctx.fillText(text,lx,ly);
+        const lw=ctx.measureText(text).width;if(text)o.labelBox={x:lx,y:ly+fontSize*.5,w:lw+8,h:fontSize*1.8};ctx.restore();
       }
     }
     M.g.nodes=nodes;
@@ -865,7 +879,7 @@
     ctx.drawImage(gazeShadowBeam,-width/2,0,width,len);ctx.restore();
   }
   function drawRemnantShadows(ctx,L,W,H){
-    if(!brightHome()||!['remnants','debrisTiles','originalTiles'].includes(categoryMaterial())||!isStar()||L.day===false||!N('dust.on')||!N('shadow.on')||!N('home.remnantShadows'))return;
+    if(!brightHome()||!['remnants','debrisTiles','originalTiles','glassTiles'].includes(categoryMaterial())||!isStar()||L.day===false||!N('dust.on')||!N('shadow.on')||!N('home.remnantShadows'))return;
     for(const a of activeCategories()){
       const k='object.'+a.id+'.';if(!N(k+'castOn'))continue;
       const im=cleanObject(a.id);if(!im)continue;
@@ -1374,14 +1388,30 @@
       num(d,'Fragments','Giant ruins','camera','large.size','Ruins scale',.70,.2,2.4);
       d('Fragments','Giant ruins','camera','large.rotate','Gradual rotation','bool',true);
       num(d,'Commerce','General','nodes','nodes.scale','All commerce objects scale',.92,.45,2);
-      d('Commerce','General','nodes','nodes.labels','Show category labels','bool',true);
+      const allLabels='All category lettering';
+      d('Commerce',allLabels,'nodes','nodes.labels','Show category labels','bool',true);
       num(d,'Commerce','General','nodes','nodes.font','Label font size',12,8,22,.5,'px');
       d('Commerce','General','nodes','nodes.labelColor','Label color','color','#dfdfd8');
-      d('Commerce','General','nodes','home.objectMaterial','Category artwork','select','debrisTiles',{opts:[['debrisTiles','Original tile artwork on space debris'],['originalTiles','Original tiles · no rock backing'],['remnants','Asgard · fractured planetary remnants'],['norse','Norse carved stone (original)'],['modern','Modern photo objects']]});
+      d('Commerce','General','nodes','home.objectMaterial','Category artwork','select','debrisTiles',{opts:[['debrisTiles','Original tile artwork on space debris'],['originalTiles','Original tiles · no rock backing'],['glassTiles','iPhone-style glass tiles'],['remnants','Asgard · fractured planetary remnants'],['norse','Norse carved stone (original)'],['modern','Modern photo objects']]});
+      const glass='Glass tiles';
+      d('Commerce',glass,'nodes','home.glassTint','Tile tint','color','#9daba9');
+      num(d,'Commerce',glass,'nodes','home.glassOpacity','Glass opacity',.7,0,1);
+      num(d,'Commerce',glass,'nodes','home.glassRadius','Corner roundness',.23,.05,.49,.005);
+      num(d,'Commerce',glass,'nodes','home.glassBorder','Edge highlight',.65,0,1);
+      num(d,'Commerce',glass,'nodes','home.glassArtScale','Artwork size inside tile',.70,.15,.93,.01,'×');
+      num(d,'Commerce',glass,'nodes','home.glassGloss','Glass gloss',.55,0,1);
       d('Commerce','General','nodes','home.remnantShadows','Category objects cast star-lit shadows','bool',true);
       num(d,'Commerce','General','nodes','home.objectScale','Photo object scale',1,.5,1.65);
-      num(d,'Commerce','General','nodes','home.labelSize','Photo object label size',14,9,22,.5,'px');
-      d('Commerce','General','nodes','home.labelColor','Photo object label color','color','#fff8e9');
+      num(d,'Commerce',allLabels,'nodes','home.labelSize','Shared label font size',14,6,40,.5,'px');
+      d('Commerce',allLabels,'nodes','home.labelColor','Shared label color','color','#fff8e9');
+      d('Commerce',allLabels,'nodes','home.labelFamily','Shared font','select','sans',{opts:[['sans','Clean sans-serif'],['serif','Norse serif'],['mono','Monospace']]});
+      d('Commerce',allLabels,'nodes','home.labelWeight','Shared font weight','select','700',{opts:[['300','Light'],['400','Regular'],['500','Medium'],['600','Semibold'],['700','Bold'],['900','Heavy']]});
+      num(d,'Commerce',allLabels,'nodes','home.labelOpacity','Shared label opacity',1,0,1);
+      d('Commerce',allLabels,'nodes','home.labelShadowColor','Text shadow color','color','#0a0502');
+      num(d,'Commerce',allLabels,'nodes','home.labelShadowOpacity','Text shadow darkness',.88,0,1);
+      num(d,'Commerce',allLabels,'nodes','home.labelShadowBlur','Text shadow softness',4,0,20,.25,'px');
+      num(d,'Commerce',allLabels,'nodes','home.labelShadowX','Text shadow horizontal offset',0,-20,20,.5,'px');
+      num(d,'Commerce',allLabels,'nodes','home.labelShadowY','Text shadow vertical offset',0,-20,20,.5,'px');
       num(d,'Commerce','General','nodes','home.objectShadow','Photo object shadow',.52,0,1);
       for(const a of homeObjects){
         const k='object.'+a.id+'.',sec=a.label+' · 3D object',tar='node:'+a.id;
@@ -1390,12 +1420,21 @@
         num(d,'Commerce',sec,tar,k+'y','Vertical position',a.y,.02,.98);
         num(d,'Commerce',sec,tar,k+'size','Object size',a.size,38,200,1,'px');
         num(d,'Commerce',sec,tar,k+'rot','Object rotation',0,-180,180,1,'°');
-        num(d,'Commerce',sec,tar,k+'labelX','Name horizontal offset',0,-180,180,1,'px');
-        num(d,'Commerce',sec,tar,k+'labelGap','Name distance from object',3,-160,160,1,'px');
-        num(d,'Commerce',sec,tar,k+'labelScale','Name size multiplier',1,.4,2,.05);
+        const lettering=a.label+' · Lettering';
+        d('Commerce',lettering,tar,k+'labelText','Text under icon','text',a.label);
+        d('Commerce',lettering,tar,k+'labelOn','Show this label','bool',true);
+        num(d,'Commerce',lettering,tar,k+'labelX','Name horizontal offset',0,-180,180,1,'px');
+        num(d,'Commerce',lettering,tar,k+'labelGap','Name distance from object',3,-160,160,1,'px');
+        num(d,'Commerce',lettering,tar,k+'labelScale','Label size multiplier',1,.25,3,.05,'×');
+        d('Commerce',lettering,tar,k+'labelColorSource','Label color source','select','shared',{opts:[['shared','Use shared color'],['custom','Individual color']]});
+        d('Commerce',lettering,tar,k+'labelColor','Individual label color','color','#fff8e9');
+        d('Commerce',lettering,tar,k+'labelFamily','Label font','select','shared',{opts:[['shared','Use shared font'],['sans','Clean sans-serif'],['serif','Norse serif'],['mono','Monospace']]});
+        d('Commerce',lettering,tar,k+'labelWeight','Label weight','select','shared',{opts:[['shared','Use shared weight'],['300','Light'],['400','Regular'],['500','Medium'],['600','Semibold'],['700','Bold'],['900','Heavy']]});
+        num(d,'Commerce',lettering,tar,k+'labelOpacity','Label opacity',1,0,1);
+        num(d,'Commerce',lettering,tar,k+'labelShadowScale','Text shadow strength and softness',1,0,2,.05,'×');
         const ri=homeObjects.indexOf(a),faces=[[.48,.46,.61,-7,.89,.06],[.51,.50,.65,11,.88,-.10],[.53,.48,.59,-15,.91,.08],[.49,.48,.58,-12,.91,-.04],[.51,.48,.64,-12,.83,.12]];
-        const face=faces[ri],defaults=['home','swap','track','messages','share'];
-        d('Commerce',sec,tar,k+'rockAsset','Debris rock shape','select',defaults[ri],{opts:tileRockIds.map((id,i)=>[id,'Debris rock '+(i+1)])});
+        const face=faces[ri%faces.length],defaults=['home','swap','track','messages','share'];
+        d('Commerce',sec,tar,k+'rockAsset','Debris rock shape','select',defaults[ri%defaults.length],{opts:tileRockIds.map((id,i)=>[id,'Debris rock '+(i+1)])});
         num(d,'Commerce',sec,tar,k+'rockBrightness','Rock brightness',1.1,.25,3,.05,'×');
         num(d,'Commerce',sec,tar,k+'rockCyan','Blue mineral glow',.25,0,1,.02);
         num(d,'Commerce',sec,tar,k+'tileX','Original artwork horizontal position',face[0],.05,.95,.005);
@@ -1520,7 +1559,7 @@
     },
     onShow(){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
-    onSet(k){if(k==='home.objectMaterial')originalTilesPreview=false;if(M.searchDialog?.open&&(k.startsWith('holo.')||k==='gaze.title'))M.applyHolo?.();if(k==='clock.mode'||k==='clock.hour'){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');}
+    onSet(k){if(k==='home.objectMaterial')categoryPreview=null;if(/^object\.[^.]+\.labelColor$/.test(k)&&K.cur===sc&&!K.componentInstance){const source=k+'Source';if(N(source)!=='custom')K.setVal(source,'custom');}if(M.searchDialog?.open&&(k.startsWith('holo.')||k==='gaze.title'))M.applyHolo?.();if(k==='clock.mode'||k==='clock.hour'){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');}
       // Speed and time are direct preview controls; changing the speed no longer silently
       // leaves the editor in wall-clock mode. Resetting to the original 120x is safe.
       if(k==='clock.speed'&&M.active&&!K.componentInstance&&N('clock.mode')!=='preview'&&N('clock.speed')!==120){K.setVal('clock.mode','preview');}
@@ -1554,7 +1593,7 @@
     pick(p){
       if(hitSearch(p))return runeMode()?['Hamdils Gaze','Carving']:['Light source','Search'];
       if(hitBox(p,M.g.logo))return ['Camera','Brand logo'];if(hitBox(p,M.g.brand))return ['Camera','Homepage layout'];
-      const lab=findLabel(p);if(lab)return ['Commerce',lab.a.label+' · 3D object'];const dockItem=findDock(p);if(dockItem)return ['Bottom navigation',dockItem.label];
+      const lab=findLabel(p);if(lab)return ['Commerce',lab.a.label+' · Lettering'];const dockItem=findDock(p);if(dockItem)return ['Bottom navigation',dockItem.label];
       const a=findNode(p);if(a)return ['Commerce',a.a.label+(brightHome()?' · 3D object':'')];
       const g=M.g.hole;if(g&&Math.abs(p.x-g.x)<g.w*.5&&Math.abs(p.y-g.y)<g.h*.5)return ['Light source',isStar()?'Source':'Black hole'];
       if(p.y>K.H-N('dock.y')-N('dock.size')/2)return ['Bottom navigation','Dock'];
@@ -1588,7 +1627,7 @@
         if(d.type==='logo'||d.type==='brand'){K.openSectionOf(sc,'Camera',d.type==='logo'?'Brand logo':'Homepage layout');return;}
         if(d.type==='star'){K.openSectionOf(sc,'Light source','Source');return;}
         if(d.type==='dock'){K.openSectionOf(sc,'Bottom navigation',d.label);return;}
-        const a=activeCategories().find(a=>a.id===d.id);if(a)K.openSectionOf(sc,'Commerce',a.label+(brightHome()?' · 3D object':''));
+        const a=activeCategories().find(a=>a.id===d.id);if(a)K.openSectionOf(sc,'Commerce',a.label+(brightHome()?(d.type==='label'?' · Lettering':' · 3D object'):''));
       }
 
     }
