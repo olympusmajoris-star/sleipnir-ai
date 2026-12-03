@@ -47,20 +47,28 @@
       [-.58,.06,-.30,.24],[-.30,.24,0,.31],[0,.31,.30,.24],[.30,.24,.58,.06],
       ...iris(0,.01,.145,.155)
     ];
-    // Preserve the original sketch as a selectable alternative.
-    runeNav.PATHS.gazeSketch=[[-.61,.12,-.25,-.11],[-.55,.28,-.17,.28],[.16,-.25,.58,-.32],[.25,.21,.61,-.11],...iris(0,0,.16,.16)];
+    // Refine the owner's open eye sketch. Four independent, subtly bent
+    // cuts sweep diagonally around an isolated iris, without closing into an outline.
+    // The proportions leave deliberate breathing room between every stroke.
+    runeNav.PATHS.gazeSketch=[
+      [-.61,.14,-.43,.025],[-.43,.025,-.245,-.135],
+      [-.58,.255,-.37,.27],[-.37,.27,-.12,.235],
+      [.14,-.225,.33,-.27],[.33,-.27,.57,-.31],
+      [.235,.225,.41,.105],[.41,.105,.60,-.095],
+      ...iris(.003,.012,.174,.153)
+    ];
 
   }
   function carvedAsset(glyph,source){
     if(!runeNav?.RockTexture)return null;
-    if(!rockAssets.includes(source))source=glyph==='gaze'?'home':glyph;
+    if(!rockAssets.includes(source))source=glyph.startsWith('gaze')?'home':glyph;
     const key=glyph+'|'+source;
     if(!carvedAssets.has(key))carvedAssets.set(key,new runeNav.RockTexture(glyph,navBase+source+'.png'));
     return carvedAssets.get(key);
   }
   // Warm loading of the five selected stones. Asset and rune can be swapped independently.
   for(const id of ['home','swap','track','messages'])carvedAsset(id,id);
-  carvedAsset('gaze','home');
+  carvedAsset('gazeSketch','home');
   const eyeStoneBuffer=makeCanvas(512,512);
   const layerOptions=[['all','Complete engraved rock'],['rock','Original rock texture'],['carving','Carving only'],['rune','Rune light only'],['cracks','Crack light only']];
   function paintCarved(ctx,asset,S,x,y,size,t,opacity,layer){
@@ -1297,7 +1305,7 @@
         rockControls('Bottom navigation',name,name+' · Carving',name+' · Rune light and cracks','dock-'+id,keys,D,D.rune,D.cracks,id,name,{x:(i+.5)/dock.length,minX:.02,maxX:.98,stepX:.01,unitX:'',y:0,labelColor:'#fff4de',symbol:id==='messages'?{def:D.rune.symbol||'raven',opts:[['raven','Raven · spread wings'],['ansuz','Original Ansuz rune']]}:null});
       }
       const gazeKeys={on:'gaze.runeOn',asset:'gaze.runeAsset',label:'gaze.title',x:'gaze.runeX',offsetY:'gaze.runeY',scale:'gaze.runeScale',rotation:'gaze.runeRotation',lean:'gaze.runeLean',brightness:'gaze.runeBrightness',opacity:'gaze.runeOpacity',drift:'gaze.runeDrift',driftSpeed:'gaze.runeDriftSpeed',turn:'gaze.runeTurn',labelX:'gaze.titleX',labelGap:'gaze.runeLabelGap',labelColor:'gaze.titleColor',layer:'gaze.runeLayer','rune.symbol':'gaze.runeSymbol','rune.x':'gaze.runeFaceX','rune.y':'gaze.runeFaceY','rune.size':'gaze.runeGlyphSize','rune.angle':'gaze.runeAngle','rune.slant':'gaze.runeSlant','rune.height':'gaze.runeHeight','rune.width':'gaze.runeWidth','rune.depth':'gaze.runeDepth','rune.roughness':'gaze.runeRoughness','rune.follow':'gaze.runeFollow','rune.color':'gaze.runeColor','rune.intensity':'gaze.runeIntensity','rune.spread':'gaze.runeGlow','rune.softness':'gaze.runeSoftness','rune.pulse':'gaze.runePulse','rune.pulseSpeed':'gaze.runePulseSpeed','cracks.intensity':'gaze.runeCracks','cracks.spread':'gaze.crackSpread','cracks.recolor':'gaze.runeRecolor','cracks.color':'gaze.crackColor'};
-      rockControls('Hamdils Gaze','Rock','Carving','Rune light and cracks','search',gazeKeys,{rotation:0,lean:0,brightness:1,drift:2,driftSpeed:.16,turn:1.3},{x:.48,y:.45,size:.62,angle:0,slant:0,height:1,width:.036,depth:.85,roughness:.5,follow:.45,color:'#66e4ff',intensity:1.7,spread:.8,softness:.45,pulse:0,pulseSpeed:.12},{intensity:.7,spread:.15,recolor:false,color:'#66e4ff'},'home','Hamdils Gaze',{x:0,minX:-220,maxX:220,stepX:1,unitX:'px',y:0,labelColor:'#3f3025',symbol:{def:'eye',opts:[['eye','Carved Nordic eye'],['sketch','Original sketch']]}});
+      rockControls('Hamdils Gaze','Rock','Carving','Rune light and cracks','search',gazeKeys,{rotation:0,lean:0,brightness:1,drift:2,driftSpeed:.16,turn:1.3},{x:.48,y:.45,size:.62,angle:-4,slant:.07,height:.96,width:.032,depth:.92,roughness:.65,follow:1.02,color:'#66e4ff',intensity:1.9,spread:.8,softness:.45,pulse:0,pulseSpeed:.12},{intensity:.7,spread:.15,recolor:false,color:'#66e4ff'},'home','Hamdils Gaze',{x:0,minX:-220,maxX:220,stepX:1,unitX:'px',y:0,labelColor:'#3f3025',symbol:{def:'sketch',opts:[['sketch','Refined open eye · contour carved'],['eye','Closed Nordic eye']]}});
       num(d,'Hamdils Gaze','Rock','search','gaze.runeRockSize','Base rock size',68,14,240,1,'px');
       num(d,'Hamdils Gaze','Rock','search','gaze.motionSpeed','Overall gaze motion speed',1,0,20,.05,'×');
       d('Hamdils Gaze','Rock','search','gaze.motionPaused','Pause gaze motion','bool',false);

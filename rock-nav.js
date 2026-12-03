@@ -97,6 +97,13 @@ class RockTexture{
    const n=noise(u*57+3,v*57+9),n2=noise(u*173,v*173),ridge=(this.sample(u+.004,v)-this.sample(u-.004,v));
    qx+=(noise(u*24,v*29)-.5)*.035*r.roughness+ridge*.11*r.follow;
    qy+=(noise(u*29+31,v*24)-.5)*.025*r.roughness+(lum-this.sample(u,v+.008))*.10*r.follow;
+   // The open Gaze eye is sculpted over broad facets as well as fine ridges.
+   // The same Follow rock ridges control independently regulates the effect.
+   if(this.id==='gazeSketch'){
+     const dx=(this.sample(u+.022,v)-this.sample(u-.022,v))*.7+(this.sample(u+.06,v)-this.sample(u-.06,v))*.3;
+     const dy=(this.sample(u,v+.022)-this.sample(u,v-.022))*.7+(this.sample(u,v+.06)-this.sample(u,v-.06))*.3;
+     qx+=dx*.075*r.follow;qy+=dy*.075*r.follow;
+   }
    let d=9,nx=0,ny=0;if(raven){[d,nx,ny]=ravenDistance(qx,qy);}else for(const seg of paths){const dx=seg[2]-seg[0],dy=seg[3]-seg[1],q=clamp(((qx-seg[0])*dx+(qy-seg[1])*dy)/(dx*dx+dy*dy||1),0,1),vx=qx-seg[0]-q*dx,vy=qy-seg[1]-q*dy,nd=Math.hypot(vx,vy);if(nd<d){d=nd;nx=vx/(nd||1);ny=vy/(nd||1);}}
    const w=width*(1+(n-.5)*.9*r.roughness+(n2-.5)*.5*r.roughness),edge=1-clamp((d-w*2.25)/.010,0,1);if(edge<=0)continue;
    const inner=1-clamp((d-w*.27)/(w*.72),0,1),bevel=clamp(1-Math.abs(d-w*1.75)/(w*.46),0,1);const ledge=(.3+.7*n)*bevel*r.depth*clamp(-nx*.6-ny*.8,0,1);
