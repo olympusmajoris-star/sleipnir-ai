@@ -123,3 +123,21 @@ test('explicit geometry and zero count work without an asset loader',()=>{
   const ctx=context();assert.deepEqual(P.render(ctx,{...base,count:0},1,300,200),[]);
   assert.deepEqual(P.positions({...base,enabled:false},1,300,200),[]);
 });
+test('attached artwork follows each particle size and alpha without leaking changes to the next rock',()=>{
+  const ctx=context(),image={width:200,height:100},decorated=[];
+  const s={...base,appearance:'assets',assets:[{url:'https://example.test/rock.png'}],count:3};
+  P.render(ctx,s,1,300,200,()=>image,undefined,(c,w,h,p)=>{
+    assert.equal(w/h,2);assert.deepEqual(c.calls.at(-1),['translate',-w/2,-h/2]);
+    assert.equal(c.globalAlpha,.5*p.opacity);decorated.push(p.id);c.globalAlpha=.01;
+  });
+  assert.equal(decorated.length,3);assert.equal(ctx.globalAlpha,.5);assert.equal(ctx.filter,'none');
+  assert.equal(ctx.calls.filter(c=>c[0]==='save').length,ctx.calls.filter(c=>c[0]==='restore').length);
+});
+test('unavailable rock artwork has no floating decoration and decoration failures restore the canvas',()=>{
+  let calls=0;const missing=context();
+  P.render(missing,{...base,appearance:'assets',assets:[{url:'https://example.test/missing.png'}]},1,300,200,()=>null,undefined,()=>calls++);
+  assert.equal(calls,0);
+  const ctx=context();assert.throws(()=>P.render(ctx,{...base,appearance:'square',count:1},1,300,200,undefined,undefined,()=>{throw Error('decoration failed');}));
+  assert.equal(ctx.globalAlpha,.5);assert.equal(ctx.filter,'none');
+  assert.equal(ctx.calls.filter(c=>c[0]==='save').length,ctx.calls.filter(c=>c[0]==='restore').length);
+});

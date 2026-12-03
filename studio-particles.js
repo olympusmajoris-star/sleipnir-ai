@@ -264,7 +264,7 @@
     else if(s.appearance==='line') {ctx.lineWidth=Math.min(s.lineThickness,size);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-size/2,0);ctx.lineTo(size/2,0);ctx.stroke();}
     else if(s.appearance==='circle') {ctx.beginPath();ctx.arc(0,0,size/2,0,TAU);ctx.fill();}
   }
-  function render(ctx,input,time,width,height,resolveAsset,state) {
+  function render(ctx,input,time,width,height,resolveAsset,state,decorate) {
     if(!ctx || typeof ctx.save!=='function')return [];
     const s=normalize(input), list=positions(s,time,width,height,state), sources=new Map();
     const filters=['brightness('+s.brightness+')'];
@@ -294,10 +294,17 @@
         ctx.save();
         try {
           ctx.translate(p.x,p.y);ctx.rotate(p.rotation*DEG);ctx.globalAlpha*=p.opacity;
+          let drawnWidth=p.size,drawnHeight=p.size,drawn=true;
           if(source) {
             const factor=p.size/Math.max(dim.width,dim.height),w=dim.width*factor,h=dim.height*factor;
-            try {ctx.drawImage(source,-w/2,-h/2,w,h);}catch {/* A video may not have a decodable frame yet. */}
+            drawnWidth=w;drawnHeight=h;
+            try {ctx.drawImage(source,-w/2,-h/2,w,h);}catch {drawn=false;/* A video may not have a decodable frame yet. */}
           } else shape(ctx,s,p.size);
+          if(drawn&&typeof decorate==='function'){
+            ctx.save();
+            try {ctx.translate(-drawnWidth/2,-drawnHeight/2);decorate(ctx,drawnWidth,drawnHeight,p);}
+            finally {ctx.restore();}
+          }
         } finally {ctx.restore();}
       }
     } finally {ctx.restore();}

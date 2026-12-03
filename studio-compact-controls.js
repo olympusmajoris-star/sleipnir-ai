@@ -3,6 +3,55 @@
   'use strict';
   const knobs=new Map();let queued=false;
   const labelFor=input=>input.getAttribute('aria-label')||input.closest('.row')?.querySelector('.lab span')?.textContent||input.closest('.pg-row')?.querySelector('label')?.textContent||'';
+  const layerModules={
+    name:'Layer',show:'Layer',x:'Position',y:'Position',width:'Dimensions',height:'Dimensions',rotation:'Angle & opacity',opacity:'Angle & opacity',
+    fit:'Fit & crop',cropX:'Fit & crop',cropY:'Fit & crop',blend:'Blending',rate:'Video playback',loop:'Video playback',
+    panelMode:'Panel browsing',panelGap:'Panel browsing',style:'Surface',fill:'Surface',fillOpacity:'Surface',radius:'Surface',
+    border:'Border',borderColor:'Border',material:'Border',
+    shadow:'Shadow',shadowColor:'Shadow',shadowX:'Shadow',shadowY:'Shadow',shadowBlur:'Shadow',glow:'Glow',glowColor:'Glow',glowBlur:'Glow',
+    text:'Text content',font:'Font & style',fontSize:'Font & style',fontWeight:'Font & style',textColor:'Font & style',italic:'Font & style',underline:'Font & style',textShadow:'Font & style',
+    textAlign:'Spacing & alignment',letterSpacing:'Spacing & alignment',lineHeight:'Spacing & alignment',padding:'Spacing & alignment',
+    motion:'Movement',distance:'Movement',rotationMotion:'Movement',period:'Timing',phase:'Timing'
+  };
+  function moduleName(row,host){
+    if(row.dataset.studioModule)return row.dataset.studioModule;
+    const control=row.dataset.studioControlKey||row.querySelector('[data-control]')?.dataset.control||'';
+    const topic=row.dataset.studioSection||host.dataset.studioSection||host.dataset.studioGroup||'Controls';
+    if(control.startsWith('_studioLayers.')){
+      const key=control.slice('_studioLayers.'.length);
+      return key.startsWith('action.')?'Tap action':layerModules[key]||topic;
+    }
+    if(/^op\./.test(control))return 'Hole strengths';
+    if(/^look\.pulse/.test(control))return 'Pulse';
+    if(/^look\.warm/.test(control)||control==='look.hues')return 'Color & warmth';
+    if(/^look\./.test(control))return 'Appearance';
+    if(/^mask\.thin/.test(control))return 'Thin disk';
+    if(/^mask\.mid/.test(control))return 'Mid disk';
+    if(/^size\.grow/.test(control))return 'Growth';
+    if(/^size\.(base|min|max)$/.test(control))return 'Size range';
+    const arc=/^rim\.(?:color|alpha)(\d+)$/.exec(control);if(arc)return 'Arc '+arc[1];
+    return topic;
+  }
+  function groupControls(host){
+    const pending=Array.from(host.children).filter(row=>row.matches('.row,.pg-row'));
+    if(!pending.length)return;
+    const modules=new Map(Array.from(host.children).filter(node=>node.classList.contains('studio-control-module')).map(node=>[node.dataset.moduleTitle,node]));
+    for(const row of pending){
+      const title=moduleName(row,host);let module=modules.get(title);
+      if(!module){
+        module=document.createElement('section');module.className='studio-control-module';module.dataset.moduleTitle=title;module.setAttribute('aria-label',title);
+        const heading=document.createElement('h3');heading.className='studio-module-title';heading.textContent=title;
+        const fields=document.createElement('div');fields.className='studio-module-fields';module.append(heading,fields);
+        host.insertBefore(module,row);modules.set(title,module);
+      }
+      // Reparent the original row: its listeners, save handlers and undo references stay intact.
+      module.querySelector('.studio-module-fields').append(row);
+    }
+    for(const module of modules.values()){
+      const count=module.querySelector('.studio-module-fields').children.length;
+      module.dataset.controlCount=String(count);module.classList.toggle('studio-module-wide',count>6);
+    }
+  }
   function refresh(input,knob){
     const min=Number(input.min)||0,max=Number(input.max)||100,value=Number(input.value)||0,ratio=(value-min)/(max-min||1);
     knob.style.setProperty('--knob-angle',(-135+Math.max(0,Math.min(1,ratio))*270)+'deg');knob.setAttribute('aria-valuenow',String(value));knob.setAttribute('aria-valuemin',String(min));knob.setAttribute('aria-valuemax',String(max));knob.disabled=input.disabled;
@@ -22,7 +71,7 @@
     knob.onkeydown=e=>{const dir={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:10,PageDown:-10}[e.key];if(!dir&&!['Home','End'].includes(e.key))return;e.preventDefault();put(e.key==='Home'?Number(input.min):e.key==='End'?Number(input.max):Number(input.value)+dir*(Number(input.step)||1),true);};
     input.classList.add('studio-knob-source');input.tabIndex=-1;input.setAttribute('aria-hidden','true');input.before(knob);knobs.set(input,knob);refresh(input,knob);
   }
-  function sync(){queued=false;document.querySelectorAll('#controls input[type=range],#panel input[type=range]').forEach(enhance);for(const [input,knob]of knobs){if(!input.isConnected){knobs.delete(input);continue;}refresh(input,knob);}}
+  function sync(){queued=false;document.querySelectorAll('#controls .box,#panel .pg-grp').forEach(groupControls);document.querySelectorAll('#controls input[type=range],#panel input[type=range]').forEach(enhance);for(const [input,knob]of knobs){if(!input.isConnected){knobs.delete(input);continue;}refresh(input,knob);}}
   function schedule(){if(!queued){queued=true;requestAnimationFrame(sync);}}
   new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});
   for(const event of ['input','change','click'])document.addEventListener(event,schedule);

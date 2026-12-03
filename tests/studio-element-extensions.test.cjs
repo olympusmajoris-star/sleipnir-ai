@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const particles=require('../studio-particles.js');
+const symbols=require('../studio-symbols.js');
 const script=fs.readFileSync(require.resolve('../studio-element-extensions.js'),'utf8');
 function harness({readOnly=false,withMedia=true}={}){
  let doc={_studioLayers:[]},serial=0,selected='',syncHook=null,panelHook=null,basePanels=0;const snapshots=[],requests=[];
@@ -16,7 +17,7 @@ function harness({readOnly=false,withMedia=true}={}){
    pause(){api.sync();},dispose(){syncHook=null;panelHook=null;}
   };return api;
  }};
- const window={StudioPageTools:Tools,StudioParticles:particles};
+ const window={StudioPageTools:Tools,StudioParticles:particles,StudioSymbols:symbols};
  vm.runInNewContext(script,{window,document,CSS:{escape:s=>s},requestAnimationFrame:()=>1,cancelAnimationFrame(){},performance:{now:()=>0}});
  const engine=Tools.mount({stage,media,getState:()=>({page:'Asgard',S:doc,sec:'design'}),readOnly});
  return {engine,requests,snapshots,get doc(){return doc;},switchDoc(){doc={_studioLayers:[]};},get basePanels(){return basePanels;}};
@@ -42,6 +43,25 @@ test('late picker results cannot write into a changed document or a disposed edi
 });
 
 test('read-only mounts never invoke authoring or media, and missing media capability is safe',()=>{
- const h=harness({readOnly:true});h.engine.chooseBackground();h.engine.chooseElement();h.engine.addDebris();h.engine.panel({});assert.equal(h.requests.length,0);assert.equal(h.snapshots.length,0);assert.equal(h.basePanels,0);
+ const h=harness({readOnly:true});h.engine.chooseBackground();h.engine.chooseElement();h.engine.addDebris();h.engine.addSymbolImage();h.engine.addSymbolText();h.engine.panel({});assert.equal(h.requests.length,0);assert.equal(h.snapshots.length,0);assert.equal(h.basePanels,0);
  const unavailable=harness({withMedia:false});assert.doesNotThrow(()=>{unavailable.engine.chooseBackground();unavailable.engine.addDebris();});assert.equal(unavailable.snapshots.length,0);
+});
+
+test('symbol artwork attaches to the chosen parent only after selection and keeps the parent settings',()=>{
+ const h=harness();h.engine.add('frame');const parent=h.doc._studioLayers[0],before=JSON.parse(JSON.stringify(parent)),count=h.snapshots.length;
+ h.engine.addSymbolImage();assert.equal(h.requests[0].accept,'image/*');assert.equal(h.snapshots.length,count);assert.equal(parent.symbols,undefined);
+ h.requests[0].onSelect({kind:'image',url:'https://assets.example/rune.webp',name:'Owned rune'});
+ assert.equal(h.snapshots.length,count+1);assert.equal(parent.symbols.length,1);const symbol=parent.symbols[0];
+ assert.equal(symbol.src,'https://assets.example/rune.webp');assert.equal(symbol.x,50);assert.equal(symbol.y,50);assert.equal(symbol.width,25);assert.equal(symbol.height,25);
+ const {symbols:attached,...after}=parent;assert.deepEqual(after,before);
+ h.engine.addSymbolText();assert.equal(parent.symbols[1].kind,'text');assert.equal(parent.symbols[1].text,'');assert.notEqual(parent.symbols[1].id,symbol.id);
+});
+
+test('pending symbol selections cannot cross parent, page, locked state, or disposal boundaries',()=>{
+ const artwork={kind:'image',url:'https://assets.example/rune.webp',name:'Owned rune'};
+ const h=harness();h.engine.add('frame');const first=h.doc._studioLayers[0];h.engine.addSymbolImage();h.engine.add('frame');const second=h.doc._studioLayers[1],count=h.snapshots.length;
+ h.requests[0].onSelect(artwork);assert.equal(first.symbols,undefined);assert.equal(second.symbols,undefined);assert.equal(h.snapshots.length,count);
+ h.engine.addSymbolImage();second.locked=true;h.requests[1].onSelect(artwork);h.engine.addSymbolText();assert.equal(second.symbols,undefined);assert.equal(h.snapshots.length,count);
+ second.locked=false;h.engine.addSymbolImage();h.switchDoc();h.requests[2].onSelect(artwork);assert.equal(h.snapshots.length,count);
+ h.engine.add('frame');h.engine.addSymbolImage();const last=h.doc._studioLayers[0],lastCount=h.snapshots.length;h.engine.dispose();h.requests[3].onSelect(artwork);assert.equal(last.symbols,undefined);assert.equal(h.snapshots.length,lastCount);
 });

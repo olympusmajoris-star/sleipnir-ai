@@ -8,11 +8,12 @@
   const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('studio-media.css?v=backgrounds-1203',base).href;document.head.append(style);
   const dependencies=Promise.all([
     loadScript('portable-layer-store.js',()=>window.PortableLayerStore),
-    loadScript('studio-particles.js?v=1203',()=>window.StudioParticles),
-    loadScript('studio-elements-canvas.js?v=1203',()=>window.StudioElementsCanvas),
+    loadScript('studio-particles.js?v=symbols-1203b',()=>window.StudioParticles),
+    loadScript('studio-symbols.js?v=symbols-1203b',()=>window.StudioSymbols),
+    loadScript('studio-elements-canvas.js?v=symbols-1203b',()=>window.StudioElementsCanvas),
     loadScript('studio-media.js?v=backgrounds-1203',()=>window.SharedStudioMedia)
   ]).then(()=>loadScript('studio-page-tools.js?v=elements-1203',()=>window.StudioPageTools))
-    .then(()=>loadScript('studio-element-extensions.js?v=1203',()=>window.StudioPageTools?.elementsEnabled))
+    .then(()=>loadScript('studio-element-extensions.js?v=symbols-1203b',()=>window.StudioPageTools?.elementsEnabled))
     .then(()=>loadScript('portable-layer-surface.js?v=1203',()=>window.PortableLayerSurface))
     .then(()=>{painter=StudioElementsCanvas.create();return loadScript('studio-portable-layers.js?v=1203',()=>window.StudioPortableLayersMounted);});
   dependencies.catch(()=>kit.status?.('The element tools could not load. Reload this page to retry.'));

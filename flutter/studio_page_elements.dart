@@ -14,7 +14,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 const studioElementsRuntimeUrl =
-    'https://olympusmajoris-star.github.io/sleipnir-ai/runtime/elements-20261203-v1/studio-elements-surface.html';
+    'https://olympusmajoris-star.github.io/sleipnir-ai/runtime/elements-20261203-v2/studio-elements-surface.html';
 
 const _elementKeys = ['page', 'store', 'aisle', 'part', 'layer'];
 const _elementLimits = {

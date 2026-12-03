@@ -338,7 +338,7 @@ function buildControls() {
   const pairs = (cur.ui.node && cur.ui.node.pairs) || [[cur.ui.group, cur.ui.section]];
   pairs.forEach(([g, sec]) => {
     const specs = cur.SPEC.filter(s => s.group === g && s.section === sec); if (!specs.length) return;
-    const box = document.createElement('div'); box.className = 'box';
+    const box = document.createElement('div'); box.className = 'box'; box.dataset.studioSection = sec;
     const head = document.createElement('div'); head.className = 'boxHead'; const hb = document.createElement('b'); hb.textContent = g + ' › ' + sec; head.appendChild(hb);
     const rs = document.createElement('button'); rs.textContent = 'Reset section'; rs.title = 'Back to the Dart originals for this section';
     rs.onclick = () => { specs.forEach(s => setVal(s.k, s.def, false)); commit(); buildControls(); };
@@ -352,7 +352,7 @@ function buildControls() {
 }
 function makeRow(s) {
   const P = cur.P;
-  const row = document.createElement('div'); row.className = 'row';
+  const row = document.createElement('div'); row.className = 'row'; row.dataset.studioControlKey = s.k; row.dataset.studioSection = s.section; if (s.module) row.dataset.studioModule = s.module;
   const lab = document.createElement('div'); lab.className = 'lab';
   const ib = document.createElement('button'); ib.className = 'info'; ib.textContent = 'i'; ib.title = 'What this does';
   const ls = document.createElement('span'); ls.textContent = s.label; ls.title = s.label; lab.append(ib, ls);
@@ -666,8 +666,8 @@ K.start = async function ({ title, first }) {
   document.title = title;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap'; document.head.appendChild(fl);
-  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=1203';document.head.append(knobs);
-  const panels=document.createElement('link');panels.rel='stylesheet';panels.href='studio-control-panels.css?v=1203';document.head.append(panels);
+  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=modules-1203b';document.head.append(knobs);
+  const panels=document.createElement('link');panels.rel='stylesheet';panels.href='studio-control-panels.css?v=modules-1203b';document.head.append(panels);
   document.body.insertAdjacentHTML('afterbegin', HTML);
   stage = $('stage'); sctx = stage.getContext('2d'); zoom = $('zoom'); zctx = zoom.getContext('2d'); cam = $('cam');
   PHONES.forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; $('selPhone').appendChild(o); });
@@ -707,7 +707,7 @@ K.start = async function ({ title, first }) {
   await K.show(K.screens[want] ? want : first || K.order[0]);
   last = performance.now();
   requestAnimationFrame(loop);
-  if(!window.StudioElementsEntryLoaded){window.StudioElementsEntryLoaded=true;const elementScript=document.createElement('script');elementScript.src='studio-elements-entry.js?v=1203';document.head.append(elementScript);}
+  if(!window.StudioElementsEntryLoaded){window.StudioElementsEntryLoaded=true;const elementScript=document.createElement('script');elementScript.src='studio-elements-entry.js?v=symbols-1203b';document.head.append(elementScript);}
 };
 window.StudioKit = K;
 })();
