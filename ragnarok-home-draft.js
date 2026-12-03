@@ -24,6 +24,9 @@
   const treePreview = typeof location !== 'undefined' && new URLSearchParams(location.search).get('searchIconPreview') === 'yggdrasil';
   const treePreviewArt = treePreview ? img('yggdrasil-search-preview.svg') : null;
   const treeReady = () => !!(treePreviewArt?.complete && treePreviewArt.naturalWidth);
+  // Comparison mode is local to this URL; selecting a category material in Studio
+  // takes precedence, and the ordinary Home continues to use its saved material.
+  let originalTilesPreview = typeof location !== 'undefined' && new URLSearchParams(location.search).get('categoryArtPreview') === 'originalTiles';
   clips.forEach(([id])=>{ media[id]={still:img('lib/stills/'+id+'.jpg')}; });
   // Solar footage: NASA/GSFC/SDO, Solar Visualization Studio (SVS 5577).
   // Dust photograph: NASA, ESA, Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration;
@@ -240,7 +243,17 @@
     q.putImageData(base,0,0);tileRockCache[id]={key,canvas:c};return c;
   }
   function cleanObject(id){
-    const material=N('home.objectMaterial');if(material==='debrisTiles')return tileRock(id);
+    const material=categoryMaterial();if(material==='debrisTiles')return tileRock(id);
+    if(material==='originalTiles'){
+      const key='originalTiles:'+id;
+      if(objectClean[key])return objectClean[key];
+      const i=originalTileArt[id];if(!i?.naturalWidth||!i.naturalHeight)return null;
+      const c=makeCanvas(384,384),q=c.getContext('2d'),s=c.width*.93/Math.max(i.naturalWidth,i.naturalHeight);
+      const w=i.naturalWidth*s,h=i.naturalHeight*s;
+      // Keep the actual original artwork and its alpha; no stone, new tile backing,
+      // clipping or recoloring. The same silhouette is used for the sunlight shadow.
+      q.drawImage(i,(c.width-w)/2,(c.height-h)/2,w,h);return objectClean[key]=c;
+    }
     const key=(material==='remnants'?'remnants':material==='modern'?'modern':'norse')+':'+id;
     if(objectClean[key])return objectClean[key];
     const i=material==='remnants'?remnantAtlas:objectArt[key];if(!i?.naturalWidth)return null;
@@ -260,6 +273,7 @@
   const dock=[['home','Asgard'],['swap','Birka'],['track','Track'],['messages','Raven']];
   const num=(d,g,s,t,key,label,value,min,max,step=.01,unit='')=>d(g,s,t,key,label,'num',value,{min,max,step,unit});
   const N=(k)=>sc.P[k];
+  const categoryMaterial=()=>originalTilesPreview?'originalTiles':N('home.objectMaterial');
   function seeded(seed){let a=seed>>>0;return ()=>{a=(Math.imul(1664525,a)+1013904223)>>>0;return a/4294967296;};}
   const rng=seeded(42);
   const fragments=Array.from({length:1200},(_,i)=>({x:(rng()*2-1)*1.33,z:rng()*2-.82,s:2+rng()*9,rot:rng()*tau,phase:rng()*tau,art:i%6,rate:.5+rng(),r:.13+Math.sqrt(rng())*.92,branch:i%5,scatter:(rng()-.5)*.55}));
@@ -851,7 +865,7 @@
     ctx.drawImage(gazeShadowBeam,-width/2,0,width,len);ctx.restore();
   }
   function drawRemnantShadows(ctx,L,W,H){
-    if(!brightHome()||!['remnants','debrisTiles'].includes(N('home.objectMaterial'))||!isStar()||L.day===false||!N('dust.on')||!N('shadow.on')||!N('home.remnantShadows'))return;
+    if(!brightHome()||!['remnants','debrisTiles','originalTiles'].includes(categoryMaterial())||!isStar()||L.day===false||!N('dust.on')||!N('shadow.on')||!N('home.remnantShadows'))return;
     for(const a of activeCategories()){
       const k='object.'+a.id+'.';if(!N(k+'castOn'))continue;
       const im=cleanObject(a.id);if(!im)continue;
@@ -1363,8 +1377,8 @@
       d('Commerce','General','nodes','nodes.labels','Show category labels','bool',true);
       num(d,'Commerce','General','nodes','nodes.font','Label font size',12,8,22,.5,'px');
       d('Commerce','General','nodes','nodes.labelColor','Label color','color','#dfdfd8');
-      d('Commerce','General','nodes','home.objectMaterial','Category artwork','select','debrisTiles',{opts:[['debrisTiles','Original tile artwork on space debris'],['remnants','Asgard · fractured planetary remnants'],['norse','Norse carved stone (original)'],['modern','Modern photo objects']]});
-      d('Commerce','General','nodes','home.remnantShadows','Remnants cast star-lit shadows','bool',true);
+      d('Commerce','General','nodes','home.objectMaterial','Category artwork','select','debrisTiles',{opts:[['debrisTiles','Original tile artwork on space debris'],['originalTiles','Original tiles · no rock backing'],['remnants','Asgard · fractured planetary remnants'],['norse','Norse carved stone (original)'],['modern','Modern photo objects']]});
+      d('Commerce','General','nodes','home.remnantShadows','Category objects cast star-lit shadows','bool',true);
       num(d,'Commerce','General','nodes','home.objectScale','Photo object scale',1,.5,1.65);
       num(d,'Commerce','General','nodes','home.labelSize','Photo object label size',14,9,22,.5,'px');
       d('Commerce','General','nodes','home.labelColor','Photo object label color','color','#fff8e9');
@@ -1395,7 +1409,7 @@
         num(d,'Commerce',sec,tar,k+'tileRelief','Rock grain / relief depth',.62,0,1,.02);
         num(d,'Commerce',sec,tar,k+'tileFollow','Artwork follows stone facets',.65,0,2,.02);
         num(d,'Commerce',sec,tar,k+'tileBrightness','Artwork brightness',1.12,.2,3,.05,'×');
-        d('Commerce',sec,tar,k+'castOn','Cast shadow (debris / remnants)','bool',true);
+        d('Commerce',sec,tar,k+'castOn','Cast shadow on the dust plane','bool',true);
         num(d,'Commerce',sec,tar,k+'castLength','Shadow length relative to Gaze',.72,.05,3,.05,'×');
         num(d,'Commerce',sec,tar,k+'castDarkness','Shadow darkness relative to Gaze',.8,0,2,.05,'×');
         num(d,'Commerce',sec,tar,k+'castWidth','Shadow width relative to Gaze',1,.1,3,.05,'×');
@@ -1506,7 +1520,7 @@
     },
     onShow(){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
-    onSet(k){if(M.searchDialog?.open&&(k.startsWith('holo.')||k==='gaze.title'))M.applyHolo?.();if(k==='clock.mode'||k==='clock.hour'){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');}
+    onSet(k){if(k==='home.objectMaterial')originalTilesPreview=false;if(M.searchDialog?.open&&(k.startsWith('holo.')||k==='gaze.title'))M.applyHolo?.();if(k==='clock.mode'||k==='clock.hour'){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');}
       // Speed and time are direct preview controls; changing the speed no longer silently
       // leaves the editor in wall-clock mode. Resetting to the original 120x is safe.
       if(k==='clock.speed'&&M.active&&!K.componentInstance&&N('clock.mode')!=='preview'&&N('clock.speed')!==120){K.setVal('clock.mode','preview');}
