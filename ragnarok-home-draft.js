@@ -186,6 +186,9 @@
   ];
   const objectsById=Object.fromEntries(homeObjects.map(a=>[a.id,a]));
   const objectArt={},objectClean={};
+  // One transparent photographic atlas; crops are fitted without stretching.
+  const remnantAtlas=img('home/ragnarok-asgard-remnants.webp');
+  const remnantCrops={grocery:[0,28,540,476],fastfood:[594,0,951,508],restaurant:[1010,0,1536,500],retail:[0,540,540,1024],convenience:[590,512,955,1024]};
   for(const a of homeObjects){
     objectArt['modern:'+a.id]=img('home/ragnarok-'+a.id+'.webp');
     objectArt['norse:'+a.id]=img('home/ragnarok-norse-'+a.id+'.webp');
@@ -195,11 +198,15 @@
   const brightHome=()=>N('home.style')!=='rocks';
   function activeCategories(){return brightHome()?homeObjects.filter(a=>N('object.'+a.id+'.on')):categories;}
   function cleanObject(id){
-    const key=(N('home.objectMaterial')==='modern'?'modern':'norse')+':'+id;
+    const material=N('home.objectMaterial'),key=(material==='remnants'?'remnants':material==='modern'?'modern':'norse')+':'+id;
     if(objectClean[key])return objectClean[key];
-    const i=objectArt[key];if(!i?.naturalWidth)return null;
-    const c=makeCanvas(i.naturalWidth,i.naturalHeight),q=c.getContext('2d',{willReadFrequently:true});
-    q.drawImage(i,0,0);
+    const i=material==='remnants'?remnantAtlas:objectArt[key];if(!i?.naturalWidth)return null;
+    const c=material==='remnants'?makeCanvas(384,384):makeCanvas(i.naturalWidth,i.naturalHeight),q=c.getContext('2d',{willReadFrequently:true});
+    if(material==='remnants'){
+      const [x0,y0,x1,y1]=remnantCrops[id],sx=i.naturalWidth/1536,sy=i.naturalHeight/1024;
+      const sw=(x1-x0)*sx,sh=(y1-y0)*sy,z=c.width*.91/Math.max(sw,sh);
+      q.drawImage(i,x0*sx,y0*sy,sw,sh,(c.width-sw*z)/2,(c.height-sh*z)/2,sw*z,sh*z);
+    }else q.drawImage(i,0,0);
     // Suppress partially transparent neutral studio-backdrop haze around each cutout.
     const d=q.getImageData(0,0,c.width,c.height);
     for(let j=3;j<d.data.length;j+=4){
@@ -770,9 +777,15 @@
     const m=gazeShadowMask.getContext('2d'),b=gazeShadowBeam.getContext('2d'),bw=gazeShadowBeam.width,bh=gazeShadowBeam.height;
     m.clearRect(0,0,256,256);m.save();m.translate(128,128);m.rotate(g.angle-angle+Math.PI/2);
     asset.draw(m,gazeStoneState(),0,0,220,M.gazeTime||0,1,'rock');m.restore();
+    paintDustShadow(ctx,P,angle,len,width,N('gaze.shadowDarkness')*N('search.opacity')*N('gaze.runeOpacity'),N('gaze.shadowSoftness'),N('gaze.shadowOffset'));
+  }
+  // The category remnants use exactly the same star-relative projection as
+  // the Gaze stone. Each actual alpha silhouette creates its own dust shadow.
+  function paintDustShadow(ctx,P,angle,len,width,opacity,softness,offset){
+    if(len<1||width<1||opacity<=0)return;
+    const b=gazeShadowBeam.getContext('2d'),bw=gazeShadowBeam.width,bh=gazeShadowBeam.height,
+      ax=Math.cos(angle),ay=Math.sin(angle);
     b.clearRect(0,0,bw,bh);b.globalCompositeOperation='source-over';
-    // Sweep the projected cross-section away from the star, retaining the
-    // actual irregular profile and a gradually spreading penumbra.
     for(let i=0;i<=22;i++){
       const t=i/22,w=bw*(1-.20*t);
       b.drawImage(gazeShadowMask,(bw-w)/2,t*(bh-48)-5,w,52);
@@ -781,10 +794,24 @@
     const fade=b.createLinearGradient(0,0,0,bh);
     fade.addColorStop(0,'rgba(24,16,11,.98)');fade.addColorStop(.36,'rgba(25,17,12,.80)');fade.addColorStop(.72,'rgba(30,21,16,.39)');fade.addColorStop(1,'rgba(35,25,19,0)');
     b.fillStyle=fade;b.fillRect(0,0,bw,bh);b.globalCompositeOperation='source-over';
-    const offset=N('gaze.shadowOffset'),opacity=N('gaze.shadowDarkness')*N('search.opacity')*N('gaze.runeOpacity');
     ctx.save();ctx.translate(P.x+ax*offset,P.y+ay*offset);ctx.rotate(angle-Math.PI/2);
-    ctx.globalAlpha=opacity;ctx.globalCompositeOperation='multiply';ctx.filter='blur('+N('gaze.shadowSoftness')+'px)';
+    ctx.globalAlpha=clamp(opacity,0,1);ctx.globalCompositeOperation='multiply';ctx.filter='blur('+softness+'px)';
     ctx.drawImage(gazeShadowBeam,-width/2,0,width,len);ctx.restore();
+  }
+  function drawRemnantShadows(ctx,L,W,H){
+    if(!brightHome()||N('home.objectMaterial')!=='remnants'||!isStar()||L.day===false||!N('dust.on')||!N('shadow.on')||!N('home.remnantShadows'))return;
+    for(const a of activeCategories()){
+      const k='object.'+a.id+'.';if(!N(k+'castOn'))continue;
+      const im=cleanObject(a.id);if(!im)continue;
+      const P={x:W*N(k+'x'),y:H*N(k+'y')},size=N(k+'size')*N('home.objectScale'),dx=P.x-L.x,dy=P.y-L.y,dist=Math.hypot(dx,dy);
+      if(dist<4)continue;
+      const angle=Math.atan2(dy,dx)+N('gaze.shadowAngle')*Math.PI/180+N(k+'castAngle')*Math.PI/180,
+        len=size*N('gaze.shadowLength')*(.8+dist/W*.45)*N(k+'castLength'),
+        width=size*N('gaze.shadowWidth')*N(k+'castWidth');
+      const m=gazeShadowMask.getContext('2d');m.clearRect(0,0,256,256);m.save();m.translate(128,128);
+      m.rotate(N(k+'rot')*Math.PI/180-angle+Math.PI/2);m.drawImage(im,-110,-110,220,220);m.restore();
+      paintDustShadow(ctx,P,angle,len,width,N('gaze.shadowDarkness')*N(k+'castDarkness'),N('gaze.shadowSoftness')*N(k+'castSoftness'),N(k+'castOffset'));
+    }
   }
   const clamp01=v=>clamp(v,0,1);
   function gazeSmooth(a,b,x){const z=clamp01((x-a)/Math.max(.0001,b-a));return z*z*(3-2*z);}
@@ -1025,7 +1052,7 @@
   function draw(ctx,now,studio){
     const W=K.W,H=K.H,L=starPosition(W,H);M.g={hole:null,nodes:[],dock:[]};
     drawSky(ctx,W,H);
-    drawPlane(ctx,W,H,L);drawGazeShadow(ctx,L,W,H);drawSpaceFade(ctx,W,H);
+    drawPlane(ctx,W,H,L);drawGazeShadow(ctx,L,W,H);drawRemnantShadows(ctx,L,W,H);drawSpaceFade(ctx,W,H);
     const orbits=orbitBodies(L,W,H);M.g.orbits=orbits;
     const objects=makeObjects(M.time);
     for(const o of objects)if(o.z<0)shadow(ctx,o.p,L,o.size,o.alpha*.72);
@@ -1284,7 +1311,8 @@
       d('Commerce','General','nodes','nodes.labels','Show category labels','bool',true);
       num(d,'Commerce','General','nodes','nodes.font','Label font size',12,8,22,.5,'px');
       d('Commerce','General','nodes','nodes.labelColor','Label color','color','#dfdfd8');
-      d('Commerce','General','nodes','home.objectMaterial','Category artwork','select','norse',{opts:[['norse','Norse carved stone'],['modern','Modern photo objects']]});
+      d('Commerce','General','nodes','home.objectMaterial','Category artwork','select','remnants',{opts:[['remnants','Asgard · fractured planetary remnants'],['norse','Norse carved stone (original)'],['modern','Modern photo objects']]});
+      d('Commerce','General','nodes','home.remnantShadows','Remnants cast star-lit shadows','bool',true);
       num(d,'Commerce','General','nodes','home.objectScale','Photo object scale',1,.5,1.65);
       num(d,'Commerce','General','nodes','home.labelSize','Photo object label size',14,9,22,.5,'px');
       d('Commerce','General','nodes','home.labelColor','Photo object label color','color','#fff8e9');
@@ -1299,6 +1327,13 @@
         num(d,'Commerce',sec,tar,k+'labelX','Name horizontal offset',0,-180,180,1,'px');
         num(d,'Commerce',sec,tar,k+'labelGap','Name distance from object',3,-160,160,1,'px');
         num(d,'Commerce',sec,tar,k+'labelScale','Name size multiplier',1,.4,2,.05);
+        d('Commerce',sec,tar,k+'castOn','Cast shadow (remnants)','bool',true);
+        num(d,'Commerce',sec,tar,k+'castLength','Shadow length relative to Gaze',.72,.05,3,.05,'×');
+        num(d,'Commerce',sec,tar,k+'castDarkness','Shadow darkness relative to Gaze',.8,0,2,.05,'×');
+        num(d,'Commerce',sec,tar,k+'castWidth','Shadow width relative to Gaze',1,.1,3,.05,'×');
+        num(d,'Commerce',sec,tar,k+'castSoftness','Shadow softness relative to Gaze',1,0,4,.05,'×');
+        num(d,'Commerce',sec,tar,k+'castAngle','Shadow angle adjustment',0,-180,180,1,'°');
+        num(d,'Commerce',sec,tar,k+'castOffset','Shadow start offset',0,-100,150,1,'px');
       }
       for(const a of categories){
         const k='node.'+a.id+'.',sec=a.label,tar='node:'+a.id;
