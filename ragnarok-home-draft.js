@@ -185,7 +185,12 @@
     {id:'convenience',label:'Convenience Store',x:.50,y:.785,size:116}
   ];
   const objectsById=Object.fromEntries(homeObjects.map(a=>[a.id,a]));
-  const objectArt={},objectClean={};
+  const objectArt={},objectClean={},tileRockCache={};
+  // Exact original home tile illustrations, embedded into the real debris
+  // surface rather than placed on a card or a diorama.
+  const tileRockIds=['home','swap','track','messages','share'];
+  const originalTileArt={};
+  for(const a of homeObjects)originalTileArt[a.id]=img('home/'+a.id+'.webp');
   // One transparent photographic atlas; crops are fitted without stretching.
   const remnantAtlas=img('home/ragnarok-asgard-remnants.webp');
   const remnantCrops={grocery:[0,28,540,476],fastfood:[594,0,951,508],restaurant:[1010,0,1536,500],retail:[0,540,540,1024],convenience:[590,512,955,1024]};
@@ -197,8 +202,42 @@
   brand.src='https://afnihsdxtisneuyehatw.supabase.co/storage/v1/object/public/slei-logo/logo%20trans.png';
   const brightHome=()=>N('home.style')!=='rocks';
   function activeCategories(){return brightHome()?homeObjects.filter(a=>N('object.'+a.id+'.on')):categories;}
+  function tileRock(id){
+    const a=originalTileArt[id],k='object.'+id+'.',rockId=N(k+'rockAsset'),rock=ART[rockId];
+    if(!a?.naturalWidth||!rock?.naturalWidth)return null;
+    const names=['rockAsset','rockBrightness','rockCyan','tileX','tileY','tileScale','tileRotation','tileSquash','tileSlant','tileOpacity','tileSaturation','tileRelief','tileFollow','tileBrightness'];
+    const key=names.map(n=>N(k+n)).join('|');if(tileRockCache[id]?.key===key)return tileRockCache[id].canvas;
+    const n=384,c=makeCanvas(n,n),q=c.getContext('2d',{willReadFrequently:true}),art=makeCanvas(n,n),p=art.getContext('2d',{willReadFrequently:true});
+    // Match the debris rock's photographic silhouette; the symbol is an
+    // independent, editable surface image using the same source as Home.
+    const rs=n*.93/Math.max(rock.naturalWidth,rock.naturalHeight),rw=rock.naturalWidth*rs,rh=rock.naturalHeight*rs;
+    q.drawImage(rock,(n-rw)/2,(n-rh)/2,rw,rh);
+    const base=q.getImageData(0,0,n,n),b=base.data;
+    const scale=n*N(k+'tileScale')/Math.max(a.naturalWidth,a.naturalHeight),aw=a.naturalWidth*scale,ah=a.naturalHeight*scale;
+    p.translate(n*N(k+'tileX'),n*N(k+'tileY'));p.rotate(N(k+'tileRotation')*Math.PI/180);
+    p.transform(1,0,N(k+'tileSlant'),N(k+'tileSquash'),0,0);p.drawImage(a,-aw/2,-ah/2,aw,ah);
+    const t=p.getImageData(0,0,n,n).data,src=new Uint8ClampedArray(b),op=N(k+'tileOpacity'),sat=N(k+'tileSaturation'),relief=N(k+'tileRelief'),follow=N(k+'tileFollow'),light=N(k+'tileBrightness'),rb=N(k+'rockBrightness'),cyan=N(k+'rockCyan');
+    const lum=(x,y)=>{const j=4*(clamp(y,0,n-1)*n+clamp(x,0,n-1));return (src[j]*.22+src[j+1]*.70+src[j+2]*.08)/255;};
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const i=4*(y*n+x);if(!src[i+3])continue;
+      const v=lum(x,y),gx=lum(x+5,y)-lum(x-5,y),gy=lum(x,y+5)-lum(x,y-5);
+      const sx=clamp(Math.round(x+gx*14*follow),0,n-1),sy=clamp(Math.round(y+gy*14*follow),0,n-1),j=4*(sy*n+sx);
+      const grain=clamp(.80+(v-.2)*.50+(gx+gy)*.45*relief,.36,1.32);
+      const gray=t[j]*.2126+t[j+1]*.7152+t[j+2]*.0722,alpha=t[j+3]/255*op*(.94+.06*grain);
+      const stone=[(v*255*1.15+12)*rb,(v*255*1.03+9)*rb,(v*255*.89+7)*rb];
+      for(let ch=0;ch<3;ch++){
+        const rockColor=stone[ch]*(1-cyan)+src[i+ch]*rb*cyan,original=gray+(t[j+ch]-gray)*sat;
+        // The original colored image survives, but the relief is shaped
+        // by real rock ridges instead of a floating sticker or square tile.
+        const surface=original*light*(1-relief+grain*relief)+rockColor*(.08*relief);
+        b[i+ch]=clamp(rockColor*(1-alpha)+surface*alpha,0,255);
+      }
+    }
+    q.putImageData(base,0,0);tileRockCache[id]={key,canvas:c};return c;
+  }
   function cleanObject(id){
-    const material=N('home.objectMaterial'),key=(material==='remnants'?'remnants':material==='modern'?'modern':'norse')+':'+id;
+    const material=N('home.objectMaterial');if(material==='debrisTiles')return tileRock(id);
+    const key=(material==='remnants'?'remnants':material==='modern'?'modern':'norse')+':'+id;
     if(objectClean[key])return objectClean[key];
     const i=material==='remnants'?remnantAtlas:objectArt[key];if(!i?.naturalWidth)return null;
     const c=material==='remnants'?makeCanvas(384,384):makeCanvas(i.naturalWidth,i.naturalHeight),q=c.getContext('2d',{willReadFrequently:true});
@@ -799,7 +838,7 @@
     ctx.drawImage(gazeShadowBeam,-width/2,0,width,len);ctx.restore();
   }
   function drawRemnantShadows(ctx,L,W,H){
-    if(!brightHome()||N('home.objectMaterial')!=='remnants'||!isStar()||L.day===false||!N('dust.on')||!N('shadow.on')||!N('home.remnantShadows'))return;
+    if(!brightHome()||!['remnants','debrisTiles'].includes(N('home.objectMaterial'))||!isStar()||L.day===false||!N('dust.on')||!N('shadow.on')||!N('home.remnantShadows'))return;
     for(const a of activeCategories()){
       const k='object.'+a.id+'.';if(!N(k+'castOn'))continue;
       const im=cleanObject(a.id);if(!im)continue;
@@ -1311,7 +1350,7 @@
       d('Commerce','General','nodes','nodes.labels','Show category labels','bool',true);
       num(d,'Commerce','General','nodes','nodes.font','Label font size',12,8,22,.5,'px');
       d('Commerce','General','nodes','nodes.labelColor','Label color','color','#dfdfd8');
-      d('Commerce','General','nodes','home.objectMaterial','Category artwork','select','remnants',{opts:[['remnants','Asgard · fractured planetary remnants'],['norse','Norse carved stone (original)'],['modern','Modern photo objects']]});
+      d('Commerce','General','nodes','home.objectMaterial','Category artwork','select','debrisTiles',{opts:[['debrisTiles','Original tile artwork on space debris'],['remnants','Asgard · fractured planetary remnants'],['norse','Norse carved stone (original)'],['modern','Modern photo objects']]});
       d('Commerce','General','nodes','home.remnantShadows','Remnants cast star-lit shadows','bool',true);
       num(d,'Commerce','General','nodes','home.objectScale','Photo object scale',1,.5,1.65);
       num(d,'Commerce','General','nodes','home.labelSize','Photo object label size',14,9,22,.5,'px');
@@ -1327,7 +1366,23 @@
         num(d,'Commerce',sec,tar,k+'labelX','Name horizontal offset',0,-180,180,1,'px');
         num(d,'Commerce',sec,tar,k+'labelGap','Name distance from object',3,-160,160,1,'px');
         num(d,'Commerce',sec,tar,k+'labelScale','Name size multiplier',1,.4,2,.05);
-        d('Commerce',sec,tar,k+'castOn','Cast shadow (remnants)','bool',true);
+        const ri=homeObjects.indexOf(a),faces=[[.48,.46,.61,-7,.89,.06],[.51,.50,.65,11,.88,-.10],[.53,.48,.59,-15,.91,.08],[.49,.48,.58,-12,.91,-.04],[.51,.48,.64,-12,.83,.12]];
+        const face=faces[ri],defaults=['home','swap','track','messages','share'];
+        d('Commerce',sec,tar,k+'rockAsset','Debris rock shape','select',defaults[ri],{opts:tileRockIds.map((id,i)=>[id,'Debris rock '+(i+1)])});
+        num(d,'Commerce',sec,tar,k+'rockBrightness','Rock brightness',1.1,.25,3,.05,'×');
+        num(d,'Commerce',sec,tar,k+'rockCyan','Blue mineral glow',.25,0,1,.02);
+        num(d,'Commerce',sec,tar,k+'tileX','Original artwork horizontal position',face[0],.05,.95,.005);
+        num(d,'Commerce',sec,tar,k+'tileY','Original artwork vertical position',face[1],.05,.95,.005);
+        num(d,'Commerce',sec,tar,k+'tileScale','Original artwork size',face[2],.12,1.3,.01,'×');
+        num(d,'Commerce',sec,tar,k+'tileRotation','Artwork rotation on rock',face[3],-180,180,1,'°');
+        num(d,'Commerce',sec,tar,k+'tileSquash','Artwork vertical tilt',face[4],.25,1.5,.01,'×');
+        num(d,'Commerce',sec,tar,k+'tileSlant','Artwork face slant',face[5],-1,1,.01);
+        num(d,'Commerce',sec,tar,k+'tileOpacity','Artwork opacity',.96,0,1,.01);
+        num(d,'Commerce',sec,tar,k+'tileSaturation','Original artwork color',.85,0,1.6,.02);
+        num(d,'Commerce',sec,tar,k+'tileRelief','Rock grain / relief depth',.62,0,1,.02);
+        num(d,'Commerce',sec,tar,k+'tileFollow','Artwork follows stone facets',.65,0,2,.02);
+        num(d,'Commerce',sec,tar,k+'tileBrightness','Artwork brightness',1.12,.2,3,.05,'×');
+        d('Commerce',sec,tar,k+'castOn','Cast shadow (debris / remnants)','bool',true);
         num(d,'Commerce',sec,tar,k+'castLength','Shadow length relative to Gaze',.72,.05,3,.05,'×');
         num(d,'Commerce',sec,tar,k+'castDarkness','Shadow darkness relative to Gaze',.8,0,2,.05,'×');
         num(d,'Commerce',sec,tar,k+'castWidth','Shadow width relative to Gaze',1,.1,3,.05,'×');
