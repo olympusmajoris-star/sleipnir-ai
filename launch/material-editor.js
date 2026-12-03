@@ -8,13 +8,14 @@
   const make=()=>Object.assign(document.createElement('canvas'),{width:N,height:N});
   const horseLayer=make(),ringLayer=make(),horseMask=make(),ringMask=make(),beam=make(),frameImage=make();
   const fields={wear:.18,scratches:.28,pitting:.22,patina:.20,brightness:1,polish:1,tint:'#b8c3cf',tintAmount:0,
-    sweep:false,shineColor:'#ffffff',shineIntensity:.65,shineWidth:.17,shineSpeed:.65,shineAngle:-28};
+    sweep:false,shineColor:'#ffffff',shineIntensity:.65,shineWidth:.17,shineSpeed:.65,shineAngle:-28,shineSoftness:.58,shineOffset:0};
   const defaults={horse:{...fields},ring:{...fields,style:'solid',thickness:1}};
   const key='sleipnir-launch-materials-v1';
+  const beamStart={horse:performance.now(),ring:performance.now()};
   const copy=x=>JSON.parse(JSON.stringify(x));
   let state=copy(defaults),part='horse',ready=false,dirty=true,elapsed=0,start=0,animating=false,raf=0,reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const styles=[['solid','Original solid silver'],['chain','Interlinked chain'],['braid','Braided metal'],['segments','Interlocking plates'],['openChain','Open oval links'],['openKnot','Open Norse knotwork']];
-  const descriptions={wear:'Overall age and weathering',scratches:'Fine hairline scratches',pitting:'Tiny dents and pitted metal',patina:'Soft tarnish and age variation',brightness:'Overall brightness of this metal',polish:'Gloss / burnished highlight strength',tint:'Metal color',tintAmount:'Amount of color added to the original silver',sweep:'Animated glaze moving across the metal',shineColor:'Color of the sweeping glaze',shineIntensity:'How bright the moving reflection is',shineWidth:'Width of the light streak',shineSpeed:'How fast the reflection moves',shineAngle:'Direction of the moving light',thickness:'Thin or widen the band without changing its outer diameter'};
+  const descriptions={wear:'Overall age and weathering',scratches:'Fine hairline scratches',pitting:'Tiny dents and pitted metal',patina:'Soft tarnish and age variation',brightness:'Overall brightness of this metal',polish:'Gloss / burnished highlight strength',tint:'Metal color',tintAmount:'Amount of color added to the original silver',sweep:'A focused moving flashlight reflection on the actual metal',shineColor:'Tint of the flashlight reflection',shineIntensity:'Extra shine within the beam only',shineWidth:'Size of the circular flashlight beam',shineSpeed:'How fast the beam moves',shineAngle:'Direction of the beam sweep',shineSoftness:'Soft or defined edge of the flashlight beam',shineOffset:'Move the sweep path perpendicular to its direction',thickness:'Thin or widen the band without changing its outer diameter'};
   const numeric=[
     ['wear','Weathered look',0,1,.01,'%'],
     ['scratches','Scratches',0,1,.01,'%'],
@@ -23,7 +24,7 @@
     ['brightness','Metal brightness',.25,2.5,.01,'×'],
     ['polish','Polish / glaze finish',0,2,.01,'×']
   ];
-  const shineFields=[['shineIntensity','Shine intensity',0,1.5,.01,'×'],['shineWidth','Shine width',.025,.8,.005,'×'],['shineSpeed','Sweep speed',0,4,.01,'×'],['shineAngle','Sweep direction',-180,180,1,'°']];
+  const shineFields=[['shineIntensity','Extra shine inside beam',0,2.5,.01,'×'],['shineWidth','Flashlight beam size',.025,.8,.005,'×'],['shineSoftness','Beam edge softness',0,1,.01,'%'],['shineSpeed','Sweep speed',0,4,.01,'×'],['shineAngle','Sweep direction',-180,180,1,'°'],['shineOffset','Beam path offset',-1,1,.01,'×']];
   const imagePaths={original:'launch/emblem-original.webp?v=1203',weathered:'launch/emblem.webp?v=1203-weathered',linked:'launch/linked-rings.webp?v=1203',open:'launch/open-rings.webp?v=1203'};
   const images={};let originalPixels,weatherPixels;const styleCache=new Map();
   const meta=Object.fromEntries([...numeric,...shineFields,['tintAmount','Color strength',0,1,.01,'%'],['thickness','Ring thickness',.15,1.6,.01,'×']].map(t=>[t[0],t]));
@@ -40,7 +41,16 @@
   }
   try{const saved=localStorage.getItem(key);if(saved)state=validate(JSON.parse(saved));}catch{}
   const save=()=>{try{localStorage.setItem(key,JSON.stringify(state));}catch{}};
-  function set(k,v){state[part][k]=v;save();dirty=true;animating=false;elapsed=SleipnirLaunch.duration;request();}
+  function set(k,v){
+    const a=state[part];a[k]=v;
+    const isBeam=k==='sweep'||k.startsWith('shine');
+    // Editing a light control immediately turns its preview on, so it is
+    // never necessary to hunt for a separate switch to see the change.
+    if(k.startsWith('shine')){a.sweep=true;const el=$(part+'-sweep');if(el)el.checked=true;}
+    if(isBeam){beamStart[part]=performance.now();}
+    else dirty=true;
+    save();animating=false;elapsed=SleipnirLaunch.duration;request();
+  }
   function element(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
   function group(title){const e=element('section',null,'control-group');e.append(element('h3',title));panel.append(e);return e;}
   function number(parent,[k,label,min,max,step,unit]){
@@ -60,7 +70,7 @@
     row.append(lab,c,hex);parent.append(row);
   }
   function toggle(parent,k,label){
-    const row=element('label',null,'toggle-row'),c=element('input');c.type='checkbox';c.checked=state[part][k];c.onchange=()=>set(k,c.checked);row.append(c,element('span',label));parent.append(row);
+    const row=element('label',null,'toggle-row'),c=element('input');c.type='checkbox';c.id=part+'-'+k;c.checked=state[part][k];c.onchange=()=>set(k,c.checked);row.append(c,element('span',label));parent.append(row);
   }
   function controls(){
     panel.replaceChildren();$('horseTab').classList.toggle('active',part==='horse');$('ringTab').classList.toggle('active',part==='ring');
@@ -73,17 +83,42 @@
     }
     const w=group('Weathering & surface');numeric.forEach(x=>number(w,x));
     const tint=group('Metal color');color(tint,'tint','Metal tint');number(tint,meta.tintAmount);
-    const shine=group('Moving shine');toggle(shine,'sweep','Enable sweeping glaze');color(shine,'shineColor','Shine color');shineFields.forEach(x=>number(shine,x));
+    const shine=group('Flashlight reflection');toggle(shine,'sweep','Enable moving spotlight');shine.append(element('p','The metal remains visible. Only the area under the moving beam becomes brighter. Adjusting a beam control automatically shows it.','help'));color(shine,'shineColor','Beam color');shineFields.forEach(x=>number(shine,x));
   }
   function pixels(image){const c=make(),q=c.getContext('2d',{willReadFrequently:true});q.drawImage(image,0,0,N,N);return q.getImageData(0,0,N,N).data;}
   function random(x,y){const a=Math.sin(x*127.1+y*311.7)*43758.5453;return a-Math.floor(a);}
-  const grain=new Float32Array(N*N),pit=new Float32Array(N*N),scratch=new Float32Array(N*N),age=new Float32Array(N*N);
+  // Deterministic, multiscale surface texture. Scratches and pits have real
+  // dark grooves and lit shoulders, each with its own independent strength.
+  const grain=new Float32Array(N*N),pitDark=new Float32Array(N*N),pitLight=new Float32Array(N*N),scratchDark=new Float32Array(N*N),scratchLight=new Float32Array(N*N),age=new Float32Array(N*N);
+  function noise(x,y,scale,salt){
+    const px=x/scale+salt,py=y/scale-salt,ix=Math.floor(px),iy=Math.floor(py),u=smooth(0,1,px-ix),v=smooth(0,1,py-iy);
+    return (random(ix,iy)*(1-u)+random(ix+1,iy)*u)*(1-v)+(random(ix,iy+1)*(1-u)+random(ix+1,iy+1)*u)*v;
+  }
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-    const j=y*N+x,u=random(x,y),s=random(Math.floor(x*.42+y*.14),Math.floor(y*.78-x*.16)),p=random(Math.floor(x/2),Math.floor(y/2));
-    grain[j]=(u-.5)*.7+(s-.5)*.3;pit[j]=p>.94?(p-.94)/.06:0;
-    const f=Math.sin(x*.76+y*.21+Math.sin(y*.07)*.7)*.5+.5;
-    scratch[j]=f>.965?((f-.965)/.035)*(.3+.7*s):0;
-    age[j]=.5+.23*Math.sin(x*.031+y*.018)+.16*Math.sin(x*.012-y*.045)+.11*Math.sin(x*.071+y*.053);
+    const j=y*N+x;
+    grain[j]=(random(x,y)-.5)*.44+(noise(x,y,3,93)-.5)*.56;
+    age[j]=noise(x,y,31,17)*.52+noise(x,y,13,71)*.32+noise(x,y,5,24)*.16;
+  }
+  let seed=97131;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
+  function markLine(a,x0,y0,x1,y1,weight,opacity){
+    const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy)||1;
+    for(let y=Math.max(0,Math.floor(Math.min(y0,y1)-weight-2));y<=Math.min(N-1,Math.ceil(Math.max(y0,y1)+weight+2));y++)for(let x=Math.max(0,Math.floor(Math.min(x0,x1)-weight-2));x<=Math.min(N-1,Math.ceil(Math.max(x0,x1)+weight+2));x++){
+      const t=clamp(((x-x0)*dx+(y-y0)*dy)/(len*len)),d=Math.hypot(x-x0-dx*t,y-y0-dy*t),v=(1-smooth(weight*.2,weight+1,d))*Math.min(1,t*7,(1-t)*7)*opacity;
+      a[y*N+x]=Math.max(a[y*N+x],v);
+    }
+  }
+  for(let i=0;i<550;i++){
+    const x=rand()*N,y=rand()*N,len=5+rand()*42,ang=(rand()-.5)*1.7+(i%5===0?1.6:.37),w=.24+rand()*.75,dx=Math.cos(ang)*len,dy=Math.sin(ang)*len;
+    markLine(scratchDark,x,y,x+dx,y+dy,w,.45+rand()*.55);
+    markLine(scratchLight,x-.65,y-.65,x+dx-.65,y+dy-.65,w*.64,.39+rand()*.5);
+  }
+  for(let i=0;i<850;i++){
+    const x=rand()*N,y=rand()*N,r=.65+Math.pow(rand(),1.7)*3.6,op=.4+rand()*.6;
+    for(let yy=Math.max(0,Math.floor(y-r-2));yy<=Math.min(N-1,Math.ceil(y+r+2));yy++)for(let xx=Math.max(0,Math.floor(x-r-2));xx<=Math.min(N-1,Math.ceil(x+r+2));xx++){
+      const j=yy*N+xx,d=Math.hypot(xx-x,yy-y);
+      const groove=(1-smooth(r*.25,r,d))*op,lip=(1-smooth(.2,1.05,Math.abs(d-r)))*op*clamp((x-xx+y-yy)/(r*1.4)+.48);
+      pitDark[j]=Math.max(pitDark[j],groove);pitLight[j]=Math.max(pitLight[j],lip);
+    }
   }
   const rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
   function stylePixels(style){
@@ -97,7 +132,13 @@
     const data=q.getImageData(0,0,N,N).data;styleCache.set(style,data);return data;
   }
   function shade(r,g,b,y,j,s,metal,weatherDiff){
-    const lum=(r*.2126+g*.7152+b*.0722)/255,a=s.wear,wear=a*(grain[j]*.16+s.scratches*scratch[j]*.20-s.pitting*pit[j]*.31-s.patina*(age[j]-.15)*.20+weatherDiff*.60);
+    const lum=(r*.2126+g*.7152+b*.0722)/255,a=Math.pow(s.wear,1.35),
+      scratches=Math.pow(s.scratches,1.45),pitting=Math.pow(s.pitting,1.4),patina=Math.pow(s.patina,1.45),
+      // Each slider has a visible effect even when the overall weathering is zero.
+      wear=a*(grain[j]*.34-.15*age[j]-.045-pitDark[j]*.17+scratchLight[j]*.08+weatherDiff*.75)
+          +scratches*(scratchLight[j]*.39-scratchDark[j]*.53)
+          +pitting*(pitLight[j]*.29-pitDark[j]*.65)
+          +patina*(.045-.46*smooth(.25,.80,age[j]));
     const tint=rgb(s.tint),l=clamp((lum-.45)*s.polish+.45+wear,0,1),baseGain=s.brightness;
     const vals=[r,g,b],out=[];
     for(let k=0;k<3;k++){
@@ -138,24 +179,39 @@
     }
     qh.putImageData(hd,0,0);qr.putImageData(rd,0,0);mh.putImageData(hm,0,0);mr.putImageData(rm,0,0);dirty=false;
   }
-  function sweep(q,mask,s,now,shift){
+  function sweep(q,mask,s,now,which){
     if(!s.sweep||s.shineIntensity<=0)return;
     const b=beam.getContext('2d'),theta=s.shineAngle*Math.PI/180,ux=Math.cos(theta),uy=Math.sin(theta),period=6/Math.max(.01,s.shineSpeed);
-    const p=s.shineSpeed===0?.5:((now/1000+shift)%period)/period,dist=(p*2-1)*N*.84,w=N*s.shineWidth;
-    const cx=C+ux*dist,cy=C+uy*dist,g=b.createLinearGradient(cx-ux*w,cy-uy*w,cx+ux*w,cy+uy*w),color=rgb(s.shineColor);
-    const rgba=a=>'rgba('+color.join(',')+','+clamp(a)+')';g.addColorStop(0,rgba(0));g.addColorStop(.3,rgba(s.shineIntensity*.15));g.addColorStop(.5,rgba(s.shineIntensity));g.addColorStop(.7,rgba(s.shineIntensity*.15));g.addColorStop(1,rgba(0));
+    // Begin immediately on the metal, and travel across it like a flashlight
+    // spot. The ring starts at its rim, the horse starts at its center.
+    const initial=which==='ring'?.22:.5,seconds=Math.max(0,now-beamStart[which])/1000;
+    const p=s.shineSpeed===0||reduced.matches?initial:(initial+seconds/period)%1,dist=(p*2-1)*N*.84,offset=s.shineOffset*N*.45,
+      radius=Math.max(4,N*s.shineWidth),cx=C+ux*dist-uy*offset,cy=C+uy*dist+ux*offset,color=rgb(s.shineColor);
+    const softness=s.shineSoftness,core=.18+(1-softness)*.48,energy=s.shineIntensity,rgba=a=>'rgba('+color.join(',')+','+clamp(a)+')';
+    // The circular hotspot and soft falloff are clipped to the metal mask,
+    // never the dark backing or holes. Preserve original texture under it.
+    const g=b.createRadialGradient(cx,cy,0,cx,cy,radius);
+    g.addColorStop(0,rgba(energy));g.addColorStop(core,rgba(energy*.82));g.addColorStop(Math.min(.94,core+.16),rgba(energy*.28));g.addColorStop(1,rgba(0));
     b.clearRect(0,0,N,N);b.globalCompositeOperation='source-over';b.fillStyle=g;b.fillRect(0,0,N,N);b.globalCompositeOperation='destination-in';b.drawImage(mask,0,0);b.globalCompositeOperation='source-over';
     q.save();q.globalCompositeOperation='screen';q.drawImage(beam,0,0);q.restore();
+    // Additional bright specular core for high intensity, independent from
+    // the static polished finish and weathered metal.
+    if(energy>.85){
+      const g2=b.createRadialGradient(cx,cy,0,cx,cy,radius*.48);
+      g2.addColorStop(0,rgba((energy-.85)*.48));g2.addColorStop(.35,rgba((energy-.85)*.24));g2.addColorStop(1,rgba(0));
+      b.clearRect(0,0,N,N);b.fillStyle=g2;b.fillRect(0,0,N,N);b.globalCompositeOperation='destination-in';b.drawImage(mask,0,0);b.globalCompositeOperation='source-over';
+      q.save();q.globalCompositeOperation='lighter';q.drawImage(beam,0,0);q.restore();
+    }
   }
   function draw(now){
     if(!ready)return;if(dirty)build();
-    const q=frameImage.getContext('2d');q.clearRect(0,0,N,N);q.drawImage(horseLayer,0,0);q.drawImage(ringLayer,0,0);sweep(q,horseMask,state.horse,now,0);sweep(q,ringMask,state.ring,now,.35);
+    const q=frameImage.getContext('2d');q.clearRect(0,0,N,N);q.drawImage(horseLayer,0,0);q.drawImage(ringLayer,0,0);sweep(q,horseMask,state.horse,now,'horse');sweep(q,ringMask,state.ring,now,'ring');
     const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     SleipnirLaunch.draw(ctx,w,h,elapsed,frameImage,{wideRing:state.ring.style!=='solid'||state.ring.thickness>1.05});
   }
   function tick(now){raf=0;if(!ready)return;if(animating){elapsed=reduced.matches?SleipnirLaunch.duration:Math.min((now-start)/1000,SleipnirLaunch.duration);if(elapsed>=SleipnirLaunch.duration)animating=false;}
-    draw(now);if(animating||state.horse.sweep||state.ring.sweep)request();}
+    draw(now);if(animating||(!reduced.matches&&((state.horse.sweep&&state.horse.shineSpeed>0)||(state.ring.sweep&&state.ring.shineSpeed>0))))request();}
   function request(){if(!raf)raf=requestAnimationFrame(tick);}
   function replay(){animating=true;elapsed=0;start=performance.now();request();}
   $('horseTab').onclick=()=>{part='horse';controls();};
