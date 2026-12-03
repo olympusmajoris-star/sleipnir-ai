@@ -633,6 +633,7 @@
       d[i+2]=Math.min(255,255*tone*(.90+.08*heat-.24*warm));
       d[i+3]=Math.round(255*a);
     }
+    prepareGasTile(d,n);
     q.putImageData(im,0,0);
     // Sample the actual bright gas lanes to distribute physical debris among them.
     const rand=seeded(783),samples=[];
@@ -647,7 +648,29 @@
   }
   // Animate the photograph itself: rotate continuously and advect its real gas
   // texture through a smooth multi-scale displacement field. No added line art.
-  const gasWarpCanvas=makeCanvas(640,640),gasCpu=makeCanvas(360,360);
+  const gasWarpCanvas=makeCanvas(640,640),gasCpu=makeCanvas(360,360),gasTile=makeCanvas(512,512);
+  // Never rotate a pre-cut transparent image: its invisible black edge becomes
+  // a bright/dark curved seam when sampled as RGB. Make an opaque photographic
+  // tile, overlapping opposite edges with a broad smooth crossfade.
+  function gasTileAxis(u,n){
+    const overlap=.25,base=u*(1-overlap),k=clamp(base/overlap,0,1),w=k*k*(3-2*k);
+    return [Math.min(n-1,Math.round(base*(n-1))),Math.min(n-1,Math.round((base+1-overlap)*(n-1))),w];
+  }
+  function prepareGasTile(src,n){
+    const q=gasTile.getContext('2d',{willReadFrequently:true}),m=gasTile.width,im=q.createImageData(m,m),out=im.data;
+    const axes=Array.from({length:m},(_,i)=>gasTileAxis(i/(m-1),n));
+    for(let y=0;y<m;y++){const [ya,yb,wy]=axes[y];for(let x=0;x<m;x++){
+      const [xa,xb,wx]=axes[x],a=(ya*n+xa)*4,b=(ya*n+xb)*4,c=(yb*n+xa)*4,d=(yb*n+xb)*4,j=(y*m+x)*4;
+      for(let k=0;k<3;k++)out[j+k]=(src[a+k]*wx+src[b+k]*(1-wx))*wy+(src[c+k]*wx+src[d+k]*(1-wx))*(1-wy);
+      out[j+3]=255;
+    }}
+    q.putImageData(im,0,0);
+  }
+  function gasEnvelope(u,v,plain){
+    const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+    const r=Math.hypot(u-.5,v-.5)*2;
+    return (1-smooth(plain?.67:.58,1,r))*(plain?1:smooth(.035,.25,r));
+  }
   let gasGPU=null,gasGPUFailed=false,gasWarpKey='',gasCpuSource=null,gasCpuKey='';
   function setupGasGPU(){
     if(gasGPU||gasGPUFailed)return gasGPU;
@@ -655,40 +678,51 @@
       const gl=gasWarpCanvas.getContext('webgl',{alpha:true,premultipliedAlpha:false,antialias:false,preserveDrawingBuffer:true});if(!gl)throw Error('WebGL unavailable');
       const shader=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
       const vs=shader(gl.VERTEX_SHADER,'attribute vec2 position;varying vec2 uv;void main(){uv=position*.5+.5;gl_Position=vec4(position,0.,1.);}');
-      const fs=shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec2 uv;uniform sampler2D photo;uniform float time,amount,scale,density,shear,phase;uniform vec2 pivot;
+      const fs=shader(gl.FRAGMENT_SHADER,`precision highp float;varying vec2 uv;uniform sampler2D photo;uniform float time,amount,scale,density,shear,phase,plain;uniform vec2 pivot;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+      float eddy(vec2 p){return noise(p)*.7+noise(p*2.13+vec2(7.3,3.1))*.3-.5;}
       void main(){vec2 p=uv-pivot;float r=length(p);float t=time;float a=phase+shear*(1.-smoothstep(.02,.9,r))*sin(t*.15+.7);float cs=cos(a),sn=sin(a);p=vec2(p.x*cs-p.y*sn,p.x*sn+p.y*cs);
-       vec2 d=vec2(sin(p.y*scale*12.+sin(p.x*scale*5.+t*.43)+t*.73)+.4*sin(p.x*scale*23.-p.y*scale*19.-t*1.07),sin(p.x*scale*11.+sin(p.y*scale*6.-t*.52)-t*.64)+.4*sin(p.x*scale*17.+p.y*scale*21.+t*.83));
-       vec2 sampleUV=p+pivot+d*amount*.062;sampleUV=1.-abs(mod(sampleUV,2.)-1.);
-       vec4 c=texture2D(photo,sampleUV);vec3 rgb=1.-pow(max(vec3(.0001),1.-c.rgb),vec3(max(.001,density)));float envelope=texture2D(photo,uv).a;gl_FragColor=vec4(rgb,envelope*min(1.,density));}`);
+       vec2 q=p*scale*8.;
+       vec2 d=vec2(eddy(q+vec2(t*.45,-t*.19)),eddy(q+vec2(17.-t*.23,31.+t*.37)));
+       vec2 sampleUV=fract(p+pivot+d*amount*.16);
+       vec4 c=texture2D(photo,sampleUV);vec3 rgb=1.-pow(max(vec3(.0001),1.-c.rgb),vec3(max(.001,density)));
+       float radius=length(uv-.5)*2.;float envelope=(1.-smoothstep(mix(.58,.67,plain),1.,radius))*mix(smoothstep(.035,.25,radius),1.,plain);
+       gl_FragColor=vec4(rgb,envelope*min(1.,density));}`);
       const prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
       gl.useProgram(prog);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const attr=gl.getAttribLocation(prog,'position');gl.enableVertexAttribArray(attr);gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);
       const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);for(const filter of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,filter,gl.LINEAR);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-      const u=Object.fromEntries(['photo','time','amount','scale','density','shear','phase','pivot'].map(k=>[k,gl.getUniformLocation(prog,k)]));gl.uniform1i(u.photo,0);gasGPU={gl,prog,tex,u,photoKey:null};return gasGPU;
+      const u=Object.fromEntries(['photo','time','amount','scale','density','shear','phase','plain','pivot'].map(k=>[k,gl.getUniformLocation(prog,k)]));gl.uniform1i(u.photo,0);gasGPU={gl,prog,tex,u,photoKey:null};return gasGPU;
     }catch(e){gasGPUFailed=true;return null;}
   }
   function gasFlowTexture(px,py){
     const amount=N('gas.turbulence'),scale=N('gas.eddyScale'),density=N('gas.density'),shear=N('gas.shear'),time=M.gasTime||0,phase=armAngle();
-    if(!amount&&!shear&&!phase&&density===1)return armsBuffer;
+    const plain=brightHome()&&isStar();
     const key=[M.armsKey,Math.floor(time*20),Math.round(phase*240),px.toFixed(3),py.toFixed(3),amount,scale,density,shear].join('|'),gp=setupGasGPU();
     if(gp&&!gp.gl.isContextLost())try{
       if(key!==gasWarpKey){const {gl,prog,tex,u}=gp;gl.useProgram(prog);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
-        if(gp.photoKey!==M.armsKey){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,armsBuffer);gp.photoKey=M.armsKey;}
-        gl.viewport(0,0,640,640);gl.uniform1f(u.time,time);gl.uniform1f(u.amount,amount);gl.uniform1f(u.scale,scale);gl.uniform1f(u.density,density);gl.uniform1f(u.shear,shear);gl.uniform1f(u.phase,phase);gl.uniform2f(u.pivot,px,1-py);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gasWarpKey=key;}
+        if(gp.photoKey!==M.armsKey){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,gasTile);gp.photoKey=M.armsKey;}
+        gl.viewport(0,0,640,640);gl.uniform1f(u.time,time);gl.uniform1f(u.amount,amount);gl.uniform1f(u.scale,scale);gl.uniform1f(u.density,density);gl.uniform1f(u.shear,shear);gl.uniform1f(u.phase,phase);gl.uniform1f(u.plain,brightHome()&&isStar()?1:0);gl.uniform2f(u.pivot,px,1-py);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gasWarpKey=key;}
       return gasWarpCanvas;
     }catch(e){gasGPU=null;gasGPUFailed=true;}
     // Low-resolution continuous canvas resampling for browsers without WebGL.
     const n=gasCpu.width,q=gasCpu.getContext('2d',{willReadFrequently:true});
-    if(gasCpuKey!==M.armsKey){q.clearRect(0,0,n,n);q.drawImage(armsBuffer,0,0,n,n);gasCpuSource=q.getImageData(0,0,n,n).data;gasCpuKey=M.armsKey;gasWarpKey='';}
+    if(gasCpuKey!==M.armsKey){q.clearRect(0,0,n,n);q.drawImage(gasTile,0,0,n,n);gasCpuSource=q.getImageData(0,0,n,n).data;gasCpuKey=M.armsKey;gasWarpKey='';}
     if(key!==gasWarpKey){const im=q.createImageData(n,n),out=im.data,source=gasCpuSource,si=Math.sin,co=Math.cos,fade=clamp(density,0,1),lookup=Array.from({length:256},(_,i)=>Math.round(255*(1-Math.pow(1-i/255,Math.max(.001,density)))));
-      const mirror=v=>1-Math.abs(((v%2)+2)%2-1);
+      const frac=v=>v-Math.floor(v),hash=(x,y)=>frac(si(x*127.1+y*311.7)*43758.5453),mix=(a,b,t)=>a+(b-a)*t;
+      const noise=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),u=frac(x),v=frac(y),a=u*u*(3-2*u),b=v*v*(3-2*v);return mix(mix(hash(ix,iy),hash(ix+1,iy),a),mix(hash(ix,iy+1),hash(ix+1,iy+1),a),b);};
+      const eddy=(x,y)=>noise(x,y)*.7+noise(x*2.13+7.3,y*2.13+3.1)*.3-.5;
       for(let y=0;y<n;y++)for(let x=0;x<n;x++){let u=x/(n-1)-px,v=y/(n-1)-py,r=Math.hypot(u,v),a=-phase-shear*(1-clamp(r/.9,0,1))*si(time*.15+.7),cs=co(a),sn=si(a);[u,v]=[u*cs-v*sn,u*sn+v*cs];
-        const dx=si(v*scale*12+si(u*scale*5+time*.43)+time*.73)+.4*si(u*scale*23-v*scale*19-time*1.07),dy=si(u*scale*11+si(v*scale*6-time*.52)-time*.64)+.4*si(u*scale*17+v*scale*21+time*.83);
-        const ix=Math.round(mirror(u+px+dx*amount*.062)*(n-1)),iy=Math.round(mirror(v+py+dy*amount*.062)*(n-1)),src=(iy*n+ix)*4,dst=(y*n+x)*4;for(let k=0;k<3;k++)out[dst+k]=lookup[source[src+k]];out[dst+3]=source[dst+3]*fade;}
+        const qx=u*scale*8,qy=v*scale*8,dx=eddy(qx+time*.45,qy+time*.19),dy=eddy(qx+17-time*.23,qy-31-time*.37);
+        const sx=frac(u+px+dx*amount*.16)*(n-1),sy=frac(v+py+dy*amount*.16)*(n-1),ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy,src=(iy*n+ix)*4,dst=(y*n+x)*4;
+        const right=src+4,down=src+4*n;
+        for(let k=0;k<3;k++)out[dst+k]=lookup[Math.round(mix(mix(source[src+k],source[right+k],fx),mix(source[down+k],source[down+4+k],fx),fy))];
+        out[dst+3]=Math.round(255*gasEnvelope(x/(n-1),y/(n-1),plain)*fade);}
       q.putImageData(im,0,0);gasWarpKey=key;}
     return gasCpu;
   }
   function armAngle(){return noMotion?0:(M.gasAngle||0);}
-  function advanceGas(dt){if(noMotion)return;if(N('gas.spinOn'))M.gasAngle=((M.gasAngle||0)+dt*(N('gas.spinRate')*Math.PI/180+N('arms.speed')*.018)*(N('gas.direction')==='reverse'?-1:1))%tau;M.gasTime=(M.gasTime||0)+dt*N('gas.turbulenceSpeed');}
+  function advanceGas(dt){if(noMotion)return;if(N('gas.spinOn'))M.gasAngle=((M.gasAngle||0)+dt*(N('gas.spinRate')*Math.PI/180*(1+N('arms.speed')*.01))*(N('gas.direction')==='reverse'?-1:1))%tau;M.gasTime=(M.gasTime||0)+dt*N('gas.turbulenceSpeed');}
   function dustDimensions(W,H){return {w:W*N('dust.width')*1.23*N('arms.stretchX'),h:H*.81*N('camera.tilt')*N('dust.depth')*.62*N('arms.stretchY')*(brightHome()?N('home.dustHeight'):1)};}
   function dustCenter(L,H){return brightHome()?H*N('home.dustCenter'):L.y+H*.025;}
   function drawArms(ctx,W,H,L){
@@ -1449,11 +1483,11 @@
       const gas='Gas & dust motion';
       d('Environment',gas,'camera','gas.spinOn','Continuously spin gas and dust','bool',true);
       d('Environment',gas,'camera','gas.direction','Spin direction','select','clockwise',{opts:[['clockwise','Clockwise'],['reverse','Counterclockwise']]});
-      num(d,'Environment',gas,'camera','gas.spinRate','Continuous spin speed',5,0,90,.1,'°/s');
+      num(d,'Environment',gas,'camera','gas.spinRate','Gas rotation speed',5,0,180,.1,'°/s');
       num(d,'Environment',gas,'camera','gas.density','Gas and dust density',1.2,0,3,.02,'×');
       num(d,'Environment',gas,'camera','gas.turbulence','Turbulence strength',.45,0,2,.01,'×');
       num(d,'Environment',gas,'camera','gas.eddyScale','Turbulence detail / eddy scale',1.2,.25,4,.05,'×');
-      num(d,'Environment',gas,'camera','gas.turbulenceSpeed','Turbulence speed',1.1,0,6,.05,'×');
+      num(d,'Environment',gas,'camera','gas.turbulenceSpeed','Cloud turbulence speed',1.1,0,12,.05,'×');
       num(d,'Environment',gas,'camera','gas.shear','Differential swirl and shear',.55,0,3,.02,'×');
       d('Environment','Shadows','camera','shadow.on','Projected shadows','bool',true);
       num(d,'Environment','Shadows','camera','shadow.length','Shadow length multiplier',3.1,.2,7,.1,'×');
@@ -1667,7 +1701,7 @@
       num(d,'Hamdils Gaze','Lettering','search','gaze.titleShadow','Title shadow softness',.5,0,20,.5);
       debrisControls('Hamdils Gaze','Debris','search','gaze.debris.',{count:19,min:1.5,max:6,speed:13,spread:67,y:0,opacity:.8,depth:.75,spin:.9,orbit:3,orbitRadius:44,orbitSpeed:.18,orbitTilt:.35,direction:-1},260);
     },
-    onShow(){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
+    onShow(){M.motionFrame=null;M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
     onSet(k){if(k==='home.objectMaterial')categoryPreview=null;if(/^object\.[^.]+\.labelColor$/.test(k)&&K.cur===sc&&!K.componentInstance){const source=k+'Source';if(N(source)!=='custom')K.setVal(source,'custom');}if(M.searchDialog?.open&&(k.startsWith('holo.')||k==='gaze.title'))M.applyHolo?.();if(k==='clock.mode'||k==='clock.hour'){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');}
       // Speed and time are direct preview controls; changing the speed no longer silently
@@ -1675,7 +1709,7 @@
       if(k==='clock.speed'&&M.active&&!K.componentInstance&&N('clock.mode')!=='preview'&&N('clock.speed')!==120){K.setVal('clock.mode','preview');}
       if(k==='clock.hour'&&M.active&&!K.componentInstance&&N('clock.mode')==='live'&&N('clock.hour')!==10){K.setVal('clock.mode','fixed');}
       if(k==='light.source'||k==='light.kind'){M.clip=null;goClip(activeSource());}if(k==='light.motion'||k==='search.motion'||k==='search.mode')syncVideos();},
-    update(dt){const step=Math.max(0,Math.min(dt,.10));advanceGas(step);advancePageDebris(step);if(N('clock.mode')==='preview'&&!noMotion){const elapsed=step/3600;M.previewClock=(M.previewClock??N('clock.hour'))+elapsed*N('clock.speed');M.innerPreviewClock=(M.innerPreviewClock??N('clock.hour'))+elapsed*N('orbit.inner.previewRate');}M.time+=step;if(!N('dock.motionPaused')&&!noMotion)M.rockTime=(M.rockTime||0)+step*N('dock.motionSpeed');if(!N('gaze.motionPaused')&&!noMotion)M.gazeTime=(M.gazeTime||0)+step*N('gaze.motionSpeed');if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
+    update(dt,now){const step=Math.max(0,Math.min(dt,.10)),elapsed=M.motionFrame!=null&&Number.isFinite(now)?(now-M.motionFrame)/1000:step;M.motionFrame=Number.isFinite(now)?now:null;const motionStep=elapsed>=0&&elapsed<=1?elapsed:step;advanceGas(motionStep);advancePageDebris(motionStep);if(N('clock.mode')==='preview'&&!noMotion){const elapsed=step/3600;M.previewClock=(M.previewClock??N('clock.hour'))+elapsed*N('clock.speed');M.innerPreviewClock=(M.innerPreviewClock??N('clock.hour'))+elapsed*N('orbit.inner.previewRate');}M.time+=step;if(!N('dock.motionPaused')&&!noMotion)M.rockTime=(M.rockTime||0)+step*N('dock.motionSpeed');if(!N('gaze.motionPaused')&&!noMotion)M.gazeTime=(M.gazeTime||0)+step*N('gaze.motionSpeed');if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
     draw,
     highlight(ctx,target,sub,H1){
       if(target==='search'){if(gazeMode())return;const g=M.g.search;if(g)H1(()=>{ctx.beginPath();ctx.roundRect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6,g.h/2+3);});}
