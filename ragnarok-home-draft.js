@@ -106,6 +106,31 @@
     else actualRock(ctx,i%6,size);
     ctx.restore();
   }
+  const pageDebrisSeeds=Array.from({length:600},(_,i)=>({x:navSeed(i+1931),y:navSeed(i+3511),z:navSeed(i+7501),art:i%6,angle:navSeed(i+8801)*tau,rate:navSeed(i+1223),phase:navSeed(i+3209)*tau,spin:navSeed(i+4213)<.5?-1:1}));
+  function debrisTop(H){return clamp(H*N('home.brandY')+N('home.brandFont')*.75+N('pageDebris.titleGap'),0,H);}
+  function pageDebrisBounds(W,H){const top=debrisTop(H),bottom=Math.max(top,H-N('pageDebris.bottomGap'));return {x:0,y:top,w:W,h:bottom-top};}
+  function advancePageDebris(dt){
+    if(noMotion||!N('pageDebris.on')||!N('pageDebris.move'))return;
+    const a=N('pageDebris.direction')*Math.PI/180,s=N('pageDebris.speed');
+    M.pageDebrisX=(M.pageDebrisX||0)+Math.cos(a)*s*dt;M.pageDebrisY=(M.pageDebrisY||0)+Math.sin(a)*s*dt;M.pageDebrisTime=(M.pageDebrisTime||0)+dt;
+    M.pageDebrisSpin=(M.pageDebrisSpin||0)+dt*N('pageDebris.spinSpeed')*Math.PI/180;
+  }
+  function pageDebrisParticles(W,H,front){
+    const b=pageDebrisBounds(W,H);if(!N('pageDebris.on')||b.h<1)return [];
+    const wrap=(v,span)=>((v%span)+span)%span,t=M.pageDebrisTime||0,lo=N('pageDebris.minSize'),hi=Math.max(lo,N('pageDebris.maxSize')),depth=N('pageDebris.depth'),variation=N('pageDebris.speedVariation'),drift=N('pageDebris.wander'),edge=N('pageDebris.edgeFade'),dir=N('pageDebris.spinDirection'),out=[];
+    for(const p of pageDebrisSeeds.slice(0,Math.round(N('pageDebris.count')))){
+      if((p.z>1-N('pageDebris.front'))!==front)continue;
+      const rate=Math.max(.08,1+(p.rate-.5)*2*variation+(p.z-.5)*depth),x=wrap(p.x*b.w+(M.pageDebrisX||0)*rate+drift*Math.sin(t*.37+p.phase),b.w),y=wrap(p.y*b.h+(M.pageDebrisY||0)*rate+drift*Math.sin(t*.51+p.phase+1.7),b.h);
+      const fade=edge>0?clamp(Math.min(x,b.w-x,y,b.h-y)/edge,0,1):1;
+      const size=(lo+(hi-lo)*Math.pow(p.z,1.65)),spin=dir==='clockwise'?1:dir==='reverse'?-1:p.spin;
+      out.push({x,y:b.y+y,size,art:p.art,angle:p.angle+(M.pageDebrisSpin||0)*spin*(.4+p.rate),opacity:N('pageDebris.opacity')*(1-depth*.55*(1-p.z))*fade});
+    }
+    return out;
+  }
+  function drawPageDebris(ctx,W,H,front){
+    if(!brightHome()||!N('pageDebris.on'))return;const b=pageDebrisBounds(W,H);if(b.h<1)return;
+    ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip();for(const p of pageDebrisParticles(W,H,front))navFragment(ctx,p.art,p.x,p.y,p.size,p.angle,p.opacity);ctx.restore();
+  }
   function localDebris(ctx,k,positions,x,y,span,t,front){
     if(!N(k+'on'))return;
     const lo=N(k+'min'),hi=Math.max(lo,N(k+'max')),speed=N(k+'speed'),depth=N(k+'depth'),opacity=N(k+'opacity'),dir=Number(N(k+'direction')),field=N(k+'spread'),spin=N(k+'spin'),seed=k.startsWith('gaze')?80:20;
@@ -620,7 +645,50 @@
     M.photoPoints=samples;
     return true;
   }
-  function armAngle(){return noMotion?0:M.time*N('arms.speed')*.018;}
+  // Animate the photograph itself: rotate continuously and advect its real gas
+  // texture through a smooth multi-scale displacement field. No added line art.
+  const gasWarpCanvas=makeCanvas(640,640),gasCpu=makeCanvas(360,360);
+  let gasGPU=null,gasGPUFailed=false,gasWarpKey='',gasCpuSource=null,gasCpuKey='';
+  function setupGasGPU(){
+    if(gasGPU||gasGPUFailed)return gasGPU;
+    try{
+      const gl=gasWarpCanvas.getContext('webgl',{alpha:true,premultipliedAlpha:false,antialias:false,preserveDrawingBuffer:true});if(!gl)throw Error('WebGL unavailable');
+      const shader=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
+      const vs=shader(gl.VERTEX_SHADER,'attribute vec2 position;varying vec2 uv;void main(){uv=position*.5+.5;gl_Position=vec4(position,0.,1.);}');
+      const fs=shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec2 uv;uniform sampler2D photo;uniform float time,amount,scale,density,shear,phase;uniform vec2 pivot;
+      void main(){vec2 p=uv-pivot;float r=length(p);float t=time;float a=phase+shear*(1.-smoothstep(.02,.9,r))*sin(t*.15+.7);float cs=cos(a),sn=sin(a);p=vec2(p.x*cs-p.y*sn,p.x*sn+p.y*cs);
+       vec2 d=vec2(sin(p.y*scale*12.+sin(p.x*scale*5.+t*.43)+t*.73)+.4*sin(p.x*scale*23.-p.y*scale*19.-t*1.07),sin(p.x*scale*11.+sin(p.y*scale*6.-t*.52)-t*.64)+.4*sin(p.x*scale*17.+p.y*scale*21.+t*.83));
+       vec2 sampleUV=p+pivot+d*amount*.062;sampleUV=1.-abs(mod(sampleUV,2.)-1.);
+       vec4 c=texture2D(photo,sampleUV);vec3 rgb=1.-pow(max(vec3(.0001),1.-c.rgb),vec3(max(.001,density)));float envelope=texture2D(photo,uv).a;gl_FragColor=vec4(rgb,envelope*min(1.,density));}`);
+      const prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+      gl.useProgram(prog);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const attr=gl.getAttribLocation(prog,'position');gl.enableVertexAttribArray(attr);gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);
+      const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);for(const filter of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,filter,gl.LINEAR);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+      const u=Object.fromEntries(['photo','time','amount','scale','density','shear','phase','pivot'].map(k=>[k,gl.getUniformLocation(prog,k)]));gl.uniform1i(u.photo,0);gasGPU={gl,prog,tex,u,photoKey:null};return gasGPU;
+    }catch(e){gasGPUFailed=true;return null;}
+  }
+  function gasFlowTexture(px,py){
+    const amount=N('gas.turbulence'),scale=N('gas.eddyScale'),density=N('gas.density'),shear=N('gas.shear'),time=M.gasTime||0,phase=armAngle();
+    if(!amount&&!shear&&!phase&&density===1)return armsBuffer;
+    const key=[M.armsKey,Math.floor(time*20),Math.round(phase*240),px.toFixed(3),py.toFixed(3),amount,scale,density,shear].join('|'),gp=setupGasGPU();
+    if(gp&&!gp.gl.isContextLost())try{
+      if(key!==gasWarpKey){const {gl,prog,tex,u}=gp;gl.useProgram(prog);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
+        if(gp.photoKey!==M.armsKey){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,armsBuffer);gp.photoKey=M.armsKey;}
+        gl.viewport(0,0,640,640);gl.uniform1f(u.time,time);gl.uniform1f(u.amount,amount);gl.uniform1f(u.scale,scale);gl.uniform1f(u.density,density);gl.uniform1f(u.shear,shear);gl.uniform1f(u.phase,phase);gl.uniform2f(u.pivot,px,1-py);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gasWarpKey=key;}
+      return gasWarpCanvas;
+    }catch(e){gasGPU=null;gasGPUFailed=true;}
+    // Low-resolution continuous canvas resampling for browsers without WebGL.
+    const n=gasCpu.width,q=gasCpu.getContext('2d',{willReadFrequently:true});
+    if(gasCpuKey!==M.armsKey){q.clearRect(0,0,n,n);q.drawImage(armsBuffer,0,0,n,n);gasCpuSource=q.getImageData(0,0,n,n).data;gasCpuKey=M.armsKey;gasWarpKey='';}
+    if(key!==gasWarpKey){const im=q.createImageData(n,n),out=im.data,source=gasCpuSource,si=Math.sin,co=Math.cos,fade=clamp(density,0,1),lookup=Array.from({length:256},(_,i)=>Math.round(255*(1-Math.pow(1-i/255,Math.max(.001,density)))));
+      const mirror=v=>1-Math.abs(((v%2)+2)%2-1);
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){let u=x/(n-1)-px,v=y/(n-1)-py,r=Math.hypot(u,v),a=-phase-shear*(1-clamp(r/.9,0,1))*si(time*.15+.7),cs=co(a),sn=si(a);[u,v]=[u*cs-v*sn,u*sn+v*cs];
+        const dx=si(v*scale*12+si(u*scale*5+time*.43)+time*.73)+.4*si(u*scale*23-v*scale*19-time*1.07),dy=si(u*scale*11+si(v*scale*6-time*.52)-time*.64)+.4*si(u*scale*17+v*scale*21+time*.83);
+        const ix=Math.round(mirror(u+px+dx*amount*.062)*(n-1)),iy=Math.round(mirror(v+py+dy*amount*.062)*(n-1)),src=(iy*n+ix)*4,dst=(y*n+x)*4;for(let k=0;k<3;k++)out[dst+k]=lookup[source[src+k]];out[dst+3]=source[dst+3]*fade;}
+      q.putImageData(im,0,0);gasWarpKey=key;}
+    return gasCpu;
+  }
+  function armAngle(){return noMotion?0:(M.gasAngle||0);}
+  function advanceGas(dt){if(noMotion)return;if(N('gas.spinOn'))M.gasAngle=((M.gasAngle||0)+dt*(N('gas.spinRate')*Math.PI/180+N('arms.speed')*.018)*(N('gas.direction')==='reverse'?-1:1))%tau;M.gasTime=(M.gasTime||0)+dt*N('gas.turbulenceSpeed');}
   function dustDimensions(W,H){return {w:W*N('dust.width')*1.23*N('arms.stretchX'),h:H*.81*N('camera.tilt')*N('dust.depth')*.62*N('arms.stretchY')*(brightHome()?N('home.dustHeight'):1)};}
   function dustCenter(L,H){return brightHome()?H*N('home.dustCenter'):L.y+H*.025;}
   function drawArms(ctx,W,H,L){
@@ -629,10 +697,11 @@
     const roll=N('camera.roll')*Math.PI/180,center=dustCenter(L,H),n=armsBuffer.width,starPivot=brightHome()&&isStar();
     ctx.save();ctx.translate(L.x,starPivot?L.y:center);ctx.rotate(roll);
     ctx.scale(w/n,h/n);
-    ctx.rotate(armAngle());
-    // Preserve the owner's vertical dust placement while turning around the star.
+    // Keep the dust envelope covering the page; rotate its photographed texture,
+    // rather than spinning the full rectangular photo out of view.
     if(starPivot)ctx.translate((center-L.y)*Math.sin(roll)*n/w,(center-L.y)*Math.cos(roll)*n/h);ctx.globalAlpha=clamp(N('arms.strength')*N('dust.strength')*N('dust.texture')*(brightHome()?1.35:1),0,1);ctx.globalCompositeOperation='screen';
-    ctx.drawImage(armsBuffer,-armsBuffer.width/2,-armsBuffer.height/2);
+    const px=.5-(starPivot?(center-L.y)*Math.sin(roll)/w:0),py=.5-(starPivot?(center-L.y)*Math.cos(roll)/h:0);
+    ctx.drawImage(gasFlowTexture(px,py),-n/2,-n/2,n,n);
     ctx.restore();
   }
   function drawPlane(ctx,W,H,L){
@@ -1141,8 +1210,9 @@
     drawPlane(ctx,W,H,L);drawGazeShadow(ctx,L,W,H);drawRemnantShadows(ctx,L,W,H);drawSpaceFade(ctx,W,H,now);
     const orbits=orbitBodies(L,W,H);M.g.orbits=orbits;
     const objects=makeObjects(M.time);
+    ctx.save();if(brightHome()&&N('pageDebris.protectHeader')){ctx.beginPath();ctx.rect(0,debrisTop(H),W,H-debrisTop(H));ctx.clip();}
     for(const o of objects)if(o.z<0)shadow(ctx,o.p,L,o.size,o.alpha*.72);
-    for(const o of objects)if(o.z<0)drawRock(ctx,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);
+    for(const o of objects)if(o.z<0)drawRock(ctx,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);ctx.restore();
     for(const o of orbits)if(o.depth<=0&&(L.day===false||Math.hypot(o.p.x-L.x,o.p.y-L.y)>W*N('home.starSize')*.49))drawOrbit(ctx,o,L);
     if(L.day!==false)drawHole(ctx,L,W,H);
     drawGazeVoid(ctx,L,W,H);
@@ -1152,14 +1222,17 @@
     const fg=useForeground?foregroundBuffer.getContext('2d'):ctx;
     if(useForeground){fg.setTransform(ratio,0,0,ratio,0,0);fg.clearRect(0,0,W,H);}
     for(const o of orbits)if(o.depth>0)drawOrbit(fg,o,L);
+    fg.save();if(brightHome()&&N('pageDebris.protectHeader')){fg.beginPath();fg.rect(0,debrisTop(H),W,H-debrisTop(H));fg.clip();}
     for(const o of objects)if(o.z>=0)shadow(fg,o.p,L,o.size,o.alpha*(o.kind==='node'?1:.65));
-    for(const o of objects)if(o.z>=0)drawRock(fg,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);
+    for(const o of objects)if(o.z>=0)drawRock(fg,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);fg.restore();
+    drawPageDebris(fg,W,H,false);
     if(brightHome()){drawHomeHeader(fg,W,H,L);drawHomeObjects(fg,W,H,L);}else{drawLabels(ctx,objects);M.g.nodes=objects.filter(o=>o.kind==='node');}
     const v=ctx.createLinearGradient(0,0,0,H);v.addColorStop(0,brightHome()?'rgba(0,0,0,.04)':'rgba(0,0,0,.22)');v.addColorStop(.13,'rgba(0,0,0,0)');v.addColorStop(.82,'rgba(0,0,0,0)');v.addColorStop(1,brightHome()?'rgba(0,0,0,.04)':'rgba(0,0,0,.25)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
     if(!brightHome()&&N('title.on')){ctx.save();ctx.font='500 '+N('title.size')+'px Georgia,serif';ctx.fillStyle='#e1d1b6';ctx.textAlign='center';ctx.textBaseline='top';ctx.letterSpacing='5px';ctx.fillText(N('title.text'),W/2,34);ctx.restore();}
     if(!brightHome()&&N('light.searchLabel')){ctx.save();ctx.fillStyle='rgba(235,222,202,.85)';ctx.font='500 11px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('SEARCH',L.x,L.y+W*N('light.size')*.30+12);ctx.restore();}
     drawSearch(fg,L,W,H);
     drawDock(fg,W,H,L);
+    drawPageDebris(fg,W,H,true);
     if(useForeground)refractForeground(ctx,W,H,L);
     if(studio)K.hl(ctx,now);
   }
@@ -1372,7 +1445,16 @@
       num(d,'Environment','Spiral arms','camera','arms.stretchY','Arms vertical stretch',1,.35,2.6);
       num(d,'Environment','Spiral arms','camera','arms.detail','Photo contrast',.88,.1,1);
       num(d,'Environment','Spiral arms','camera','arms.strength','Arm visibility',.97,0,1);
-      num(d,'Environment','Spiral arms','camera','arms.speed','Photographic plane rotation',.45,0,3);
+      num(d,'Environment','Spiral arms','camera','arms.speed','Fine rotation trim',.45,0,3);
+      const gas='Gas & dust motion';
+      d('Environment',gas,'camera','gas.spinOn','Continuously spin gas and dust','bool',true);
+      d('Environment',gas,'camera','gas.direction','Spin direction','select','clockwise',{opts:[['clockwise','Clockwise'],['reverse','Counterclockwise']]});
+      num(d,'Environment',gas,'camera','gas.spinRate','Continuous spin speed',5,0,90,.1,'°/s');
+      num(d,'Environment',gas,'camera','gas.density','Gas and dust density',1.2,0,3,.02,'×');
+      num(d,'Environment',gas,'camera','gas.turbulence','Turbulence strength',.45,0,2,.01,'×');
+      num(d,'Environment',gas,'camera','gas.eddyScale','Turbulence detail / eddy scale',1.2,.25,4,.05,'×');
+      num(d,'Environment',gas,'camera','gas.turbulenceSpeed','Turbulence speed',1.1,0,6,.05,'×');
+      num(d,'Environment',gas,'camera','gas.shear','Differential swirl and shear',.55,0,3,.02,'×');
       d('Environment','Shadows','camera','shadow.on','Projected shadows','bool',true);
       num(d,'Environment','Shadows','camera','shadow.length','Shadow length multiplier',3.1,.2,7,.1,'×');
       num(d,'Environment','Shadows','camera','shadow.strength','Shadow darkness',.70,0,1);
@@ -1388,6 +1470,25 @@
       num(d,'Fragments','Small debris','camera','fragments.spread','Debris scatter across arms',.9,.12,2.8);
       num(d,'Fragments','Small debris','camera','fragments.size','Tiny debris size',.48,.15,2);
       num(d,'Fragments','Small debris','camera','fragments.speed','Motion speed',.35,0,3);
+      const pageDebris='Page debris flow';
+      d('Fragments',pageDebris,'camera','pageDebris.on','Show page-wide debris','bool',true);
+      d('Fragments',pageDebris,'camera','pageDebris.move','Continuously flow across the page','bool',true);
+      num(d,'Fragments',pageDebris,'camera','pageDebris.count','Debris density / count',145,0,600,1);
+      num(d,'Fragments',pageDebris,'camera','pageDebris.minSize','Smallest fragment',1.2,.3,30,.1,'px');
+      num(d,'Fragments',pageDebris,'camera','pageDebris.maxSize','Largest fragment',5.5,.5,55,.1,'px');
+      num(d,'Fragments',pageDebris,'camera','pageDebris.opacity','Debris opacity',.8,0,1);
+      num(d,'Fragments',pageDebris,'camera','pageDebris.speed','Flow speed',18,0,220,.5,'px/s');
+      num(d,'Fragments',pageDebris,'camera','pageDebris.direction','Flow direction (0 right, 90 down, 180 left, 270 up)',180,0,360,1,'°');
+      num(d,'Fragments',pageDebris,'camera','pageDebris.speedVariation','Speed variation',.6,0,1);
+      num(d,'Fragments',pageDebris,'camera','pageDebris.wander','Turbulent wandering',9,0,60,.5,'px');
+      num(d,'Fragments',pageDebris,'camera','pageDebris.spinSpeed','Individual rotation speed',40,0,360,1,'°/s');
+      d('Fragments',pageDebris,'camera','pageDebris.spinDirection','Fragment rotation direction','select','mixed',{opts:[['mixed','Mixed directions'],['clockwise','Clockwise'],['reverse','Counterclockwise']]});
+      num(d,'Fragments',pageDebris,'camera','pageDebris.depth','Near / far depth strength',.5,0,1);
+      num(d,'Fragments',pageDebris,'camera','pageDebris.front','Fraction in front of icons',.18,0,1);
+      num(d,'Fragments',pageDebris,'camera','pageDebris.edgeFade','Edge fade at re-entry',8,0,60,1,'px');
+      num(d,'Fragments',pageDebris,'camera','pageDebris.titleGap','Clear space below SLEIPNIR name',5,0,100,1,'px');
+      num(d,'Fragments',pageDebris,'camera','pageDebris.bottomGap','Clear space above bottom edge',0,0,180,1,'px');
+      d('Fragments',pageDebris,'camera','pageDebris.protectHeader','Keep existing drifting debris below name too','bool',true);
       d('Fragments','Giant ruins','camera','large.homeOn','Show additional large home fragments','bool',false);
       d('Fragments','Giant ruins','camera','large.on','Drifting Asgard ruins','bool',true);
       num(d,'Fragments','Giant ruins','camera','large.count','Large fragments',3,0,12,1);
@@ -1574,7 +1675,7 @@
       if(k==='clock.speed'&&M.active&&!K.componentInstance&&N('clock.mode')!=='preview'&&N('clock.speed')!==120){K.setVal('clock.mode','preview');}
       if(k==='clock.hour'&&M.active&&!K.componentInstance&&N('clock.mode')==='live'&&N('clock.hour')!==10){K.setVal('clock.mode','fixed');}
       if(k==='light.source'||k==='light.kind'){M.clip=null;goClip(activeSource());}if(k==='light.motion'||k==='search.motion'||k==='search.mode')syncVideos();},
-    update(dt){if(N('clock.mode')==='preview'&&!noMotion){const elapsed=Math.min(dt,.10)/3600;M.previewClock=(M.previewClock??N('clock.hour'))+elapsed*N('clock.speed');M.innerPreviewClock=(M.innerPreviewClock??N('clock.hour'))+elapsed*N('orbit.inner.previewRate');}M.time+=Math.min(dt,.10);if(!N('dock.motionPaused')&&!noMotion)M.rockTime=(M.rockTime||0)+Math.min(dt,.10)*N('dock.motionSpeed');if(!N('gaze.motionPaused')&&!noMotion)M.gazeTime=(M.gazeTime||0)+Math.min(dt,.10)*N('gaze.motionSpeed');if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
+    update(dt){const step=Math.max(0,Math.min(dt,.10));advanceGas(step);advancePageDebris(step);if(N('clock.mode')==='preview'&&!noMotion){const elapsed=step/3600;M.previewClock=(M.previewClock??N('clock.hour'))+elapsed*N('clock.speed');M.innerPreviewClock=(M.innerPreviewClock??N('clock.hour'))+elapsed*N('orbit.inner.previewRate');}M.time+=step;if(!N('dock.motionPaused')&&!noMotion)M.rockTime=(M.rockTime||0)+step*N('dock.motionSpeed');if(!N('gaze.motionPaused')&&!noMotion)M.gazeTime=(M.gazeTime||0)+step*N('gaze.motionSpeed');if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
     draw,
     highlight(ctx,target,sub,H1){
       if(target==='search'){if(gazeMode())return;const g=M.g.search;if(g)H1(()=>{ctx.beginPath();ctx.roundRect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6,g.h/2+3);});}

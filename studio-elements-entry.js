@@ -44,7 +44,7 @@
   dispatchEvent(new CustomEvent('studio:element-tools-ready'));
   function buttons(){
     const target=document.getElementById('pinBtns');if(!target||target.querySelector('[data-element-tool]'))return;
-    for(const [label,fn]of [['Backgrounds',kit.openBackgrounds],['Add element',kit.openElements]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.elementTool='1';b.onclick=fn;target.append(b);}
+    for(const [label,fn]of [[kit.cur?.id==='ragnarok-home-draft'?'Choose background':'Backgrounds',kit.openBackgrounds],['Add element',kit.openElements]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.elementTool='1';b.onclick=fn;target.append(b);}
   }
   function invalidate(detail){if(!detail?.target)return;cache.delete(stamp(detail.target.page,detail.target.part||''));}
   let channel;try{channel=new BroadcastChannel('studio:portable-layers');channel.onmessage=e=>invalidate(e.data);}catch{}

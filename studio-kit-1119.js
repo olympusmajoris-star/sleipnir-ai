@@ -385,7 +385,7 @@ function ensureNavigationGroup(group) {
 function sectionsOf(g) { return [...new Set(cur.SPEC.filter(s => s.group === g).map(s => s.section))]; }
 function buildTabs() {
   const el = $('tabs'); el.innerHTML = '';
-  const background = navigationButton('Backgrounds', false, () => openElementTool('backgrounds')); background.dataset.elementEntry = 'backgrounds'; el.append(background);
+  const background = navigationButton(cur.id==='ragnarok-home-draft'?'Choose background':'Backgrounds', false, () => openElementTool('backgrounds')); background.dataset.elementEntry = 'backgrounds'; el.append(background);
   parts().forEach(g => { const b = navigationButton(navModel()?.labelForGroup(g) || g, g === cur.ui.part, () => pickPart(g)); b.dataset.controlGroup = g; el.appendChild(b); });
 }
 function pickPart(g) {
@@ -775,8 +775,8 @@ K.start = async function ({ title, first }) {
   document.title = title;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap'; document.head.appendChild(fl);
-  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=icon-text-1203'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
-  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=glass-wrap-1203';document.head.append(knobs);
+  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=gas-motion-1203'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
+  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=gas-motion-1203';document.head.append(knobs);
   const panels=document.createElement('link');panels.rel='stylesheet';panels.href='studio-control-panels.css?v=modules-1203b';document.head.append(panels);
   const shell=document.createElement('link');shell.rel='stylesheet';shell.href='studio-shell.css?v=layout-1203c';shell.onload=()=>{if(stage)layout();};document.head.append(shell);
   document.body.insertAdjacentHTML('afterbegin', HTML);
@@ -825,7 +825,7 @@ K.start = async function ({ title, first }) {
   else { await K.show(K.screens[want] ? want : first || K.order[0]); if (requestedPage) await chooseNavigation(requestedNavigation); }
   last = performance.now();
   requestAnimationFrame(loop);
-  if(!window.StudioElementsEntryLoaded){window.StudioElementsEntryLoaded=true;const elementScript=document.createElement('script');elementScript.src='studio-elements-entry.js?v=layout-1203c';document.head.append(elementScript);}
+  if(!window.StudioElementsEntryLoaded){window.StudioElementsEntryLoaded=true;const elementScript=document.createElement('script');elementScript.src='studio-elements-entry.js?v=gas-motion-1203';document.head.append(elementScript);}
 };
 window.StudioKit = K;
 })();
