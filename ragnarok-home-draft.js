@@ -483,19 +483,44 @@
   // Tone mapping and a broad feathered mask remove the galaxy nucleus and outer photo edge.
   function prepareArms(){
     if(!dustPhoto.naturalWidth)return false;
-    const key=[N('arms.detail'),N('dust.warmth')].join('|');
+    const plain=brightHome()&&isStar(),key=[N('arms.detail'),N('dust.warmth'),plain].join('|');
     if(M.armsKey===key)return true;M.armsKey=key;
     const q=armsBuffer.getContext('2d',{willReadFrequently:true}),n=armsBuffer.width;
     q.clearRect(0,0,n,n);q.drawImage(dustPhoto,0,0,n,n);
     const im=q.getImageData(0,0,n,n),d=im.data;
+    // Keep the photographed dust, but replace the galaxy nucleus with actual
+    // neighboring gas texture. No radial hole or bright/dark disc on the home page.
+    let low=null,mean=0;
+    if(plain){
+      const original=new Uint8ClampedArray(d);
+      const mix=(a,b,t)=>a+(b-a)*t;
+      let total=0,count=0;
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+        const i=4*(y*n+x),r=Math.hypot(x-n/2,y-n/2)/(n/2);
+        let a=clamp((r-.12)/.27,0,1);a=a*a*(3-2*a);
+        if(a<1){
+          const j=4*((y+Math.round(n*.12))*n+x+Math.round(n*.29));
+          for(let c=0;c<3;c++)d[i+c]=mix(original[j+c],original[i+c],a);
+        }
+        if(r>.32&&r<.72){total+=(d[i]*.26+d[i+1]*.56+d[i+2]*.18)/255;count++;}
+      }
+      mean=total/Math.max(1,count);
+      q.putImageData(im,0,0);
+      const blur=makeCanvas(n,n),b=blur.getContext('2d',{willReadFrequently:true});
+      b.filter='blur('+Math.round(n*.065)+'px)';b.drawImage(armsBuffer,0,0);b.filter='none';
+      low=b.getImageData(0,0,n,n).data;
+    }
     const smooth=(a,b,x)=>{let v=clamp((x-a)/(b-a),0,1);return v*v*(3-2*v);};
     const warm=N('dust.warmth'),detail=N('arms.detail');
     for(let y=0;y<n;y++)for(let x=0;x<n;x++){
       const i=4*(y*n+x),r=Math.hypot((x-n/2)/(n/2),(y-n/2)/(n/2));
       const lum=(d[i]*.26+d[i+1]*.56+d[i+2]*.18)/255;
-      const a=(1-smooth(.58,1,r))*smooth(.035,.25,r);
-      const tone=Math.pow(clamp((lum-.055)/.945,0,1),1.05+detail*.75);
-      const heat=1-.58*r;
+      const a=plain?1-smooth(.67,1,r):(1-smooth(.58,1,r))*smooth(.035,.25,r);
+      const local=low?(low[i]*.26+low[i+1]*.56+low[i+2]*.18)/255:lum;
+      // Flatten broad exposure variations, retaining real wisps and fine dust.
+      const neutral=plain?mean+(lum-local)*(.76+detail*.37)+(local-mean)*.16:lum;
+      const tone=Math.pow(clamp((neutral-.055)/.945,0,1),1.05+detail*.75);
+      const heat=plain?.72:1-.58*r;
       d[i]=Math.min(255,255*tone*(1.34+.37*heat));
       d[i+1]=Math.min(255,255*tone*(1.05+.22*heat-.13*warm));
       d[i+2]=Math.min(255,255*tone*(.90+.08*heat-.24*warm));
@@ -519,9 +544,12 @@
   function drawArms(ctx,W,H,L){
     if(!N('arms.on')||!prepareArms())return;
     const {w,h}=dustDimensions(W,H);
-    ctx.save();ctx.translate(L.x,dustCenter(L,H));ctx.rotate(N('camera.roll')*Math.PI/180);
-    ctx.scale(w/armsBuffer.width,h/armsBuffer.height);
-    ctx.rotate(armAngle());ctx.globalAlpha=clamp(N('arms.strength')*N('dust.strength')*N('dust.texture')*(brightHome()?1.35:1),0,1);ctx.globalCompositeOperation='screen';
+    const roll=N('camera.roll')*Math.PI/180,center=dustCenter(L,H),n=armsBuffer.width,starPivot=brightHome()&&isStar();
+    ctx.save();ctx.translate(L.x,starPivot?L.y:center);ctx.rotate(roll);
+    ctx.scale(w/n,h/n);
+    ctx.rotate(armAngle());
+    // Preserve the owner's vertical dust placement while turning around the star.
+    if(starPivot)ctx.translate((center-L.y)*Math.sin(roll)*n/w,(center-L.y)*Math.cos(roll)*n/h);ctx.globalAlpha=clamp(N('arms.strength')*N('dust.strength')*N('dust.texture')*(brightHome()?1.35:1),0,1);ctx.globalCompositeOperation='screen';
     ctx.drawImage(armsBuffer,-armsBuffer.width/2,-armsBuffer.height/2);
     ctx.restore();
   }
@@ -630,8 +658,10 @@
         const point=M.photoPoints?.[idx]||{x:a.x*.62,y:a.z*.7};
         const u0=point.x+a.scatter*.08*N('fragments.spread'),v0=point.y+a.scatter*.035*N('fragments.spread');
         const theta=armAngle()+phase*.001*a.rate,roll=N('camera.roll')*Math.PI/180;
-        const {w,h}=dustDimensions(K.W,K.H),px=(u0*Math.cos(theta)-v0*Math.sin(theta))*w/2,py=(u0*Math.sin(theta)+v0*Math.cos(theta))*h/2;
-        p={x:K.W*N('light.x')+px*Math.cos(roll)-py*Math.sin(roll),y:dustCenter({y:K.H*(brightHome()?N('home.starY'):N('light.y'))},K.H)+px*Math.sin(roll)+py*Math.cos(roll),s:Math.max(.38,1+v0*N('camera.depth'))};
+        const {w,h}=dustDimensions(K.W,K.H),L=starPosition(K.W,K.H),center=dustCenter(L,K.H),starPivot=brightHome()&&isStar();
+        const u=u0+(starPivot?(center-L.y)*Math.sin(roll)*2/w:0),v=v0+(starPivot?(center-L.y)*Math.cos(roll)*2/h:0);
+        const px=(u*Math.cos(theta)-v*Math.sin(theta))*w/2,py=(u*Math.sin(theta)+v*Math.cos(theta))*h/2;
+        p={x:L.x+px*Math.cos(roll)-py*Math.sin(roll),y:(starPivot?L.y:center)+px*Math.sin(roll)+py*Math.cos(roll),s:Math.max(.38,1+v0*N('camera.depth'))};
         z=v0;
       }
       if(brightHome()&&(!N('fragments.followArms')||idx%100>=N('fragments.armMix')*100)){
