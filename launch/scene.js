@@ -38,7 +38,8 @@
     ring.arc(256, 256, 246, 0, 2 * Math.PI);
     ring.moveTo(478, 256);
     ring.arc(256, 256, 222, 0, 2 * Math.PI);
-    geometry = { size: data.size, paths, groups, ring };
+    const ringWide = new Path2D(); ringWide.arc(256,256,252,0,2*Math.PI);ringWide.moveTo(444,256);ringWide.arc(256,256,188,0,2*Math.PI);
+    geometry = { size: data.size, paths, groups, ring, ringWide };
   }
 
   // Walk the original line at a constant rate along its length, irrespective
@@ -65,7 +66,7 @@
     return shape;
   }
 
-  function draw(ctx, width, height, elapsed, image) {
+  function draw(ctx, width, height, elapsed, image, options = {}) {
     if (!geometry) throw new Error('Load the Sleipnir geometry before drawing.');
     const t = Math.max(0, elapsed);
     const { size, paths, groups, ring } = geometry;
@@ -96,7 +97,7 @@
       ctx.restore();
       return;
     }
-    reveal(ring, smooth(1.15, 2.20, t) * (1 - globalPhoto));
+    reveal(options.wideRing ? geometry.ringWide : ring, smooth(1.15, 2.20, t) * (1 - globalPhoto));
     for (const group of groups.values()) {
       reveal(group.clip, smooth(group.end - .13, group.end + .49, t) * (1 - globalPhoto));
     }
