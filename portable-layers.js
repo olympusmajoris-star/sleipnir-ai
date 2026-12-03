@@ -21,19 +21,24 @@
   }
   function arrange(host){
     const context=host.querySelector('.spt-context');
-    const add=context?.querySelector('.sm-actions');
-    if(add) add.hidden=topic!=='layers' && doc._studioLayers.length>0;
-    context?.querySelectorAll('p').forEach(p=>p.hidden=topic!=='layers');
-    for(const group of host.querySelectorAll('[data-studio-group]'))group.hidden=group.dataset.studioGroup!==topics[topic];
-    if(topic==='action' && doc._studioLayers.length && !host.querySelector('[data-studio-group="Tap action"]')){
-      const msg=document.createElement('p');msg.textContent='Select or add a button layer to edit its tap action.';host.append(msg);
-    }
-  }
-  const engine=StudioPageTools.mount({stage:$('art'),canvas:$('scene'),media,getState:()=>({page:key,S:doc,sec:trying?'':'design'}),onAction:action=>{const destination=action.target||action.productId||action.contactId;$('status').textContent='Preview action · '+action.type+' '+destination;},save:change,selectSection(){topic='layers';display();},arrange});
-  function display(){
+    if(context)$('element-context').replaceChildren(context);
+    const groups=[...host.querySelectorAll('[data-studio-group]')];
+    const active=topics[topic]||topic;
+    if(topic&&!groups.some(g=>g.dataset.studioGroup===active))topic='';
+    $('options').replaceChildren();
+    groups.forEach(group=>{
+      const name=group.dataset.studioGroup;
+      const button=document.createElement('button');button.type='button';button.textContent=name;
+      button.onclick=()=>{topic=name;display();};$('options').append(button);
+      group.hidden=!!topic&&name!==(topics[topic]||topic);
+    });
     $('options').hidden=Boolean(topic);$('panel').hidden=!topic;
-    $('title').textContent=topic?topics[topic]:'Choose a layer tool';
-    if(topic)engine.panel($('panel'));engine.sync();history();
+    $('title').textContent=topic?(topics[topic]||topic):'Choose what to adjust';
+    $('topic-back').hidden=!topic;
+  }
+  const engine=StudioPageTools.mount({stage:$('art'),canvas:$('scene'),media,getState:()=>({page:key,S:doc,sec:trying?'':'design'}),onAction:action=>{const destination=action.target||action.productId||action.contactId;$('status').textContent='Preview action · '+action.type+' '+destination;},save:change,selectSection(){topic='';},arrange});
+  function display(){
+    engine.panel($('panel'));engine.sync();history();
   }
   function back(){
     if(window.parent!==window){window.parent.postMessage({type:'studio:portable-back'},location.origin);return;}
@@ -41,7 +46,7 @@
     location.href='workshop.html?group=shopping&item=app-pages';
   }
   $('target').textContent=[target.page, target.store && (params.get('storeName')||'Store '+target.store),target.aisle,target.part,target.layer].filter(Boolean).join(' › ');
-  Object.entries(topics).forEach(([k,title])=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>{topic=k;display();};$('options').append(b);});
+  $('topic-back').onclick=()=>{topic='';display();};
   $('back').onclick=back;
   $('preview').onclick=()=>{trying=!trying;engine.setInteracting(trying);$('preview').textContent=trying?'Return to editing':'Preview';engine.sync();};
   $('undo').onclick=()=>{if(!past.length)return;last=past.pop();doc._studioLayers=JSON.parse(last);dirty=true;stash();display();};
@@ -71,17 +76,29 @@
   // The Studio can provide the authored page as a reference behind the editing plane.
   const screens={HomePage:'home',Asgard:'sky','Asgard/dial':'dial','Asgard/directory':'directory','Asgard/conversation':'conversation','Asgard/horn':'horn','Asgard/way':'way'};
   const id=screens[target.page];
-  if(!id || target.store || target.aisle || target.part || target.layer){
+  const backgroundTarget=['background','top-background'].includes(target.part)&&!target.store&&!target.aisle&&!target.layer;
+  let referenceFrame=null,referenceAnimation=0;
+  if(!id || target.store || target.aisle || (target.part&&!backgroundTarget) || target.layer){
     $('caption').textContent='Layer-only preview for this target';
   }else{
     const f=document.createElement('iframe');f.setAttribute('allow',"camera 'none'; microphone 'none'");f.inert=true;f.setAttribute('aria-hidden','true');f.title='Scene capture';
-    f.style.cssText='position:fixed;left:-10000px;top:0;width:390px;height:844px;pointer-events:none;border:0';f.src='sleipnir-studio-1120.html?transition-frame=1#'+id;
+    f.style.cssText='position:fixed;left:-10000px;top:0;width:390px;height:844px;pointer-events:none;border:0';f.src='sleipnir-studio-1120.html?transition-frame=1&elements-editor-frame=1#'+id;
     f.onload=async()=>{try{const k=f.contentWindow.StudioKit;await k.ready;await k.show(id,{replace:true});k.previewCovered=true;
-      const frame=k.captureTransitionScreen(id);if(!frame)return;
-      $('scene').getContext('2d').drawImage(frame.full,0,0,390,844);$('caption').textContent=k.screens[id].title;
-    }catch{ $('caption').textContent='Layer-only preview'; }finally{f.remove();}};
+      if(backgroundTarget){
+        referenceFrame=f;
+        const until=performance.now()+10000;
+        while(!k.setElementDraft&&performance.now()<until)await new Promise(resolve=>setTimeout(resolve,50));
+        if(!k.setElementDraft)throw Error('The background preview could not load.');
+        $('art').classList.add('background-preview');
+        $('caption').textContent=k.screens[id].title+' · '+(target.part==='top-background'?'Top section':'Background');
+        const paint=()=>{k.setElementDraft(target,doc._studioLayers);const shot=k.captureTransitionScreen(id);if(shot){const c=$('scene').getContext('2d');c.clearRect(0,0,390,844);c.drawImage(shot.full,0,0,390,844);}referenceAnimation=requestAnimationFrame(paint);};paint();
+      }else{
+        const shot=k.captureTransitionScreen(id);if(shot)$('scene').getContext('2d').drawImage(shot.full,0,0,390,844);$('caption').textContent=k.screens[id].title;f.remove();
+      }
+    }catch(error){$('caption').textContent='Layer preview · '+error.message;f.remove();}};
     document.body.append(f);
   }
-  display();read(true);
-  window.addEventListener('pagehide',()=>engine.dispose());
+  display();read(true).then(()=>{if(params.get('add')==='background')engine.chooseBackground?.();else if(params.get('add')==='element')engine.chooseElement?.();});
+  window.addEventListener('pagehide',()=>{cancelAnimationFrame(referenceAnimation);referenceFrame?.remove();engine.dispose();});
 })();
+

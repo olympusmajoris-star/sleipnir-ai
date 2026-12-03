@@ -1,6 +1,7 @@
 /* Mount a published whole-page composition over the same bounds as the Studio phone. */
 (() => {
   'use strict';
+  if(window.StudioPortableLayersMounted)return;window.StudioPortableLayersMounted=true;
   const params = new URLSearchParams(location.search);
   if (params.has('transition-frame') || params.has('sky-editor-frame')) return;
   const kit = window.StudioKit;
@@ -55,3 +56,4 @@
   }
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();
+

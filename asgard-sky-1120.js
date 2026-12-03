@@ -996,7 +996,8 @@ function drawScene(x, W, sh, mode, horizon = sh) {
   const top = P['strip.orbTop'], sceneH = mode === 'share' ? Math.min(sh, Math.max(180, horizon - P['sh.skyGap'])) : sh;
   const lh = sceneH - top - 5, orbs = orbLayout(W, lh), k = scaleOf(x), through = mode === 'strip' && P['sky.mode'] === 'through';
   if (!through) x.drawImage(deepSpace(W, sh, Math.min(3, k)), 0, 0, W, sh);
-  const sky = through ? throughSnap(W, sh) : P['sky.on'] ? skySnap(W, sh) : null; if (sky && !through) x.drawImage(sky, 0, 0, W, sh);
+  const customBackground = mode==='strip' ? K.elementStripSnapshot?.('sky',W,sh,performance.now()) : null;
+  const sky = customBackground || (through ? throughSnap(W, sh) : P['sky.on'] ? skySnap(W, sh) : null); if (sky && (customBackground || !through)) { x.drawImage(sky, 0, 0, W, sh); if(customBackground)lensTexDirty=true; }
   const lensesLive = orbs.filter(o => o.live).map(o => ({ x: o.x, y: o.y + top, r: o.d / 2, s: o.strength }));
   if (P['lens.on'] && sky && lensesLive.length) { const out = lensLayer(W, sh, lensesLive, sky); if (out) x.drawImage(out, 0, 0, W, sh); }
   x.save(); if (mode === 'share') { x.beginPath(); x.rect(0, 0, W, horizon); x.clip(); }
@@ -1406,3 +1407,4 @@ const sc = K.screen({
 });
 sc.ST = ST; sc.G = () => G; sc.DartRandom = DartRandom; sc.SH = () => SH;
 })();
+

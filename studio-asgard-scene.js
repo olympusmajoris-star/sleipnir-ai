@@ -16,7 +16,7 @@
     const W = kit.W, H = Math.min(sc.P['strip.max'], kit.H * sc.P['strip.share']);
     // The original painter resets this dedicated canvas, paints its sky, then saves
     // the context before drawing the orbs, names and other foreground marks.
-    const sky = kit.hasPageSky?.(sc.id);
+    const sky = !kit.hasElementStripBackground?.(sc.id) && kit.hasPageSky?.(sc.id);
     const restoreSky = sky && intercept(strip.getContext('2d'),'save',(save,undo) => function() {
       undo();
       kit.drawPageSky(this,sc.id,W,H);
@@ -36,3 +36,4 @@
     try { paint(); } finally { restoreFrame(); if (restoreSky) restoreSky(); }
   };
 })();
+
