@@ -8,14 +8,15 @@
   const make=()=>Object.assign(document.createElement('canvas'),{width:N,height:N});
   const horseLayer=make(),ringLayer=make(),horseMask=make(),ringMask=make(),beam=make(),frameImage=make();
   const fields={wear:.18,scratches:.28,pitting:.22,patina:.20,brightness:1,polish:1,tint:'#b8c3cf',tintAmount:0,
-    sweep:false,shineColor:'#ffffff',shineIntensity:.65,shineWidth:.17,shineSpeed:.65,shineAngle:-28,shineSoftness:.58,shineOffset:0};
+    sweep:false,shineColor:'#ffffff',shineIntensity:.65,shineWidth:.17,shineSpeed:.65,shineAngle:-28,shineSoftness:.58,shineOffset:0,shineSource:'phone',motionSensitivity:1.05,motionSmoothness:.65};
   const defaults={horse:{...fields},ring:{...fields,style:'solid',thickness:1}};
   const key='sleipnir-launch-materials-v1';
   const beamStart={horse:performance.now(),ring:performance.now()};
+  const motion={active:false,requested:false,simulated:false,origin:null,last:null,targetX:0,targetY:0,x:{horse:0,ring:0},y:{horse:0,ring:0}};
   const copy=x=>JSON.parse(JSON.stringify(x));
   let state=copy(defaults),part='horse',ready=false,dirty=true,elapsed=0,start=0,animating=false,raf=0,reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const styles=[['solid','Original solid silver'],['chain','Interlinked chain'],['braid','Braided metal'],['segments','Interlocking plates'],['openChain','Open oval links'],['openKnot','Open Norse knotwork']];
-  const descriptions={wear:'Overall age and weathering',scratches:'Fine hairline scratches',pitting:'Tiny dents and pitted metal',patina:'Soft tarnish and age variation',brightness:'Overall brightness of this metal',polish:'Gloss / burnished highlight strength',tint:'Metal color',tintAmount:'Amount of color added to the original silver',sweep:'A focused moving flashlight reflection on the actual metal',shineColor:'Tint of the flashlight reflection',shineIntensity:'Extra shine within the beam only',shineWidth:'Size of the circular flashlight beam',shineSpeed:'How fast the beam moves',shineAngle:'Direction of the beam sweep',shineSoftness:'Soft or defined edge of the flashlight beam',shineOffset:'Move the sweep path perpendicular to its direction',thickness:'Thin or widen the band without changing its outer diameter'};
+  const descriptions={wear:'Overall age and weathering',scratches:'Fine hairline scratches',pitting:'Tiny dents and pitted metal',patina:'Soft tarnish and age variation',brightness:'Overall brightness of this metal',polish:'Gloss / burnished highlight strength',tint:'Metal color',tintAmount:'Amount of color added to the original silver',sweep:'A focused moving flashlight reflection on the actual metal',shineColor:'Tint of the flashlight reflection',shineIntensity:'Extra shine within the beam only',shineWidth:'Size of the circular flashlight beam',shineSpeed:'How fast the beam moves',shineAngle:'Direction of the beam sweep',shineSoftness:'Soft or defined edge of the flashlight beam',shineOffset:'Move the sweep path perpendicular to its direction',motionSensitivity:'How far the reflection moves when you tilt the phone',motionSmoothness:'How softly the reflection follows your movement',thickness:'Thin or widen the band without changing its outer diameter'};
   const numeric=[
     ['wear','Weathered look',0,1,.01,'%'],
     ['scratches','Scratches',0,1,.01,'%'],
@@ -25,9 +26,10 @@
     ['polish','Polish / glaze finish',0,2,.01,'×']
   ];
   const shineFields=[['shineIntensity','Extra shine inside beam',0,2.5,.01,'×'],['shineWidth','Flashlight beam size',.025,.8,.005,'×'],['shineSoftness','Beam edge softness',0,1,.01,'%'],['shineSpeed','Sweep speed',0,4,.01,'×'],['shineAngle','Sweep direction',-180,180,1,'°'],['shineOffset','Beam path offset',-1,1,.01,'×']];
+  const motionFields=[['motionSensitivity','Phone movement sensitivity',.15,3,.01,'×'],['motionSmoothness','Movement smoothing',0,1,.01,'%']];
   const imagePaths={original:'launch/emblem-original.webp?v=1203',weathered:'launch/emblem.webp?v=1203-weathered',linked:'launch/linked-rings.webp?v=1203',open:'launch/open-rings.webp?v=1203'};
   const images={};let originalPixels,weatherPixels;const styleCache=new Map();
-  const meta=Object.fromEntries([...numeric,...shineFields,['tintAmount','Color strength',0,1,.01,'%'],['thickness','Ring thickness',.15,1.6,.01,'×']].map(t=>[t[0],t]));
+  const meta=Object.fromEntries([...numeric,...shineFields,...motionFields,['tintAmount','Color strength',0,1,.01,'%'],['thickness','Ring thickness',.15,1.6,.01,'×']].map(t=>[t[0],t]));
   function validate(data){
     const out=copy(defaults);
     for(const p of ['horse','ring'])for(const k of Object.keys(out[p])){
@@ -35,6 +37,7 @@
       if(typeof old==='number'&&Number.isFinite(v)){const m=meta[k];out[p][k]=m?clamp(v,m[2],m[3]):v;}
       else if(typeof old==='boolean'&&typeof v==='boolean')out[p][k]=v;
       else if(k==='style'&&styles.some(([id])=>id===v))out[p][k]=v;
+      else if(k==='shineSource'&&['phone','automatic'].includes(v))out[p][k]=v;
       else if(typeof old==='string'&&/^#[0-9a-f]{6}$/i.test(v||''))out[p][k]=v;
     }
     return out;
@@ -43,10 +46,10 @@
   const save=()=>{try{localStorage.setItem(key,JSON.stringify(state));}catch{}};
   function set(k,v){
     const a=state[part];a[k]=v;
-    const isBeam=k==='sweep'||k.startsWith('shine');
+    const isBeam=k==='sweep'||k.startsWith('shine')||k.startsWith('motion');
     // Editing a light control immediately turns its preview on, so it is
     // never necessary to hunt for a separate switch to see the change.
-    if(k.startsWith('shine')){a.sweep=true;const el=$(part+'-sweep');if(el)el.checked=true;}
+    if(k.startsWith('shine')||k.startsWith('motion')){a.sweep=true;const el=$(part+'-sweep');if(el)el.checked=true;}
     if(isBeam){beamStart[part]=performance.now();}
     else dirty=true;
     save();animating=false;elapsed=SleipnirLaunch.duration;request();
@@ -72,6 +75,48 @@
   function toggle(parent,k,label){
     const row=element('label',null,'toggle-row'),c=element('input');c.type='checkbox';c.id=part+'-'+k;c.checked=state[part][k];c.onchange=()=>set(k,c.checked);row.append(c,element('span',label));parent.append(row);
   }
+  function motionStatus(){
+    const el=$('motion-status');if(el)el.textContent=motion.active?'Phone movement connected · hold the phone naturally and tap Recenter.':motion.simulated?'Desktop tilt simulation is active.':'Phone mode uses the sensors when enabled. Desktop uses the automatic sweep until you simulate a tilt.';
+  }
+  const angularDiff=(a,b)=>((a-b+540)%360)-180;
+  function onOrientation(e){
+    if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+    const beta=e.beta,gamma=e.gamma;motion.last={beta,gamma};
+    if(!motion.origin){motion.origin={beta,gamma};motion.active=true;motion.simulated=false;motionStatus();}
+    const gx=angularDiff(gamma,motion.origin.gamma)/32,gy=angularDiff(beta,motion.origin.beta)/32;
+    const angle=(screen.orientation?.angle||0)*Math.PI/180;
+    motion.targetX=clamp(gx*Math.cos(angle)+gy*Math.sin(angle),-1.35,1.35);
+    motion.targetY=clamp(gy*Math.cos(angle)-gx*Math.sin(angle),-1.35,1.35);request();
+  }
+  async function enableMotion(){
+    const el=$('motion-status');
+    try{
+      if(!window.DeviceOrientationEvent)throw Error('This browser does not expose phone orientation. Use the tilt simulator below.');
+      if(!motion.requested){
+        // Safari may require this explicit user gesture; no sensor data is uploaded.
+        const type=window.DeviceOrientationEvent;
+        if(typeof type.requestPermission==='function'&&await type.requestPermission()!=='granted')throw Error('Motion permission was not granted. Use desktop simulation or enable motion in your browser.');
+        motion.requested=true;window.addEventListener('deviceorientation',onOrientation,{passive:true});
+      }
+      if(el)el.textContent='Waiting for a phone movement… tilt the phone gently.';
+      setTimeout(()=>{if(!motion.active&&$('motion-status'))$('motion-status').textContent='No sensor readings yet. Use desktop tilt simulation if testing on a computer.';},2500);
+      request();
+    }catch(e){if(el)el.textContent=e.message;}
+  }
+  function motionControls(parent){
+    const line=element('div',null,'control-row'),label=element('label','Light movement source'),select=element('select');select.id=part+'-shineSource';label.htmlFor=select.id;
+    for(const [id,name] of [['phone','Phone movement'],['automatic','Automatic sweep']]){const o=element('option',name);o.value=id;select.append(o);}select.value=state[part].shineSource;select.onchange=()=>set('shineSource',select.value);line.append(label,select);parent.append(line);
+    const buttons=element('div',null,'motion-buttons'),enable=element('button','Enable phone movement'),center=element('button','Recenter');
+    enable.type=center.type='button';enable.onclick=enableMotion;center.onclick=()=>{if(motion.last)motion.origin={...motion.last};motion.targetX=0;motion.targetY=0;motion.x={horse:0,ring:0};motion.y={horse:0,ring:0};request();};
+    buttons.append(enable,center);parent.append(buttons);const message=element('p',null,'help');message.id='motion-status';parent.append(message);motionStatus();
+    motionFields.forEach(x=>number(parent,x));
+    const detail=element('details',null,'tilt-simulator'),summary=element('summary','Desktop tilt simulator');detail.append(summary);
+    for(const [axis,label] of [['X','Tilt left / right'],['Y','Tilt forward / back']]){
+      const row=element('div',null,'control-row'),lab=element('label',label),slider=element('input');slider.type='range';slider.id='tilt-'+axis;lab.htmlFor=slider.id;slider.min=-1;slider.max=1;slider.step=.01;slider.value=motion['target'+axis];
+      slider.oninput=()=>{motion.simulated=true;motion.active=false;motion['target'+axis]=+slider.value;state[part].shineSource='phone';state[part].sweep=true;const check=$(part+'-sweep'),source=$(part+'-shineSource');if(check)check.checked=true;if(source)source.value='phone';save();motionStatus();elapsed=SleipnirLaunch.duration;animating=false;request();};row.append(lab,slider);detail.append(row);
+    }
+    parent.append(detail);
+  }
   function controls(){
     panel.replaceChildren();$('horseTab').classList.toggle('active',part==='horse');$('ringTab').classList.toggle('active',part==='ring');
     $('horseTab').setAttribute('aria-pressed',String(part==='horse'));$('ringTab').setAttribute('aria-pressed',String(part==='ring'));
@@ -83,7 +128,7 @@
     }
     const w=group('Weathering & surface');numeric.forEach(x=>number(w,x));
     const tint=group('Metal color');color(tint,'tint','Metal tint');number(tint,meta.tintAmount);
-    const shine=group('Flashlight reflection');toggle(shine,'sweep','Enable moving spotlight');shine.append(element('p','The metal remains visible. Only the area under the moving beam becomes brighter. Adjusting a beam control automatically shows it.','help'));color(shine,'shineColor','Beam color');shineFields.forEach(x=>number(shine,x));
+    const shine=group('Flashlight reflection');toggle(shine,'sweep','Enable moving spotlight');shine.append(element('p','The metal remains visible. Only the area under the moving beam becomes brighter. Adjusting a beam control automatically shows it.','help'));color(shine,'shineColor','Beam color');motionControls(shine);shineFields.forEach(x=>number(shine,x));
   }
   function pixels(image){const c=make(),q=c.getContext('2d',{willReadFrequently:true});q.drawImage(image,0,0,N,N);return q.getImageData(0,0,N,N).data;}
   function random(x,y){const a=Math.sin(x*127.1+y*311.7)*43758.5453;return a-Math.floor(a);}
@@ -185,8 +230,14 @@
     // Begin immediately on the metal, and travel across it like a flashlight
     // spot. The ring starts at its rim, the horse starts at its center.
     const initial=which==='ring'?.22:.5,seconds=Math.max(0,now-beamStart[which])/1000;
-    const p=s.shineSpeed===0||reduced.matches?initial:(initial+seconds/period)%1,dist=(p*2-1)*N*.84,offset=s.shineOffset*N*.45,
-      radius=Math.max(4,N*s.shineWidth),cx=C+ux*dist-uy*offset,cy=C+uy*dist+ux*offset,color=rgb(s.shineColor);
+    const p=s.shineSpeed===0||reduced.matches?initial:(initial+seconds/period)%1,dist=(p*2-1)*N*.84,offset=s.shineOffset*N*.45;
+    const tracking=s.shineSource==='phone'&&(motion.active||motion.simulated),blend=clamp(1-s.motionSmoothness*.91,.045,1);
+    motion.x[which]+=(motion.targetX-motion.x[which])*blend;motion.y[which]+=(motion.targetY-motion.y[which])*blend;
+    const neutral=which==='ring'?-.52*N:0;
+    const radius=Math.max(4,N*s.shineWidth),
+      cx=tracking?C+ux*neutral-uy*offset+motion.x[which]*N*.56*s.motionSensitivity:C+ux*dist-uy*offset,
+      cy=tracking?C+uy*neutral+ux*offset+motion.y[which]*N*.56*s.motionSensitivity:C+uy*dist+ux*offset,
+      color=rgb(s.shineColor);
     const softness=s.shineSoftness,core=.18+(1-softness)*.48,energy=s.shineIntensity,rgba=a=>'rgba('+color.join(',')+','+clamp(a)+')';
     // The circular hotspot and soft falloff are clipped to the metal mask,
     // never the dark backing or holes. Preserve original texture under it.
@@ -211,7 +262,7 @@
     SleipnirLaunch.draw(ctx,w,h,elapsed,frameImage,{wideRing:state.ring.style!=='solid'||state.ring.thickness>1.05});
   }
   function tick(now){raf=0;if(!ready)return;if(animating){elapsed=reduced.matches?SleipnirLaunch.duration:Math.min((now-start)/1000,SleipnirLaunch.duration);if(elapsed>=SleipnirLaunch.duration)animating=false;}
-    draw(now);if(animating||(!reduced.matches&&((state.horse.sweep&&state.horse.shineSpeed>0)||(state.ring.sweep&&state.ring.shineSpeed>0))))request();}
+    draw(now);if(animating||(!reduced.matches&&((state.horse.sweep&&state.horse.shineSpeed>0)||(state.ring.sweep&&state.ring.shineSpeed>0)))||((motion.active||motion.simulated)&&['horse','ring'].some(k=>state[k].sweep&&(Math.abs(motion.targetX-motion.x[k])>.001||Math.abs(motion.targetY-motion.y[k])>.001))))request();}
   function request(){if(!raf)raf=requestAnimationFrame(tick);}
   function replay(){animating=true;elapsed=0;start=performance.now();request();}
   $('horseTab').onclick=()=>{part='horse';controls();};
