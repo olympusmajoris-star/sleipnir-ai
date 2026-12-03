@@ -280,10 +280,16 @@
     const g=ctx.createRadialGradient(x,y,0,x,y,Math.max(1,r));for(const [t,v] of stops)g.addColorStop(t,v);
     ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
   }
-  function drawSky(ctx,W,H,spaceOnly=false){
+  function drawSky(ctx,W,H,spaceOnly=false,now=0){
     ctx.fillStyle='#03050a';ctx.fillRect(0,0,W,H);
     const i=ART[N('sky.photo')];
-    ctx.save();ctx.globalAlpha=N('sky.strength');cover(ctx,i,0,0,W,H);ctx.restore();
+    // A chosen page background replaces only the distant sky. The authored
+    // light, dust, objects, carvings and controls retain their existing values.
+    const chosen=typeof K.drawElementBackground==='function'&&!!K.hasElementBackground?.(ID);
+    ctx.save();
+    if(chosen)K.drawElementBackground(ctx,ID,now);
+    else{ctx.globalAlpha=N('sky.strength');cover(ctx,i,0,0,W,H);}
+    ctx.restore();
     const v=ctx.createLinearGradient(0,0,0,H);
     v.addColorStop(0,'rgba(1,3,7,.37)');v.addColorStop(.5,'rgba(2,4,7,.58)');v.addColorStop(1,'rgba(1,3,8,.27)');
     ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
@@ -297,9 +303,9 @@
       base.addColorStop(1,'rgba(190,164,132,'+strength*.78+')');
       ctx.save();ctx.globalCompositeOperation='screen';ctx.fillStyle=base;ctx.fillRect(0,0,W,H);ctx.restore();
     }
-    if(!i){for(const [x,y,s,a] of stars){ctx.fillStyle='rgba(195,209,224,'+(a*.6)+')';ctx.fillRect(x*W,y*H,s,s);}}
+    if(!chosen&&!i){for(const [x,y,s,a] of stars){ctx.fillStyle='rgba(195,209,224,'+(a*.6)+')';ctx.fillRect(x*W,y*H,s,s);}}
   }
-  function drawSpaceFade(ctx,W,H){
+  function drawSpaceFade(ctx,W,H,now=0){
     if(!brightHome()||!N('home.fadeOn'))return;
     const start=N('home.fadeStart'),end=Math.max(start+.025,N('home.fadeEnd')),rough=N('home.fadeRough'),opacity=N('home.fadeDark');
     const key=[start,end,rough,opacity,!!dustPhoto.naturalWidth].join('|');
@@ -316,7 +322,7 @@
       q.putImageData(d,0,0);
     }
     if(fadeBuffer.width!==W||fadeBuffer.height!==H){fadeBuffer.width=W;fadeBuffer.height=H;}
-    const q=fadeBuffer.getContext('2d');q.clearRect(0,0,W,H);drawSky(q,W,H,true);
+    const q=fadeBuffer.getContext('2d');q.clearRect(0,0,W,H);drawSky(q,W,H,true,now);
     q.globalCompositeOperation='destination-in';q.drawImage(fadeMask,0,0,W,H);q.globalCompositeOperation='source-over';
     ctx.drawImage(fadeBuffer,0,0,W,H);
   }
@@ -1090,8 +1096,8 @@
   }
   function draw(ctx,now,studio){
     const W=K.W,H=K.H,L=starPosition(W,H);M.g={hole:null,nodes:[],dock:[]};
-    drawSky(ctx,W,H);
-    drawPlane(ctx,W,H,L);drawGazeShadow(ctx,L,W,H);drawRemnantShadows(ctx,L,W,H);drawSpaceFade(ctx,W,H);
+    drawSky(ctx,W,H,false,now);
+    drawPlane(ctx,W,H,L);drawGazeShadow(ctx,L,W,H);drawRemnantShadows(ctx,L,W,H);drawSpaceFade(ctx,W,H,now);
     const orbits=orbitBodies(L,W,H);M.g.orbits=orbits;
     const objects=makeObjects(M.time);
     for(const o of objects)if(o.z<0)shadow(ctx,o.p,L,o.size,o.alpha*.72);

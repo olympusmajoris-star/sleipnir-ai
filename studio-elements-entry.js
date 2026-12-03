@@ -13,7 +13,7 @@
     loadScript('studio-elements-canvas.js?v=symbols-1203b',()=>window.StudioElementsCanvas),
     loadScript('studio-media.js?v=backgrounds-1203',()=>window.SharedStudioMedia)
   ]).then(()=>loadScript('studio-page-tools.js?v=elements-1203',()=>window.StudioPageTools))
-    .then(()=>loadScript('studio-element-extensions.js?v=symbols-1203b',()=>window.StudioPageTools?.elementsEnabled))
+    .then(()=>loadScript('studio-element-extensions.js?v=layout-1203c',()=>window.StudioPageTools?.elementsEnabled))
     .then(()=>loadScript('portable-layer-surface.js?v=1203',()=>window.PortableLayerSurface))
     .then(()=>{painter=StudioElementsCanvas.create();return loadScript('studio-portable-layers.js?v=1203',()=>window.StudioPortableLayersMounted);});
   dependencies.catch(()=>kit.status?.('The element tools could not load. Reload this page to retry.'));
@@ -24,6 +24,7 @@
     return entry.layers;
   }
   kit.setElementDraft=(target,layers)=>drafts.set(stamp(target.page,target.part||''),layers);
+  kit.hasElementBackground=id=>!!painter&&read(id,'background').some(layer=>layer.show!==false);
   kit.drawElementBackground=(ctx,id,now)=>{const layers=read(id,'background');if(layers.length&&painter)painter.draw(ctx,layers,now,kit.W,kit.H);};
   kit.hasElementStripBackground=id=>read(id,'top-background').length>0;
   kit.elementStripSnapshot=(id,w,h,now)=>{
@@ -40,6 +41,7 @@
   }
   kit.openBackgrounds=()=>openEditor('background',kit.cur?.id==='sky'?'top-background':'background');
   kit.openElements=()=>openEditor('element','');
+  dispatchEvent(new CustomEvent('studio:element-tools-ready'));
   function buttons(){
     const target=document.getElementById('pinBtns');if(!target||target.querySelector('[data-element-tool]'))return;
     for(const [label,fn]of [['Backgrounds',kit.openBackgrounds],['Add element',kit.openElements]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.elementTool='1';b.onclick=fn;target.append(b);}

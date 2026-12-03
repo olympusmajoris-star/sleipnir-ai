@@ -3,15 +3,24 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const particles=require('../studio-particles.js');
 const symbols=require('../studio-symbols.js');
 const script=fs.readFileSync(require.resolve('../studio-element-extensions.js'),'utf8');
-function harness({readOnly=false,withMedia=true}={}){
+function harness({readOnly=false,withMedia=true,withPanel=false}={}){
  let doc={_studioLayers:[]},serial=0,selected='',syncHook=null,panelHook=null,basePanels=0;const snapshots=[],requests=[];
  const stage={querySelector:()=>null,addEventListener(){},removeEventListener(){}};
- const document={hidden:false,addEventListener(){},removeEventListener(){}};
+ const created=[];
+ class Node{
+  constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.attributes={};this.className='';this.isConnected=true;this._value='';created.push(this);}
+  get value(){return this._value;}set value(value){this._value=String(value);}
+  setAttribute(name,value){this.attributes[name]=String(value);}getAttribute(name){return this.attributes[name]??null;}
+  append(...nodes){this.children.push(...nodes);}prepend(...nodes){this.children.unshift(...nodes);}
+  querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
+  querySelectorAll(selector){const result=[];const match=node=>selector.startsWith('.')?node.className.split(' ').includes(selector.slice(1)):selector==='[data-studio-group]'?node.dataset.studioGroup!==undefined:selector.split(',').includes(node.tagName.toLowerCase());const walk=node=>{for(const child of node.children){if(match(child))result.push(child);walk(child);}};walk(this);return result;}
+ }
+ const document={hidden:false,addEventListener(){},removeEventListener(){},createElement:tag=>new Node(tag)};
  const media=withMedia?{open:request=>requests.push(request)}:undefined;
  const Tools={makeLayer:(kind,asset={})=>({id:'layer-'+(++serial),kind,name:asset.name||kind,src:asset.url||'',mediaKind:asset.kind||'image',width:120,height:120,x:195,y:350,opacity:1,fill:'#162931',fillOpacity:0}),mount:options=>{
   const api={
    selectedId:()=>selected,isEditing:()=>!readOnly,setPanelRenderer:fn=>{panelHook=fn;},setSyncListener:fn=>{syncHook=fn;},
-   sync:()=>syncHook?.({layers:doc._studioLayers}),panel:()=>{basePanels++;},
+   sync:()=>syncHook?.({layers:doc._studioLayers}),panel:pn=>{basePanels++;if(withPanel){pn.children=[];const context=new Node('div');context.className='spt-context';pn.append(context);}},
    add:(kind,assets=[{}],configure)=>{if(readOnly)return;for(const asset of assets){const l=Tools.makeLayer(kind,asset);configure?.(l,asset);doc._studioLayers.push(l);selected=l.id;}api.commit();},
    commit:()=>{if(readOnly)return;api.sync();snapshots.push(JSON.parse(JSON.stringify(doc._studioLayers)));},
    pause(){api.sync();},dispose(){syncHook=null;panelHook=null;}
@@ -20,7 +29,7 @@ function harness({readOnly=false,withMedia=true}={}){
  const window={StudioPageTools:Tools,StudioParticles:particles,StudioSymbols:symbols};
  vm.runInNewContext(script,{window,document,CSS:{escape:s=>s},requestAnimationFrame:()=>1,cancelAnimationFrame(){},performance:{now:()=>0}});
  const engine=Tools.mount({stage,media,getState:()=>({page:'Asgard',S:doc,sec:'design'}),readOnly});
- return {engine,requests,snapshots,get doc(){return doc;},switchDoc(){doc={_studioLayers:[]};},get basePanels(){return basePanels;}};
+ return {engine,requests,snapshots,get doc(){return doc;},switchDoc(){doc={_studioLayers:[]};},get basePanels(){return basePanels;},renderPanel(){const panel=new Node('div');engine.panel(panel);return panel;},field(label){const result=created.findLast(node=>node.getAttribute('aria-label')===label);assert.ok(result,'Missing control: '+label);return result;}};
 }
 
 test('choosing or canceling a background adds nothing until selection, then saves one fully configured element',()=>{
@@ -64,4 +73,29 @@ test('pending symbol selections cannot cross parent, page, locked state, or disp
  h.engine.addSymbolImage();second.locked=true;h.requests[1].onSelect(artwork);h.engine.addSymbolText();assert.equal(second.symbols,undefined);assert.equal(h.snapshots.length,count);
  second.locked=false;h.engine.addSymbolImage();h.switchDoc();h.requests[2].onSelect(artwork);assert.equal(h.snapshots.length,count);
  h.engine.add('frame');h.engine.addSymbolImage();const last=h.doc._studioLayers[0],lastCount=h.snapshots.length;h.engine.dispose();h.requests[3].onSelect(artwork);assert.equal(last.symbols,undefined);assert.equal(h.snapshots.length,lastCount);
+});
+
+test('typed symbol numbers update the range and attached symbol immediately, while sliders update exact values',()=>{
+ const h=harness({withPanel:true});h.engine.add('frame');h.engine.addSymbolText();h.renderPanel();
+ const layer=h.doc._studioLayers[0],exact=h.field('Symbol width exact value'),range=h.field('Symbol width');
+ exact.value='40';exact.oninput();
+ assert.equal(layer.symbols[0].width,40);assert.equal(range.value,'40');assert.equal(exact.value,'40');
+ range.value='60';range.oninput();
+ assert.equal(layer.symbols[0].width,60);assert.equal(exact.value,'60');
+ const angle=h.field('Symbol rotation exact value'),rotation=h.field('Symbol rotation');
+ angle.value='-30';angle.oninput();
+ assert.equal(layer.symbols[0].rotation,-30);assert.equal(rotation.value,'-30');
+});
+
+test('partial exact-value typing preserves the saved value and final changes restore or clamp it',()=>{
+ const h=harness({withPanel:true});h.engine.add('frame');h.engine.addSymbolText();h.renderPanel();
+ const layer=h.doc._studioLayers[0],exact=h.field('Symbol width exact value'),range=h.field('Symbol width');
+ exact.value='40';exact.oninput();const saved=h.snapshots.length;
+ for(const value of ['', '-', 'invalid', '300']){
+  exact.value=value;exact.oninput();assert.equal(exact.value,value);assert.equal(range.value,'40');assert.equal(layer.symbols[0].width,40);
+ }
+ assert.equal(h.snapshots.length,saved);
+ exact.value='';exact.onchange();assert.equal(exact.value,'40');assert.equal(layer.symbols[0].width,40);
+ exact.value='invalid';exact.onchange();assert.equal(exact.value,'40');assert.equal(layer.symbols[0].width,40);
+ exact.value='300';exact.onchange();assert.equal(exact.value,'200');assert.equal(range.value,'200');assert.equal(layer.symbols[0].width,200);
 });

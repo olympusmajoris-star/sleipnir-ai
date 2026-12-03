@@ -13,14 +13,125 @@
     textAlign:'Spacing & alignment',letterSpacing:'Spacing & alignment',lineHeight:'Spacing & alignment',padding:'Spacing & alignment',
     motion:'Movement',distance:'Movement',rotationMotion:'Movement',period:'Timing',phase:'Timing'
   };
-  function moduleName(row,host){
-    if(row.dataset.studioModule)return row.dataset.studioModule;
-    const control=row.dataset.studioControlKey||row.querySelector('[data-control]')?.dataset.control||'';
-    const topic=row.dataset.studioSection||host.dataset.studioSection||host.dataset.studioGroup||'Controls';
+  // Module labels are presentation only. The original control keys and rows
+  // remain the source of truth for values, rendering, undo and saving.
+  const fields=groups=>Object.fromEntries(Object.entries(groups).flatMap(([title,keys])=>keys.split(' ').map(key=>[key,title])));
+  const objectModules=fields({
+    'Object & placement':'on x y size rot',
+    'Object name':'labelX labelGap labelScale',
+    'Rock surface':'rockAsset rockBrightness rockCyan',
+    'Artwork position & size':'tileX tileY tileScale tileRotation',
+    'Artwork on the rock':'tileSquash tileSlant tileRelief tileFollow',
+    'Artwork appearance':'tileOpacity tileSaturation tileBrightness',
+    'Shadow shape':'castOn castLength castWidth castAngle castOffset',
+    'Shadow appearance':'castDarkness castSoftness'
+  });
+  const nodeModules=fields({'Rock appearance':'on art orb','Position & size':'x z size rot'});
+  const debrisModules=fields({
+    'Amount & size':'on count min max',
+    'Travel & spin':'speed depth spin direction',
+    'Debris field':'spread y opacity span',
+    'Orbiting fragments':'orbit orbitRadius orbitSpeed orbitTilt'
+  });
+  const rockModules=fields({
+    'Rock surface':'on asset brightness opacity',
+    'Placement & angle':'x offsetY scale size rotation lean',
+    'Rock motion':'drift driftSpeed turn motionSpeed motionPaused',
+    'Rock name':'label labelX labelGap labelColor',
+    'Symbol & placement':'layer rune.symbol rune.x rune.y',
+    'Carving size & angle':'rune.size rune.height rune.angle rune.slant',
+    'Carving detail':'rune.width rune.depth rune.roughness rune.follow',
+    'Rune glow':'rune.color rune.intensity rune.spread rune.softness',
+    'Breathing glow':'rune.pulse rune.pulseSpeed',
+    'Original cracks':'cracks.intensity cracks.spread cracks.recolor cracks.color'
+  });
+  // Gaze and the four navigation stones use the same renderer controls with
+  // different saved field names. Normalize labels only, never their values.
+  const gazeFields={
+    runeOn:'on',runeAsset:'asset',title:'label',runeX:'x',runeY:'offsetY',runeScale:'scale',runeRockSize:'size',
+    runeRotation:'rotation',runeLean:'lean',runeBrightness:'brightness',runeOpacity:'opacity',
+    runeDrift:'drift',runeDriftSpeed:'driftSpeed',runeTurn:'turn',motionSpeed:'motionSpeed',motionPaused:'motionPaused',
+    titleX:'labelX',runeLabelGap:'labelGap',titleColor:'labelColor',runeLayer:'layer',runeSymbol:'rune.symbol',
+    runeFaceX:'rune.x',runeFaceY:'rune.y',runeGlyphSize:'rune.size',runeAngle:'rune.angle',runeSlant:'rune.slant',
+    runeHeight:'rune.height',runeWidth:'rune.width',runeDepth:'rune.depth',runeRoughness:'rune.roughness',runeFollow:'rune.follow',
+    runeColor:'rune.color',runeIntensity:'rune.intensity',runeGlow:'rune.spread',runeSoftness:'rune.softness',
+    runePulse:'rune.pulse',runePulseSpeed:'rune.pulseSpeed',runeCracks:'cracks.intensity',crackSpread:'cracks.spread',
+    runeRecolor:'cracks.recolor',crackColor:'cracks.color'
+  };
+  const sceneModules=fields({
+    'Page atmosphere':'home.style home.illumination home.dustHeight home.dustCenter',
+    'Title content & style':'home.brand home.brandText home.brandFont home.brandColor',
+    'Title placement & finish':'home.brandX home.brandY home.brandRot home.brandOpacity home.brandShadow',
+    'Logo appearance':'home.logoOn home.logoSize home.logoOpacity',
+    'Logo placement':'home.logoX home.logoY home.logoRot',
+    'Light source':'light.kind light.motion',
+    'Star position':'home.starY light.x light.y',
+    'Star size & light':'home.starSize star.diameter star.glow',
+    'Ring arrangement':'ring.count ring.spacing ring.depthCurve',
+    'Orbit motion':'ring.periodHours ring.direction',
+    'Star clearance':'ring.transits',
+    'Trailing fragments':'ring.trailsOn ring.trailDensity ring.trailLength ring.trailSpread ring.trailSize ring.trailOpacity',
+    'Fine debris belt':'ring.beltOn ring.beltDensity ring.beltSize ring.beltOpacity',
+    'Heat shape':'heat.strength heat.reach heat.vertical heat.core',
+    'Heat motion':'heat.on heat.speed heat.detail',
+    'Light atmosphere':'light.exposure light.saturation light.reach light.haze',
+    'Rock lighting':'light.rockGlow light.rockShade',
+    'Search appearance':'search.look search.mode search.motion',
+    'Gaze interaction':'gaze.touchStyle gaze.triggerWidthScale gaze.heightScale gaze.rotation',
+    'Search surface':'search.opacity search.round search.customFill search.fillColor',
+    'Search edge & glow':'search.edgeColor search.edgeWidth search.glow search.rim',
+    'Search text':'search.textColor search.hint search.font light.searchLabel',
+    'Search position':'home.searchY search.x search.y search.offset',
+    'Search dimensions':'home.searchWidth search.width search.height search.stretch',
+    'Gas movement':'gaze.motion gaze.roll gaze.rollSpeed',
+    'Gas edge shape':'gaze.curve gaze.feather gaze.irregularity gaze.wisps',
+    'Side taper':'gaze.leftTaper gaze.rightTaper',
+    'Opening':'gaze.voidColor gaze.skyReveal',
+    'Gas rim':'gaze.rimColor gaze.rimStrength gaze.rimWidth',
+    'Eye appearance':'gaze.eyesOn gaze.eyeOpacity gaze.eyeBrightness gaze.eyeBlur',
+    'Eye placement & depth':'gaze.eyeX gaze.eyeY gaze.eyeSize gaze.eyeAspect gaze.eyeSpacing gaze.eyeDepth',
+    'Eye color':'gaze.eyeTint gaze.eyeTintStrength',
+    'Individual eye alignment':'gaze.eyeTilt gaze.leftEyeTilt gaze.rightEyeTilt gaze.leftEyeY gaze.rightEyeY',
+    'Search prompt':'holo.prompt holo.promptOpacity holo.querySize holo.textColor',
+    'Glass surface':'holo.glassColor holo.opacity holo.blur holo.veil',
+    'Hologram glow':'holo.toolColor holo.glowColor holo.glow',
+    'Results layout':'holo.top holo.queryGap holo.resultSize holo.resultsOffset holo.resultGap',
+    'Motion & preview':'holo.arrival holo.stagger holo.previewNote',
+    'Debris amount & size':'fragments.density fragments.minSize fragments.maxSize fragments.size',
+    'Debris motion':'fragments.motion fragments.followArms fragments.speed',
+    'Field & depth':'fragments.depth fragments.opacity fragments.armMix fragments.spread',
+    'Category artwork':'nodes.scale home.objectMaterial home.objectScale',
+    'Category names':'nodes.labels nodes.font nodes.labelColor home.labelSize home.labelColor',
+    'Object shadows':'home.remnantShadows home.objectShadow',
+    'Dock placement':'dock.on dock.size dock.y',
+    'Dock labels':'dock.labels dock.font',
+    'Dock motion':'dock.motionSpeed dock.motionPaused',
+    'Shadow shape':'gaze.shadowOn gaze.shadowLength gaze.shadowWidth gaze.shadowAngle gaze.shadowOffset',
+    'Shadow appearance':'gaze.shadowDarkness gaze.shadowSoftness',
+    'Font & style':'gaze.titleOn gaze.titleFont gaze.titleFamily gaze.titleWeight',
+    'Lettering finish':'gaze.titleY gaze.titleOpacity gaze.titleShadow'
+  });
+  const orbitModules=fields({
+    'Remnant appearance':'on art near far sizeMultiplier',
+    'Orbit shape':'radius incline tilt phase',
+    'Orbit motion':'spin periodMinutes previewRate',
+    'Star clearance':'clearStar'
+  });
+  function ragnarokModule(control,topic){
+    let match=/^object\.[^.]+\.(.+)$/.exec(control);if(match)return objectModules[match[1]]||topic;
+    match=/^node\.[^.]+\.(.+)$/.exec(control);if(match)return nodeModules[match[1]]||topic;
+    match=/^(?:dock|gaze)\.debris\.(.+)$/.exec(control);if(match)return debrisModules[match[1]]||topic;
+    match=/^dock\.(?:home|swap|track|messages)\.(.+)$/.exec(control);if(match)return rockModules[match[1]]||topic;
+    if(control.startsWith('gaze.')){const field=gazeFields[control.slice(5)];if(field)return rockModules[field]||topic;}
+    match=/^orbit\.(?:outer|inner)\.(.+)$/.exec(control);if(match)return orbitModules[match[1]]||topic;
+    return sceneModules[control]||topic;
+  }
+  function controlModule(control,topic='Controls',screen=''){
     if(control.startsWith('_studioLayers.')){
       const key=control.slice('_studioLayers.'.length);
       return key.startsWith('action.')?'Tap action':layerModules[key]||topic;
     }
+    if(screen==='ragnarok-home-draft')return ragnarokModule(control,topic);
     if(/^op\./.test(control))return 'Hole strengths';
     if(/^look\.pulse/.test(control))return 'Pulse';
     if(/^look\.warm/.test(control)||control==='look.hues')return 'Color & warmth';
@@ -32,6 +143,14 @@
     const arc=/^rim\.(?:color|alpha)(\d+)$/.exec(control);if(arc)return 'Arc '+arc[1];
     return topic;
   }
+  function moduleName(row,host){
+    if(row.dataset.studioModule)return row.dataset.studioModule;
+    const control=row.dataset.studioControlKey||row.querySelector('[data-control]')?.dataset.control||'';
+    const topic=row.dataset.studioSection||host.dataset.studioSection||host.dataset.studioGroup||'Controls';
+    const screen=row.dataset.studioScreen||host.dataset.studioScreen||window.StudioKit?.cur?.id||'';
+    return controlModule(control,topic,screen);
+  }
+  if(typeof module==='object'&&module.exports){module.exports={controlModule};return;}
   function groupControls(host){
     const pending=Array.from(host.children).filter(row=>row.matches('.row,.pg-row'));
     if(!pending.length)return;

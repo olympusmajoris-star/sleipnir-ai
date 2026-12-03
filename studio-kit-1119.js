@@ -88,7 +88,7 @@ select,input[type=text],input[type=number]{background:#0c1219;border:1px solid v
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%) translateY(20px);max-width:86vw;background:rgba(10,14,19,.92);color:#e8eef5;border:1px solid #2a3a4a;border-radius:14px;padding:10px 14px;font:500 13px/1.35 Roboto,system-ui,sans-serif;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20}#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}html.viewonly #mobBtns,html.viewonly #side{display:none!important}#mobBtns{display:none}#phoneLink{font-size:12px;color:var(--mut)}#phoneLink a{color:#9fe}
 #cameraTools{margin:0 10px 6px;border:1px solid var(--line);border-radius:8px;padding:6px 10px}#cameraTools[hidden]{display:none}#cameraTools summary{cursor:pointer;color:#b9e5dc}#cameraSourceRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px}#selCamera{max-width:260px}#cameraInfo{font-size:12px;color:var(--mut);padding-top:6px}#cameraPreview[hidden]{display:none}#cameraPreview{padding-top:8px}#cam{display:block;max-width:100%;width:260px;height:146px;object-fit:contain;background:#000}#cameraPreview p{margin:4px 0;color:var(--mut);font-size:12px}
 @media (max-width:820px){#app{display:block}#areas,#pages{display:none}#workBody{display:block}#workBody.choosing #chips{display:flex}#bar{top:40px}#stageWrap{position:fixed;inset:0;padding:0;border:0}#stage{border-radius:0;box-shadow:none}#iphone{padding:0;border-radius:0;box-shadow:none;background:none}#iphone i{display:none}#side{position:fixed;left:0;right:0;bottom:0;height:52vh;background:rgba(10,14,19,.97);border-top:1px solid var(--line);border-radius:16px 16px 0 0;transform:translateY(105%);transition:transform .25s;z-index:5}#side.open{transform:none}#work{display:block;flex:1 0 180px;min-height:180px;padding:8px;overflow:auto}#zoomBox{display:none}#controls{height:auto;overflow:visible;padding-right:0}.row{grid-template-columns:118px minmax(0,1fr) 28px}#bar .desk{display:none}#mobBtns{display:flex;gap:8px;position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 10px);z-index:6}#mobBtns button{background:rgba(10,14,19,.75);backdrop-filter:blur(6px)}}`;
-const HTML = `<div id="app"><div id="areas"></div><div id="pages"><div id="screens"></div></div><div id="stageWrap"><div id="iphone"><canvas id="stage"></canvas><i class="ip-island"></i><i class="ip-btn ip-action"></i><i class="ip-btn ip-volup"></i><i class="ip-btn ip-voldn"></i><i class="ip-btn ip-power"></i><i class="ip-btn ip-cam"></i></div></div><div id="side"><div id="tabs"></div><div id="work"><div id="workHead"><button id="bBack" title="Back to the list">← Back</button><b id="workTitle"></b><button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bHl" title="See the page clean, without the gold edges">Preview</button><button id="bZoom" title="Show or hide the close-up">Close-up</button><button id="bSave" title="Save to the shared studio, then pick the next thing">Save</button><span class="sep"></span><button id="bPick" title="Click a part on the phone to open its controls">Pick part</button><span id="pinBtns"></span><button id="bTools" title="Page tools, phone size, camera, store editor, transitions">Tools ▾</button></div><div id="status">Loading…</div><div id="bar" hidden><div class="tt">PAGE TOOLS</div><div id="crumb"></div><span id="screenBtns"></span><select id="selPhone" class="desk" title="Phone screen size"></select><details id="cameraTools" hidden><summary>Camera source &amp; original feed</summary><div id="cameraSourceRow"><label for="selCamera">Camera</label><select id="selCamera"><option value="">Automatic camera</option></select><button id="bCameraReconnect">Reconnect</button><button id="bCameraPreview">Show original feed</button></div><div id="cameraInfo" role="status"></div><div id="cameraPreview" hidden><video id="cam" playsinline muted autoplay></video><p>This is the camera before any Studio effects. If the white symbol appears here, check the selected camera or its privacy shutter.</p></div></details></div><div id="workBody" class="choosing"><div id="chips"></div><div id="controls" tabindex="0" role="region" aria-label="Scrollable settings"></div><div id="zoomBox"><div id="zoomWrap"><canvas id="zoom"></canvas><div id="zoomLab"></div></div><div id="legend"><i></i> dashed gold edge = what the control you're on changes</div><div id="zoomHelp">Close-up of the part you're editing, live.</div><div id="phoneLink"></div></div></div></div></div></div><div id="mobBtns"><button id="mPick">Pick part</button><button id="mCtl">Controls</button></div><dialog id="extDlg"><header><b id="extTitle"></b><button id="extClose">Close</button></header><iframe id="extFrame" title="Editor"></iframe></dialog>`;
+const HTML = `<div id="app"><nav id="apps" aria-label="Choose app"></nav><header id="areaBar"><div class="nav-caption"><span class="step">1</span> Main components</div><nav id="areas" aria-label="Main components"></nav></header><aside id="pages"><div class="nav-caption"><span class="step">2</span> Pages &amp; sections</div><b id="pageHeading"></b><nav id="screens" aria-label="Pages and sections"></nav></aside><div id="stageWrap"><div id="previewCaption"></div><div id="iphone"><canvas id="stage"></canvas><i class="ip-island"></i><i class="ip-btn ip-action"></i><i class="ip-btn ip-volup"></i><i class="ip-btn ip-voldn"></i><i class="ip-btn ip-power"></i><i class="ip-btn ip-cam"></i></div></div><div id="side"><div id="elementBar"><div class="nav-caption"><span class="step">3</span> Elements</div><nav id="tabs" aria-label="Page elements"></nav></div><div id="work"><div id="workHead"><button id="bBack" title="Back to adjustment topics">← Back</button><b id="workTitle"></b><button id="bPick" title="Click a part on the phone to open its controls">Pick part</button><span id="pinBtns"></span><button id="bTools" title="Page tools, phone size, camera, store editor, transitions">Tools ▾</button></div><div id="status">Loading…</div><div id="bar" hidden><div class="tt">PAGE TOOLS</div><div id="crumb"></div><span id="screenBtns"></span><select id="selPhone" class="desk" title="Phone screen size"></select><details id="cameraTools" hidden><summary>Camera source &amp; original feed</summary><div id="cameraSourceRow"><label for="selCamera">Camera</label><select id="selCamera"><option value="">Automatic camera</option></select><button id="bCameraReconnect">Reconnect</button><button id="bCameraPreview">Show original feed</button></div><div id="cameraInfo" role="status"></div><div id="cameraPreview" hidden><video id="cam" playsinline muted autoplay></video><p>This is the camera before any Studio effects. If the white symbol appears here, check the selected camera or its privacy shutter.</p></div></details></div><div id="workBody" class="choosing"><div id="chips" role="navigation" aria-label="Adjustment topics"></div><div id="choiceHint"><span class="step">5</span><h2>Control workspace</h2><p>Choose one adjustment on the left.<br>Its control boxes will fill this space.</p></div><div id="controls" tabindex="0" role="region" aria-label="Control modules"></div><div id="zoomBox"><div id="zoomWrap"><canvas id="zoom"></canvas><div id="zoomLab"></div></div><div id="legend"><i></i> dashed gold edge = what the control you're on changes</div><div id="zoomHelp">Close-up of the part you're editing, live.</div><div id="phoneLink"></div></div></div><footer id="workActions"><button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bHl" title="See the page clean, without the gold edges">Preview</button><button id="bZoom" title="Show or hide the close-up">Close-up</button><button id="bSave" title="Save to the shared studio, then pick the next thing">Save</button></footer></div></div></div><div id="mobBtns"><button id="mPick">Pick part</button><button id="mCtl">Controls</button></div><dialog id="extDlg"><header><b id="extTitle"></b><button id="extClose">Close</button></header><iframe id="extFrame" title="Editor"></iframe></dialog>`;
 
 const K = { TAU, D2R, clamp, ease, smooth, wrap, rgb, rgba, mix, hsv, WHITE, scaleOf, blur, arc, shadowBlurFor, makeSpec, bgSpec, W: 390, H: 844, isMobile: false, screens: {}, order: [] };
 let cur = null; // current screen
@@ -217,7 +217,7 @@ function layout() {
   K.viewOnly = K.isMobile && !/[?&]edit=1/.test(location.search); document.documentElement.classList.toggle('viewonly', K.viewOnly);
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   if (K.isMobile) { K.W = Math.round(window.innerWidth); K.H = Math.round(window.innerHeight); cssScale = 1; stage.style.width = K.W + 'px'; stage.style.height = K.H + 'px'; }
-  else { const [pw, ph] = ($('selPhone').value || '402x874').split('x').map(Number); K.W = pw; K.H = ph; const availH = window.innerHeight - ($('areas') ? $('areas').offsetHeight : 0) - 20, availW = Math.max(240, window.innerWidth * .34); const frame = K.W === 402 ? 30 : 0; cssScale = Math.min((availH - frame) / (K.H + 20 * (frame ? 1 : 0)), (availW - frame) / (K.W + 20 * (frame ? 1 : 0))); stage.style.width = K.W * cssScale + 'px'; stage.style.height = K.H * cssScale + 'px'; }
+  else { const [pw, ph] = ($('selPhone').value || '402x874').split('x').map(Number); K.W = pw; K.H = ph; const wrap = $('stageWrap'), availH = Math.max(240, wrap.clientHeight - 56), availW = Math.max(180, wrap.clientWidth - 28); const frame = K.W === 402 ? 30 : 0; cssScale = Math.min((availH - frame) / (K.H + 20 * (frame ? 1 : 0)), (availW - frame) / (K.W + 20 * (frame ? 1 : 0))); stage.style.width = K.W * cssScale + 'px'; stage.style.height = K.H * cssScale + 'px'; }
   const ip = $('iphone'); if (ip) ip.style.setProperty('--ps', K.isMobile ? 1 : (K.W === 402 ? cssScale : 0));
   stage.width = Math.round(K.W * cssScale * dpr); stage.height = Math.round(K.H * cssScale * dpr);
   const zr = zoom.getBoundingClientRect(); zoom.width = Math.round((zr.width || 340) * dpr); zoom.height = Math.round((zr.width || 340) * dpr);
@@ -249,7 +249,7 @@ const PAGES = {
 };
 function areaOf(id) { const sc = K.screens[id]; if (sc && sc.area) return sc.area; for (const a of AREAS) if (PAGES[a].some(p => p[0] === 'screen' && p[1] === id)) return a; return 'Asgard'; }
 let area = null; const lastPage = {};
-function buildScreens() {
+function buildLegacyScreens() {
   if (!area) area = areaOf(cur.id);
   if (areaOf(cur.id) === area) lastPage[area] = cur.id;
   const ar = $('areas'); ar.innerHTML = '';
@@ -265,17 +265,135 @@ function buildScreens() {
   // Any studio page not placed above still shows in its own area, so nothing is left out.
   K.order.forEach(id => { if (listed.has(id) || areaOf(id) !== area || PAGES[area].some(p => p[0] === 'screen' && p[1] === id)) return; const s = K.screens[id], b = document.createElement('button'); b.textContent = s.title; b.className = s === cur ? 'on' : ''; b.onclick = () => K.show(id); el.appendChild(b); });
 }
-function parts() { const gs = groups(), own = gs.filter(g => !isShared(g)); if (gs.some(isShared)) own.push(SHARED_PART); return own; }
-function partOf(g) { return isShared(g) ? SHARED_PART : g; }
+// Navigation is UI state only. Screen IDs, document IDs and saved values never move.
+let navSelection = null;
+let pendingElementAction = null;
+let navigationRequest = 0;
+const navModel = () => window.StudioNavigation;
+function selectedPage() { const n = navSelection; return n && navModel()?.getPage(n.app, n.component, n.page); }
+function validNavigation(n) { return n && navModel()?.getPage(n.app, n.component, n.page) ? n : null; }
+function navigationFromURL() {
+  const [app, component, page] = (new URL(location.href).searchParams.get('nav') || '').split('/');
+  return validNavigation({ app, component, page });
+}
+function rememberNavigation() {
+  if (!navSelection) return;
+  localSet('navigation.' + navSelection.app, navSelection);
+}
+function writeNavigationURL(replace = true) {
+  if (!navSelection || !cur) return;
+  const u = new URL(location.href);
+  u.searchParams.set('nav', [navSelection.app, navSelection.component, navSelection.page].join('/'));
+  u.hash = cur.id;
+  try { history[replace ? 'replaceState' : 'pushState'](null, '', u.href); } catch (e) {}
+}
+function alignNavigation(sc, opts) {
+  const requested = validNavigation(opts.navigation);
+  if (requested && navModel().getPage(requested.app, requested.component, requested.page).screen === sc.id) navSelection = requested;
+  else if (!selectedPage() || selectedPage().screen !== sc.id) navSelection = navModel()?.infer(sc.id, opts.group) || null;
+  rememberNavigation();
+}
+function navigationButton(label, selected, action) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+  b.classList.toggle('on', !!selected); b.setAttribute('aria-current', selected ? 'true' : 'false'); b.onclick = action;
+  return b;
+}
+function navigateToEntry(next, screen) {
+  const u = new URL(next.app === 'asgard' ? 'asgard-studio-1120.html' : 'sleipnir-studio-1120.html', location.href);
+  u.searchParams.set('v', 'layout-1203c'); u.searchParams.set('nav', [next.app, next.component, next.page].join('/'));
+  if (screen) u.hash = screen; location.href = u.href;
+}
+function runNavigationAction(page) {
+  const action = page.action || '';
+  if (page.url) { ext(page.label, page.url)(); return; }
+  if ((action.startsWith('store:') || action === 'counter' || action === 'dining') && !window.SleipnirStoreWorkspace) { navigateToEntry(navSelection); return; }
+  if (action.startsWith('store:')) { store(action.slice(6))(); return; }
+  const actions = {
+    backgrounds: () => openElementTool('backgrounds'), elements: () => openElementTool('elements'),
+    post: () => window.AsgardPostWorkspace ? window.AsgardPostWorkspace.open() : ext('Carve a Saga', 'asgard-post-editor.html')(),
+    people: () => { const b = Array.from($('pinBtns').querySelectorAll('button')).find(b => b.textContent === 'People'); if (b) b.click(); },
+    transitions: () => { const b = $('transition-open-desktop'); if (b) b.click(); else navigateToEntry(navSelection, cur.id); },
+    cabin: () => window.RavenWindshieldWorkspace ? window.RavenWindshieldWorkspace.open() : ext('Raven · Cabin designer', 'raven-cabin-studio.html')(),
+    scenes: () => window.RavenScenesWorkspace ? window.RavenScenesWorkspace.open() : ext('Raven · Scene designer', 'raven-scenes-studio.html')(),
+    counter: store('fast_casual'), dining: store('sit_down')
+  };
+  if (actions[action]) actions[action]();
+  else K.status(page.description || page.label + ' does not have an editor yet.');
+}
+function openElementTool(action) {
+  const method = action === 'backgrounds' ? 'openBackgrounds' : 'openElements';
+  if (K[method]) K[method]();
+  else pendingElementAction = { method, screen: cur.id, navigation: JSON.stringify(navSelection) };
+}
+window.addEventListener('studio:element-tools-ready', () => {
+  const pending = pendingElementAction; pendingElementAction = null;
+  if (pending && pending.screen === cur?.id && pending.navigation === JSON.stringify(navSelection)) K[pending.method]?.();
+});
+async function chooseNavigation(next, options = {}) {
+  const N = navModel(), page = N?.getPage(next.app, next.component, next.page); if (!page) return;
+  if (page.unavailable) { K.status(page.description || page.label + ' does not have an editor yet.'); return; }
+  const request = ++navigationRequest, selection = { app: next.app, component: next.component, page: next.page };
+  if (page.screen && !K.screens[page.screen]) { navigateToEntry(next, page.screen); return; }
+  navSelection = selection; rememberNavigation();
+  if (page.screen) {
+    const sc = K.screens[page.screen], allowed = N.visibleGroups(page, [...new Set(sc.SPEC.map(s => s.group))]);
+    const preferred = page.defaultGroup || (allowed.includes(sc.ui.part) ? sc.ui.part : allowed[0]);
+    await K.show(page.screen, { navigation: navSelection, navigationPick: true, group: preferred, fromPop: options.fromPop });
+  } else { buildScreens(); if (!options.fromPop) writeNavigationURL(!options.push); }
+  if (request !== navigationRequest || JSON.stringify(navSelection) !== JSON.stringify(selection) || (page.screen && cur.id !== page.screen)) return;
+  // Cabin, scenes and post workspaces own their nested history routes.
+  if ((page.action || page.url) && !(options.fromPop && ['cabin', 'scenes', 'post'].includes(page.action))) runNavigationAction(page);
+}
+function chooseComponent(appId, component) {
+  const remembered = validNavigation(localGet('navigation.' + appId));
+  const page = remembered?.component === component.id ? remembered.page : component.pages[0]?.id;
+  if (page) chooseNavigation({ app: appId, component: component.id, page });
+}
+function buildScreens() {
+  const N = navModel();
+  if (!N || !navSelection) { buildLegacyScreens(); return; }
+  const app = N.getApp(navSelection.app), component = N.getComponent(navSelection.app, navSelection.component);
+  if (!app || !component) return;
+  const apps = $('apps'); apps.replaceChildren();
+  for (const item of N.apps) apps.append(navigationButton(item.label, item.id === app.id, () => {
+    const remembered = validNavigation(localGet('navigation.' + item.id));
+    if (remembered) chooseNavigation(remembered); else chooseComponent(item.id, item.components[0]);
+  }));
+  const ar = $('areas'); ar.replaceChildren();
+  for (const item of app.components) ar.append(navigationButton(item.label, item.id === component.id, () => chooseComponent(app.id, item)));
+  $('pageHeading').textContent = component.label;
+  const el = $('screens'); el.replaceChildren();
+  for (const page of component.pages) {
+    const b = navigationButton(page.label, page.id === navSelection.page, () => chooseNavigation({ app: app.id, component: component.id, page: page.id }, { push: true }));
+    if (page.description) { const small = document.createElement('small'); small.textContent = page.description; b.append(small); }
+    if (page.unavailable) b.classList.add('nb');
+    el.append(b);
+  }
+  $('previewCaption').textContent = selectedPage()?.screen === cur.id ? app.label + ' · ' + selectedPage().label : cur.title;
+  $('app').dataset.studioApp = app.id;
+  requestAnimationFrame(layout);
+}
+function parts() { const N = navModel(), page = selectedPage(); return N && page ? N.visibleGroups(page, groups()) : groups(); }
+function partOf(g) { return g; }
+function ensureNavigationGroup(group) {
+  if (!navModel() || parts().includes(group)) return;
+  const component = navSelection && navModel().getComponent(navSelection.app, navSelection.component);
+  const page = component?.pages.find(p => p.screen === cur.id && p.groups && navModel().visibleGroups(p, groups()).includes(group));
+  const inferred = page ? { ...navSelection, page: page.id } : navModel().infer(cur.id, group);
+  if (inferred) { navSelection = inferred; rememberNavigation(); buildScreens(); writeNavigationURL(); }
+}
 function sectionsOf(g) { return [...new Set(cur.SPEC.filter(s => s.group === g).map(s => s.section))]; }
 function buildTabs() {
   const el = $('tabs'); el.innerHTML = '';
-  parts().forEach(g => { const b = document.createElement('button'); b.textContent = g; b.className = (g === SHARED_PART ? 'shared ' : '') + (g === cur.ui.part ? 'on' : ''); b.onclick = () => pickPart(g); el.appendChild(b); });
+  const background = navigationButton('Backgrounds', false, () => openElementTool('backgrounds')); background.dataset.elementEntry = 'backgrounds'; el.append(background);
+  parts().forEach(g => { const b = navigationButton(navModel()?.labelForGroup(g) || g, g === cur.ui.part, () => pickPart(g)); b.dataset.controlGroup = g; el.appendChild(b); });
 }
 function pickPart(g) {
+  if (g === SHARED_PART) g = groups().find(x => x === 'Rock row') || groups().find(isShared) || groups()[0];
+  if (!groups().includes(g)) g = parts()[0] || groups()[0];
+  ensureNavigationGroup(g);
   cur.ui.part = g; cur.ui.choosing = true;
-  const gs = g === SHARED_PART ? groups().filter(isShared) : [g];
-  if (gs.length === 1 && sectionsOf(gs[0]).length === 1) { openNode(gs[0] + ' › ' + sectionsOf(gs[0])[0], [[gs[0], sectionsOf(gs[0])[0]]]); return; }
+  const gs = [g];
   if (gs[0]) { cur.ui.group = gs[0]; cur.ui.section = cur.ui.last[gs[0]] || sectionsOf(gs[0])[0]; }
   buildTabs(); buildChips(); buildControls(); hover = null;
 }
@@ -292,30 +410,18 @@ function treeNode(host, label, pairs, kids, cls) {
 function buildChips() {
   const el = $('chips'); el.innerHTML = '';
   const part = cur.ui.part || partOf(cur.ui.group);
-  const visible = g => sectionsOf(g).filter(sec => { const f = cur.SPEC.find(s => s.group === g && s.section === sec); return !(f.hideIf && f.hideIf(cur.P)); });
-  if (part === SHARED_PART) {
-    const gs = groups().filter(isShared);
-    treeNode(el, SHARED_PART, gs.flatMap(g => visible(g).map(sec => [g, sec])), host => gs.forEach(g => {
-      const secs = visible(g); if (!secs.length) return;
-      treeNode(host, g, secs.map(sec => [g, sec]), secs.length > 1 ? h2 => secs.forEach(sec => treeNode(h2, sec, [[g, sec]], null, 'leaf')) : null, secs.length > 1 ? 'branch' : 'leaf');
-    }), 'trunk');
-  } else {
-    const secs = visible(part), branches = cur.tree && cur.tree[part];
-    treeNode(el, part, secs.map(sec => [part, sec]), host => {
-      if (branches) {
-        const used = new Set();
-        branches.forEach(([label, list]) => { const ss = list.filter(s => secs.includes(s)); if (!ss.length) return; ss.forEach(s => used.add(s)); treeNode(host, label, ss.map(s => [part, s]), h2 => ss.forEach(s => treeNode(h2, s, [[part, s]], null, 'leaf')), 'branch'); });
-        secs.filter(s => !used.has(s)).forEach(s => treeNode(host, s, [[part, s]], null, 'leaf'));
-      } else secs.forEach(s => treeNode(host, s, [[part, s]], null, 'leaf'));
-    }, 'trunk');
-  }
+  const caption = document.createElement('div'); caption.className = 'nav-caption'; caption.innerHTML = '<span class="step">4</span> Adjust'; el.append(caption);
+  const allowed = selectedPage()?.sections?.[part];
+  const secs = sectionsOf(part).filter(sec => { const f = cur.SPEC.find(s => s.group === part && s.section === sec); return (!allowed || allowed.includes(sec)) && !(f.hideIf && f.hideIf(cur.P)); });
+  for (const sec of secs) treeNode(el, sec, [[part, sec]], null, 'leaf');
   $('workBody').classList.toggle('choosing', !!cur.ui.choosing);
-  $('bBack').hidden = !!cur.ui.choosing;
+  $('bBack').hidden = false; $('bBack').disabled = !!cur.ui.choosing;
   if (cur.ui.choosing) $('zoomLab').textContent = cur.title + ' › ' + part;
-  $('workTitle').textContent = cur.ui.choosing ? part + ' — pick what to change' : (cur.ui.node ? cur.ui.node.label : cur.ui.group + ' › ' + cur.ui.section);
+  $('workTitle').textContent = cur.ui.choosing ? (navModel()?.labelForGroup(part) || part) + ' · choose an adjustment' : '5 · ' + (cur.ui.node ? cur.ui.node.label : cur.ui.group + ' › ' + cur.ui.section);
 }
 function openNode(label, pairs) {
   if (!pairs.length) return;
+  ensureNavigationGroup(pairs[0][0]);
   if (pairs.length === 1 && label === pairs[0][1]) label = pairs[0][0] + ' › ' + label;
   cur.ui.node = { label, pairs }; cur.ui.choosing = false;
   cur.ui.group = pairs[0][0]; cur.ui.section = pairs[0][1]; cur.ui.last[cur.ui.group] = cur.ui.section; cur.ui.part = partOf(cur.ui.group);
@@ -348,11 +454,11 @@ function buildControls() {
     el.appendChild(box);
   });
   $('zoomLab').textContent = cur.title + ' › ' + (cur.ui.node ? cur.ui.node.label : cur.ui.group + ' › ' + cur.ui.section);
-  if (!cur.ui.choosing) $('workTitle').textContent = cur.ui.node ? cur.ui.node.label : cur.ui.group + ' › ' + cur.ui.section;
+  if (!cur.ui.choosing) $('workTitle').textContent = '5 · ' + (cur.ui.node ? cur.ui.node.label : cur.ui.group + ' › ' + cur.ui.section);
 }
 function makeRow(s) {
   const P = cur.P;
-  const row = document.createElement('div'); row.className = 'row'; row.dataset.studioControlKey = s.k; row.dataset.studioSection = s.section; if (s.module) row.dataset.studioModule = s.module;
+  const row = document.createElement('div'); row.className = 'row'; row.dataset.studioControlKey = s.k; row.dataset.studioSection = s.section; row.dataset.studioScreen = cur.id; if (s.module) row.dataset.studioModule = s.module;
   const lab = document.createElement('div'); lab.className = 'lab';
   const ib = document.createElement('button'); ib.className = 'info'; ib.textContent = 'i'; ib.title = 'What this does';
   const ls = document.createElement('span'); ls.textContent = s.label; ls.title = s.label; lab.append(ib, ls);
@@ -474,13 +580,16 @@ K.show = async function (id, opts) {
   $('crumb').innerHTML = sc.crumb;
   const btns = $('screenBtns'), pins = $('pinBtns'); btns.innerHTML = ''; pins.innerHTML = '';
   (sc.toolbar || []).forEach(t => { const b = document.createElement('button'); b.textContent = t.label; b.title = t.title || ''; b.onclick = t.onclick; (t.label === 'People' ? pins : btns).appendChild(b); });
-  area = areaOf(sc.id); buildScreens();
-  if (opts.group) openSection(opts.group, opts.section); else if (sc.ui.node && !sc.ui.choosing) openNode(sc.ui.node.label, sc.ui.node.pairs); else pickPart(sc.ui.part || partOf(sc.ui.group));
+  area = areaOf(sc.id); alignNavigation(sc, opts); buildScreens();
+  if (opts.navigationPick) pickPart(opts.group || parts()[0]);
+  else if (opts.group) openSection(opts.group, opts.section);
+  else if (sc.ui.node && !sc.ui.choosing && parts().includes(sc.ui.node.pairs[0][0])) openNode(sc.ui.node.label, sc.ui.node.pairs);
+  else pickPart(parts().includes(sc.ui.part) ? sc.ui.part : parts().includes(sc.ui.group) ? sc.ui.group : parts()[0]);
   updUndo(); ensureCamera();
   if (sc.onShow) sc.onShow();
   if (route) window.dispatchEvent(new CustomEvent('studio:page-shown', {detail: route}));
   status(sc.loadedFrom ? 'Loaded your saved settings for ' + sc.title + ' from the ' + sc.loadedFrom + '.' : sc.title + ': all values are the Dart originals. Changes save automatically.');
-  try { if (opts.fromPop) {} else if (firstShow || opts.replace) history.replaceState(null, '', '#' + id); else if (location.hash !== '#' + id) history.pushState(null, '', '#' + id); } catch (e) {}
+  if (!opts.fromPop) { if (navSelection) writeNavigationURL(firstShow || !!opts.replace); else try { history[firstShow || opts.replace ? 'replaceState' : 'pushState'](null, '', '#' + id); } catch (e) {} }
 };
 K.go = (id, how) => { if (K.screens[id]) { K.show(id); return true; } if (how && how.href) { location.href = how.href; return true; } return false; };
 K.back = () => { if (history.length > 1) history.back(); };
@@ -666,8 +775,10 @@ K.start = async function ({ title, first }) {
   document.title = title;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap'; document.head.appendChild(fl);
-  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=modules-1203b';document.head.append(knobs);
+  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=layout-1203c'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
+  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=layout-1203c';document.head.append(knobs);
   const panels=document.createElement('link');panels.rel='stylesheet';panels.href='studio-control-panels.css?v=modules-1203b';document.head.append(panels);
+  const shell=document.createElement('link');shell.rel='stylesheet';shell.href='studio-shell.css?v=layout-1203c';shell.onload=()=>{if(stage)layout();};document.head.append(shell);
   document.body.insertAdjacentHTML('afterbegin', HTML);
   stage = $('stage'); sctx = stage.getContext('2d'); zoom = $('zoom'); zctx = zoom.getContext('2d'); cam = $('cam');
   PHONES.forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; $('selPhone').appendChild(o); });
@@ -702,12 +813,19 @@ K.start = async function ({ title, first }) {
   window.addEventListener('deviceorientation', e => { if (e.gamma == null) return; tilt.tx = clamp(e.gamma / 30, -1, 1); tilt.ty = clamp((e.beta - 45) / 30, -1, 1); });
   layout();
   try { await document.fonts.load('500 23px Roboto'); await document.fonts.load('400 14px Roboto'); await document.fonts.load('700 16px Roboto'); } catch (e) {}
-  window.addEventListener('popstate', () => { const id = (location.hash || '').slice(1); if (K.screens[id] && (!cur || cur.id !== id)) K.show(id, { fromPop: true }); });
-  const want = (location.hash || '').slice(1);
-  await K.show(K.screens[want] ? want : first || K.order[0]);
+  await navigationReady;
+  window.addEventListener('popstate', () => { const id = (location.hash || '').slice(1), navigation = navigationFromURL(), page = navigation && navModel().getPage(navigation.app, navigation.component, navigation.page); if ($('extDlg').open && !page?.url) $('extDlg').close(); if (navigation) chooseNavigation(navigation, { fromPop: true }); else if (K.screens[id]) K.show(id, { fromPop: true }); });
+  let want = (location.hash || '').slice(1);
+  const requestedNavigation = navigationFromURL(), requestedPage = requestedNavigation && navModel().getPage(requestedNavigation.app, requestedNavigation.component, requestedNavigation.page);
+  const startParams = new URLSearchParams(location.search), ordinaryMainEditor = /\/(sleipnir|asgard)-studio-1120\.html$/.test(location.pathname) && !['transition-frame', 'sky-editor-frame', 'elements-editor-frame', 'transitionEditor', 'workshopFocus', 'to'].some(key => startParams.has(key));
+  // Old main-Studio bookmarks should return to the Home being designed.
+  // Embedded native captures and the explicit Original Home entry keep #home.
+  if (ordinaryMainEditor && want === 'home' && !requestedNavigation && K.screens['ragnarok-home-draft']) want = 'ragnarok-home-draft';
+  if (requestedPage?.screen && K.screens[requestedPage.screen]) await chooseNavigation(requestedNavigation);
+  else { await K.show(K.screens[want] ? want : first || K.order[0]); if (requestedPage) await chooseNavigation(requestedNavigation); }
   last = performance.now();
   requestAnimationFrame(loop);
-  if(!window.StudioElementsEntryLoaded){window.StudioElementsEntryLoaded=true;const elementScript=document.createElement('script');elementScript.src='studio-elements-entry.js?v=symbols-1203b';document.head.append(elementScript);}
+  if(!window.StudioElementsEntryLoaded){window.StudioElementsEntryLoaded=true;const elementScript=document.createElement('script');elementScript.src='studio-elements-entry.js?v=layout-1203c';document.head.append(elementScript);}
 };
 window.StudioKit = K;
 })();

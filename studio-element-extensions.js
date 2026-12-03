@@ -158,7 +158,17 @@
       else if(type==='checkbox'){input.type='checkbox';input.checked=object[spec.key]??spec.default;input.onchange=()=>put(input.checked);}
       else if(type==='range'){
         input.type='range';Object.assign(input,{min:spec.min,max:spec.max,step:spec.step||1,value:object[spec.key]??spec.default});const exact=el('input');exact.type='number';exact.setAttribute('aria-label',spec.label+' exact value');Object.assign(exact,{min:spec.min,max:spec.max,step:spec.step||1,value:input.value});
-        const update=value=>{if(value==='')return;const n=Number(value);if(!Number.isFinite(n))return;const v=Math.max(spec.min,Math.min(spec.max,n));input.value=exact.value=v;put(v);};input.oninput=()=>update(input.value);exact.onchange=()=>update(exact.value);wrap.append(exact);
+        const update=(value,commit=true)=>{
+          if(!canEdit())return;
+          const n=Number(value);
+          if(value===''||!Number.isFinite(n)){if(commit)exact.value=input.value;return;}
+          // Leave partial or out-of-range typing alone until the field is committed.
+          if(!commit&&(n<spec.min||n>spec.max))return;
+          input.value=Math.max(spec.min,Math.min(spec.max,n));
+          if(commit)exact.value=input.value;
+          put(Number(input.value));
+        };
+        input.oninput=()=>update(input.value);exact.oninput=()=>update(exact.value,false);exact.onchange=()=>update(exact.value,true);wrap.append(exact);
       }else{input.type=type;input.value=object[spec.key]??spec.default??'';input.oninput=()=>put(input.value);}
       const reset=el('button','↺','element-reset');reset.type='button';reset.title='Reset '+spec.label;reset.setAttribute('aria-label','Reset '+spec.label);reset.onclick=()=>{if(!canEdit())return;object[spec.key]=clone(spec.default);onChange();if(host?.isConnected)api.panel(host);};
       wrap.prepend(input);row.append(label,wrap,reset);g.append(row);return row;
