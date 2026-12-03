@@ -47,15 +47,15 @@
       [-.58,.06,-.30,.24],[-.30,.24,0,.31],[0,.31,.30,.24],[.30,.24,.58,.06],
       ...iris(0,.01,.145,.155)
     ];
-    // Refine the owner's open eye sketch. Four independent, subtly bent
-    // cuts sweep diagonally around an isolated iris, without closing into an outline.
-    // The proportions leave deliberate breathing room between every stroke.
+    // Balanced open-eye rune based on the owner's four-stroke sketch.
+    // Opposite strokes have nearly identical lengths and spacing, with
+    // minute hand-cut deviations; the relief renderer follows stone facets.
     runeNav.PATHS.gazeSketch=[
-      [-.61,.14,-.43,.025],[-.43,.025,-.245,-.135],
-      [-.58,.255,-.37,.27],[-.37,.27,-.12,.235],
-      [.14,-.225,.33,-.27],[.33,-.27,.57,-.31],
-      [.235,.225,.41,.105],[.41,.105,.60,-.095],
-      ...iris(.003,.012,.174,.153)
+      [-.585,.115,-.410,-.035],[-.410,-.035,-.225,-.205],
+      [-.585,.280,-.385,.265],[-.385,.265,-.145,.240],
+      [.145,-.243,.365,-.266],[.365,-.266,.580,-.278],
+      [.225,.205,.410,.043],[.410,.043,.585,-.109],
+      ...iris(0,0,.169,.169,32)
     ];
 
   }
