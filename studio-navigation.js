@@ -112,6 +112,7 @@
         screen('environment', 'Background & environment', HOME, ['Environment', 'Background']),
         screen('debris', 'Debris & large fragments', HOME, ['Fragments']),
         screen('commerce', 'Category objects', HOME, ['Commerce']),
+        screen('icon-lettering', 'Text under icons', HOME, ['Commerce'], {defaultGroup: 'Commerce', sections: {'Commerce': ['All category lettering', ...['Grocery','Fast Food','Restaurant','Retail','Convenience Store','Fast Casual','Pharmacy','Valhalla','PicScan','Virtual Shop','P2P'].map(name=>name+' · Lettering')]}}),
         screen('search', 'Hamdils Gaze', HOME, ['Hamdils Gaze', 'Light source'], {defaultGroup: 'Hamdils Gaze', sections: {'Light source': ['Search', 'Gaze gas edges', 'Guardian eyes', 'Holographic search', 'Exit symbol']}}),
         screen('navigation', 'Bottom navigation', HOME, ['Bottom navigation', '@rocks']),
         backgrounds(HOME), elements(HOME),
