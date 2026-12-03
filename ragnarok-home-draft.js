@@ -1284,15 +1284,25 @@
         num(d,group,label,target,key('labelX'),'Name horizontal offset',0,-220,220,1,'px');
         num(d,group,label,target,key('labelGap'),'Name distance from rock',2,-120,160,1,'px');
         d(group,label,target,key('labelColor'),'Name color','color',position.labelColor);
+        const gaze=group==='Hamdils Gaze';
+        if(gaze){
+          // Practical controls for the actual cyan engraving, all on one page.
+          // These use the SAME saved renderer fields, not look-alike proxies.
+          num(d,group,carving,target,key('rune.intensity'),'Cyan lines & circle — brightness',R.intensity,0,10,.01);
+          num(d,group,carving,target,key('rune.width'),'Cyan lines & circle — thickness / boldness',R.width,.003,.16,.001);
+          num(d,group,carving,target,key('rune.size'),'Cyan lines & circle — size',R.size,.08,.95,.005,'×');
+          num(d,group,carving,target,key('rune.depth'),'Cyan engraving — depth',R.depth,0,1,.01);
+          d(group,carving,target,key('rune.color'),'Cyan engraving color','color',R.color);
+        }
         d(group,carving,target,key('layer'),'Inspect original / carving / light','select','all',{opts:layerOptions});
         if(position.symbol)d(group,carving,target,key('rune.symbol'),'Carved symbol','select',position.symbol.def,{opts:position.symbol.opts});
         for(const [field,name,min,max,step,unit] of [
           ['x','Carving left / right',.05,.95,.005,''],['y','Carving up / down',.05,.95,.005,''],['size','Rune size',.08,.95,.005,'×'],
           ['angle','Rune angle',-180,180,1,'°'],['slant','Follow face angle',-1.5,1.5,.01,''],['height','Rune height',.25,3,.01,'×'],
           ['width','Carved line thickness',.003,.16,.001,''],['depth','Carving depth',0,1,.01,''],['roughness','Chipped uneven edges',0,2,.01,''],['follow','Follow rock ridges',0,2.5,.01,'']
-        ])num(d,group,carving,target,key('rune.'+field),name,R[field],min,max,step,unit);
-        d(group,light,target,key('rune.color'),'Rune light color','color',R.color);
-        for(const [field,name,min,max,step] of [['intensity','Glow intensity',0,10,.01],['spread','Glow spread',0,8,.05],['softness','Glow softness',0,8,.05],['pulse','Breathing glow',0,1,.01],['pulseSpeed','Breathing speed',0,5,.01]])num(d,group,light,target,key('rune.'+field),name,R[field],min,max,step);
+        ])if(!gaze||!['size','width','depth'].includes(field))num(d,group,carving,target,key('rune.'+field),name,R[field],min,max,step,unit);
+        if(!gaze)d(group,light,target,key('rune.color'),'Rune light color','color',R.color);
+        for(const [field,name,min,max,step] of [['intensity','Glow intensity',0,10,.01],['spread','Glow spread',0,8,.05],['softness','Glow softness',0,8,.05],['pulse','Breathing glow',0,1,.01],['pulseSpeed','Breathing speed',0,5,.01]])if(!gaze||field!=='intensity')num(d,group,light,target,key('rune.'+field),name,R[field],min,max,step);
         num(d,group,light,target,key('cracks.intensity'),'Original crack brightness',C.intensity,0,5,.01);
         num(d,group,light,target,key('cracks.spread'),'Original crack glow spread',C.spread,0,8,.05);
         d(group,light,target,key('cracks.recolor'),'Recolor original cracks','bool',C.recolor);
