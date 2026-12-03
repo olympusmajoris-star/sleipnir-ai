@@ -738,17 +738,53 @@
   const gazeMode=()=>brightHome()&&N('search.look')!=='capsule';
   const runeMode=()=>gazeMode()&&N('gaze.touchStyle')!=='void';
   const runeLayout=()=>{const t=M.gazeTime||0,bob=Math.sin(t*N('gaze.runeDriftSpeed'))*N('gaze.runeDrift');return {x:N('gaze.runeX'),y:N('gaze.runeY')+bob,size:N('gaze.runeRockSize')*N('gaze.runeScale'),labelY:N('gaze.runeY')+bob+N('gaze.runeRockSize')*N('gaze.runeScale')*.46+N('gaze.runeLabelGap')+N('gaze.titleFont')/2+N('gaze.titleY')-9};};
-  function drawEyeStone(ctx){
-    const p=runeLayout(),t=M.gazeTime||0;
-    localDebris(ctx,'gaze.debris.',[p],p.x,p.y,N('gaze.debris.span'),t,false);
-    if(runeNav){
+  function gazeStoneState(){
       const S=runeNav.defaults().rocks.home;
       Object.assign(S,{rotation:N('gaze.runeRotation'),lean:N('gaze.runeLean'),brightness:N('gaze.runeBrightness'),turn:N('gaze.runeTurn'),driftSpeed:N('gaze.runeDriftSpeed')});
       Object.assign(S.rune,{x:N('gaze.runeFaceX'),y:N('gaze.runeFaceY'),size:N('gaze.runeGlyphSize'),angle:N('gaze.runeAngle'),width:N('gaze.runeWidth'),depth:N('gaze.runeDepth'),slant:N('gaze.runeSlant'),height:N('gaze.runeHeight'),intensity:N('gaze.runeIntensity'),color:N('gaze.runeColor'),spread:N('gaze.runeGlow'),roughness:N('gaze.runeRoughness'),follow:N('gaze.runeFollow'),softness:N('gaze.runeSoftness'),pulse:N('gaze.runePulse'),pulseSpeed:N('gaze.runePulseSpeed')});
       Object.assign(S.cracks,{intensity:N('gaze.runeCracks'),spread:N('gaze.crackSpread'),recolor:N('gaze.runeRecolor'),color:N('gaze.crackColor')});
+    return S;
+  }
+  function drawEyeStone(ctx){
+    const p=runeLayout(),t=M.gazeTime||0;
+    localDebris(ctx,'gaze.debris.',[p],p.x,p.y,N('gaze.debris.span'),t,false);
+    if(runeNav){
+      const S=gazeStoneState();
       paintCarved(ctx,carvedAsset(N('gaze.runeSymbol')==='sketch'?'gazeSketch':'gaze',N('gaze.runeAsset')),S,p.x,p.y,p.size,t,N('search.opacity')*N('gaze.runeOpacity'),N('gaze.runeLayer'));
     }
     localDebris(ctx,'gaze.debris.',[p],p.x,p.y,N('gaze.debris.span'),t,true);
+  }
+  // Project the actual moving rock silhouette through the illuminated dust plane.
+  // This shadow lives on the background, not the foreground or the text layer.
+  const gazeShadowMask=makeCanvas(256,256),gazeShadowBeam=makeCanvas(160,352);
+  function drawGazeShadow(ctx,L,W,H){
+    if(!brightHome()||!isStar()||L.day===false||!N('dust.on')||!N('shadow.on')||!N('gaze.shadowOn')||!runeMode()||!N('gaze.runeOn')||!runeNav)return;
+    const g=searchGeometry(L,W,H),p=runeLayout();if(!g)return;
+    const asset=carvedAsset(N('gaze.runeSymbol')==='sketch'?'gazeSketch':'gaze',N('gaze.runeAsset'));
+    if(!asset?.ready)return;
+    const ux=p.x*Math.cos(g.angle)-p.y*Math.sin(g.angle),uy=p.x*Math.sin(g.angle)+p.y*Math.cos(g.angle);
+    const P={x:g.x+ux,y:g.y+uy},dx=P.x-L.x,dy=P.y-L.y,dist=Math.hypot(dx,dy);if(dist<4)return;
+    const angle=Math.atan2(dy,dx)+N('gaze.shadowAngle')*Math.PI/180,ax=Math.cos(angle),ay=Math.sin(angle);
+    const len=p.size*N('gaze.shadowLength')*(.8+dist/W*.45),width=p.size*N('gaze.shadowWidth');
+    if(len<1||width<1)return;
+    const m=gazeShadowMask.getContext('2d'),b=gazeShadowBeam.getContext('2d'),bw=gazeShadowBeam.width,bh=gazeShadowBeam.height;
+    m.clearRect(0,0,256,256);m.save();m.translate(128,128);m.rotate(g.angle-angle+Math.PI/2);
+    asset.draw(m,gazeStoneState(),0,0,220,M.gazeTime||0,1,'rock');m.restore();
+    b.clearRect(0,0,bw,bh);b.globalCompositeOperation='source-over';
+    // Sweep the projected cross-section away from the star, retaining the
+    // actual irregular profile and a gradually spreading penumbra.
+    for(let i=0;i<=22;i++){
+      const t=i/22,w=bw*(1-.20*t);
+      b.drawImage(gazeShadowMask,(bw-w)/2,t*(bh-48)-5,w,52);
+    }
+    b.globalCompositeOperation='source-in';
+    const fade=b.createLinearGradient(0,0,0,bh);
+    fade.addColorStop(0,'rgba(24,16,11,.98)');fade.addColorStop(.36,'rgba(25,17,12,.80)');fade.addColorStop(.72,'rgba(30,21,16,.39)');fade.addColorStop(1,'rgba(35,25,19,0)');
+    b.fillStyle=fade;b.fillRect(0,0,bw,bh);b.globalCompositeOperation='source-over';
+    const offset=N('gaze.shadowOffset'),opacity=N('gaze.shadowDarkness')*N('search.opacity')*N('gaze.runeOpacity');
+    ctx.save();ctx.translate(P.x+ax*offset,P.y+ay*offset);ctx.rotate(angle-Math.PI/2);
+    ctx.globalAlpha=opacity;ctx.globalCompositeOperation='multiply';ctx.filter='blur('+N('gaze.shadowSoftness')+'px)';
+    ctx.drawImage(gazeShadowBeam,-width/2,0,width,len);ctx.restore();
   }
   const clamp01=v=>clamp(v,0,1);
   function gazeSmooth(a,b,x){const z=clamp01((x-a)/Math.max(.0001,b-a));return z*z*(3-2*z);}
@@ -989,7 +1025,7 @@
   function draw(ctx,now,studio){
     const W=K.W,H=K.H,L=starPosition(W,H);M.g={hole:null,nodes:[],dock:[]};
     drawSky(ctx,W,H);
-    drawPlane(ctx,W,H,L);drawSpaceFade(ctx,W,H);
+    drawPlane(ctx,W,H,L);drawGazeShadow(ctx,L,W,H);drawSpaceFade(ctx,W,H);
     const orbits=orbitBodies(L,W,H);M.g.orbits=orbits;
     const objects=makeObjects(M.time);
     for(const o of objects)if(o.z<0)shadow(ctx,o.p,L,o.size,o.alpha*.72);
@@ -1347,6 +1383,13 @@
       const gazeKeys={on:'gaze.runeOn',asset:'gaze.runeAsset',label:'gaze.title',x:'gaze.runeX',offsetY:'gaze.runeY',scale:'gaze.runeScale',rotation:'gaze.runeRotation',lean:'gaze.runeLean',brightness:'gaze.runeBrightness',opacity:'gaze.runeOpacity',drift:'gaze.runeDrift',driftSpeed:'gaze.runeDriftSpeed',turn:'gaze.runeTurn',labelX:'gaze.titleX',labelGap:'gaze.runeLabelGap',labelColor:'gaze.titleColor',layer:'gaze.runeLayer','rune.symbol':'gaze.runeSymbol','rune.x':'gaze.runeFaceX','rune.y':'gaze.runeFaceY','rune.size':'gaze.runeGlyphSize','rune.angle':'gaze.runeAngle','rune.slant':'gaze.runeSlant','rune.height':'gaze.runeHeight','rune.width':'gaze.runeWidth','rune.depth':'gaze.runeDepth','rune.roughness':'gaze.runeRoughness','rune.follow':'gaze.runeFollow','rune.color':'gaze.runeColor','rune.intensity':'gaze.runeIntensity','rune.spread':'gaze.runeGlow','rune.softness':'gaze.runeSoftness','rune.pulse':'gaze.runePulse','rune.pulseSpeed':'gaze.runePulseSpeed','cracks.intensity':'gaze.runeCracks','cracks.spread':'gaze.crackSpread','cracks.recolor':'gaze.runeRecolor','cracks.color':'gaze.crackColor'};
       rockControls('Hamdils Gaze','Rock','Carving','Rune light and cracks','search',gazeKeys,{rotation:0,lean:0,brightness:1,drift:2,driftSpeed:.16,turn:1.3},{x:.48,y:.45,size:.62,angle:-4,slant:.07,height:.96,width:.032,depth:.92,roughness:.65,follow:1.02,color:'#66e4ff',intensity:1.9,spread:.8,softness:.45,pulse:0,pulseSpeed:.12},{intensity:.7,spread:.15,recolor:false,color:'#66e4ff'},'home','Hamdils Gaze',{x:0,minX:-220,maxX:220,stepX:1,unitX:'px',y:0,labelColor:'#3f3025',symbol:{def:'sketch',opts:[['sketch','Refined open eye · contour carved'],['eye','Closed Nordic eye']]}});
       num(d,'Hamdils Gaze','Rock','search','gaze.runeRockSize','Base rock size',68,14,240,1,'px');
+      d('Hamdils Gaze','Cast shadow','search','gaze.shadowOn','Cast shadow on the dust plane','bool',true);
+      num(d,'Hamdils Gaze','Cast shadow','search','gaze.shadowLength','Shadow length',2.2,.1,8,.05,'×');
+      num(d,'Hamdils Gaze','Cast shadow','search','gaze.shadowDarkness','Shadow darkness',.64,0,1);
+      num(d,'Hamdils Gaze','Cast shadow','search','gaze.shadowWidth','Shadow width',.76,.12,2,.02,'×');
+      num(d,'Hamdils Gaze','Cast shadow','search','gaze.shadowSoftness','Shadow edge softness',3,0,20,.25,'px');
+      num(d,'Hamdils Gaze','Cast shadow','search','gaze.shadowAngle','Angle offset from star',0,-180,180,1,'°');
+      num(d,'Hamdils Gaze','Cast shadow','search','gaze.shadowOffset','Start distance from stone',0,-80,120,1,'px');
       num(d,'Hamdils Gaze','Rock','search','gaze.motionSpeed','Overall gaze motion speed',1,0,20,.05,'×');
       d('Hamdils Gaze','Rock','search','gaze.motionPaused','Pause gaze motion','bool',false);
       d('Hamdils Gaze','Lettering','search','gaze.titleOn','Show gaze name','bool',true);
