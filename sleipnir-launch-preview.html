@@ -20,7 +20,7 @@ a{color:#c6d5dd}button{background:#25313b;color:#f3f6f8;border:1px solid #445461
 (async () => {
   const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
   const replay = document.querySelector('#replay'), status = document.querySelector('[role=status]');
-  const image = new Image(); image.src = 'launch/emblem.webp';
+  const image = new Image(); image.src = 'launch/emblem.webp?v=1203-weathered';
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let elapsed = 0, frame = 0, started = 0;
   function draw() {
