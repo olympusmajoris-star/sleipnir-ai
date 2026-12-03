@@ -53,7 +53,7 @@ test('every real Home topic keeps all fields in modules of at most six controls'
 });
 
 test('each category object has separate placement, surface, artwork and shadow modules',()=>{
-  for(const subject of ['Grocery','Fast Food','Restaurant','Retail','Convenience Store','Fast Casual','Pharmacy','Valhalla','PicScan','Virtual Shop','P2P']){
+  for(const subject of ['Grocery','Fast Food','Restaurant','Retail','Convenience Store','Fast Casual','Pharmacy','Valhalla','Odin ID','Live Shop','P2P']){
     const spec=topic('Commerce',subject+' · 3D object'),cards=modules(spec);
     assert.equal(spec.length,26);
     assert.equal(cards.size,7);

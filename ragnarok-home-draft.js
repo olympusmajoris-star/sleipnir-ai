@@ -219,8 +219,8 @@
     {id:'fastcasual',label:'Fast Casual',x:.375,y:.58,size:82,asset:'fastcasual-icon.svg'},
     {id:'pharmacy',label:'Pharmacy',x:.625,y:.58,size:82},
     {id:'valhalla',label:'Valhalla',x:.875,y:.58,size:82,asset:'valhalla-icon.svg'},
-    {id:'picscan',label:'PicScan',x:.125,y:.73,size:82},
-    {id:'virtualshop',label:'Virtual Shop',x:.375,y:.73,size:82},
+    {id:'picscan',label:'Odin ID',x:.125,y:.73,size:82,asset:'odin-id-1203.webp'},
+    {id:'virtualshop',label:'Live Shop',x:.375,y:.73,size:82,asset:'live-shop-1203.webp'},
     {id:'p2p',label:'P2P',x:.625,y:.73,size:82,asset:'p2p-icon.svg'}
   ];
   const objectsById=Object.fromEntries(homeObjects.map(a=>[a.id,a]));
@@ -1700,6 +1700,11 @@
       num(d,'Hamdils Gaze','Lettering','search','gaze.titleOpacity','Title opacity',.87,0,1);
       num(d,'Hamdils Gaze','Lettering','search','gaze.titleShadow','Title shadow softness',.5,0,20,.5);
       debrisControls('Hamdils Gaze','Debris','search','gaze.debris.',{count:19,min:1.5,max:6,speed:13,spread:67,y:0,opacity:.8,depth:.75,spin:.9,orbit:3,orbitRadius:44,orbitSpeed:.18,orbitTilt:.35,direction:-1},260);
+    },
+    onLoad(){
+      // Keep all stable object keys and user positioning; migrate only the old default names.
+      if(sc.P['object.picscan.labelText']==='PicScan')sc.P['object.picscan.labelText']='Odin ID';
+      if(sc.P['object.virtualshop.labelText']==='Virtual Shop')sc.P['object.virtualshop.labelText']='Live Shop';
     },
     onShow(){M.motionFrame=null;M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},

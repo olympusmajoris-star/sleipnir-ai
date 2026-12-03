@@ -775,7 +775,7 @@ K.start = async function ({ title, first }) {
   document.title = title;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap'; document.head.appendChild(fl);
-  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=gas-motion-1203'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
+  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=odin-live-1203'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
   const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=gas-motion-1203';document.head.append(knobs);
   const panels=document.createElement('link');panels.rel='stylesheet';panels.href='studio-control-panels.css?v=modules-1203b';document.head.append(panels);
   const shell=document.createElement('link');shell.rel='stylesheet';shell.href='studio-shell.css?v=layout-1203c';shell.onload=()=>{if(stage)layout();};document.head.append(shell);
