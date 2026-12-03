@@ -1285,7 +1285,7 @@
       debrisControls('Light source','Gaze debris','search','gaze.debris.',{count:19,min:1.5,max:6,speed:13,spread:67,y:0,opacity:.8,depth:.75,spin:.9,orbit:3,orbitRadius:44,orbitSpeed:.18,orbitTilt:.35,direction:-1},260);
       debrisControls('Bottom navigation','Passing & orbiting debris','dock','dock.debris.',{count:30,min:2,max:10,speed:10,spread:83,y:1,opacity:.79,depth:.75,spin:1.21,orbit:4,orbitRadius:51,orbitSpeed:.11,orbitTilt:.33,direction:-1});
       for(let i=0;i<dock.length;i++){
-        const [key,label]=dock[i],k='dock.'+key+'.',target='dock:'+key,D=savedNavRocks[key],R=D.rune,C=D.cracks,carving=label+' · Carving',light=label+' · Rune light and cracks';
+        const [key,label]=dock[i],k='dock.'+key+'.',target='dock-'+key,D=savedNavRocks[key],R=D.rune,C=D.cracks,carving=label+' · Carving',light=label+' · Rune light and cracks';
         d('Bottom navigation',label,target,k+'on','Show rock','bool',true);
         d('Bottom navigation',label,target,k+'asset','Original stone texture','select',key,{opts:rockAssetOptions});
         d('Bottom navigation',label,target,k+'label','Name under rock','text',label);
@@ -1335,7 +1335,7 @@
         return;
       } else if(target?.startsWith('node:')){
         const o=M.g.nodes?.find(o=>o.a.id===target.split(':')[1]);if(o)H1(()=>{ctx.beginPath();ctx.arc(o.p.x,o.p.y,o.size*.64,0,tau);});
-      }else if(target?.startsWith('dock:')){const p=M.g.dock?.find(p=>p.key===target.split(':')[1]);if(p)H1(()=>{ctx.beginPath();ctx.arc(p.x,p.y,p.size*.52,0,tau);});}
+      }else if(target?.startsWith('dock-')){const p=M.g.dock?.find(p=>p.key===target.slice(5));if(p)H1(()=>{ctx.beginPath();ctx.arc(p.x,p.y,p.size*.52,0,tau);});}
       else if(target==='dock'){H1(()=>{ctx.beginPath();ctx.rect(5,K.H-N('dock.y')-N('dock.size')/2,K.W-10,N('dock.size')+N('dock.font')+4);});}
       else if(target==='nodes'){M.g.nodes?.forEach(o=>H1(()=>{ctx.beginPath();ctx.arc(o.p.x,o.p.y,o.size*.62,0,tau);}));}
       else H1(()=>{ctx.beginPath();ctx.rect(4,4,K.W-8,K.H-8);});
@@ -1346,7 +1346,7 @@
       if(['clock','orbitOuter','orbitInner','heat'].includes(target)){const g=M.g.hole;return sq(K.W/2,Math.max(K.W*.30,(g?.y??K.H*.15)),K.W);}
       if(target==='hole'){const g=M.g.hole;return g?sq(g.x,g.y,g.w*1.4):sq(K.W/2,K.H*.36,K.W);}
       if(target?.startsWith('node:')){const o=M.g.nodes?.find(o=>o.a.id===target.split(':')[1]);if(o)return sq(o.p.x,o.p.y,o.size*2.1);}
-      if(target?.startsWith('dock:')){const p=M.g.dock?.find(p=>p.key===target.split(':')[1]);if(p)return sq(p.x,p.y,Math.max(100,p.size*2.25));}
+      if(target?.startsWith('dock-')){const p=M.g.dock?.find(p=>p.key===target.slice(5));if(p)return sq(p.x,p.y,Math.max(100,p.size*2.25));}
       if(target==='dock')return sq(K.W/2,K.H-N('dock.y'),K.W);
       return sq(K.W/2,K.H*.42,K.W);
     },
