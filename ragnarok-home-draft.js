@@ -813,8 +813,14 @@
         ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font=weight+' '+fontSize+'px '+(family==='serif'?'Georgia,serif':family==='mono'?'ui-monospace,monospace':'system-ui,sans-serif');
         ctx.globalAlpha=N('home.labelOpacity')*N(k+'labelOpacity');ctx.fillStyle=N(k+'labelColorSource')==='custom'?N(k+'labelColor'):N('home.labelColor');
         ctx.shadowBlur=N('home.labelShadowBlur')*N(k+'labelShadowScale');ctx.shadowColor=holoRGBA(N('home.labelShadowColor'),N('home.labelShadowOpacity')*Math.min(1,N(k+'labelShadowScale')));
-        ctx.shadowOffsetX=N('home.labelShadowX');ctx.shadowOffsetY=N('home.labelShadowY');ctx.fillText(text,lx,ly);
-        const lw=ctx.measureText(text).width;if(text)o.labelBox={x:lx,y:ly+fontSize*.5,w:lw+8,h:fontSize*1.8};ctx.restore();
+        ctx.shadowOffsetX=N('home.labelShadowX');ctx.shadowOffsetY=N('home.labelShadowY');
+        const lines=[];if(N('home.labelWrap')){
+          const maxWidth=N(k+'labelWidth')*N('home.labelWidth'),words=text.trim().split(/\s+/),fit=word=>{if(ctx.measureText(word).width<=maxWidth)return [word];const pieces=[];let part='';for(const char of word){if(part&&ctx.measureText(part+char).width>maxWidth){pieces.push(part);part='';}part+=char;}if(part)pieces.push(part);return pieces;};
+          let line='';for(const word of words.flatMap(fit)){const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>maxWidth){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);
+        }else lines.push(text);
+        const stride=fontSize*1.12;lines.forEach((line,i)=>ctx.fillText(line,lx,ly+i*stride));
+        const lw=Math.max(0,...lines.map(line=>ctx.measureText(line).width)),lh=fontSize+(lines.length-1)*stride;
+        if(text&&lines.length)o.labelBox={x:lx,y:ly+lh/2,w:lw+8,h:lh+8};ctx.restore();
       }
     }
     M.g.nodes=nodes;
@@ -1407,6 +1413,8 @@
       d('Commerce',allLabels,'nodes','home.labelFamily','Shared font','select','sans',{opts:[['sans','Clean sans-serif'],['serif','Norse serif'],['mono','Monospace']]});
       d('Commerce',allLabels,'nodes','home.labelWeight','Shared font weight','select','700',{opts:[['300','Light'],['400','Regular'],['500','Medium'],['600','Semibold'],['700','Bold'],['900','Heavy']]});
       num(d,'Commerce',allLabels,'nodes','home.labelOpacity','Shared label opacity',1,0,1);
+      d('Commerce',allLabels,'nodes','home.labelWrap','Wrap long labels to multiple lines','bool',true);
+      num(d,'Commerce',allLabels,'nodes','home.labelWidth','Shared label wrap width',90,35,220,1,'px');
       d('Commerce',allLabels,'nodes','home.labelShadowColor','Text shadow color','color','#0a0502');
       num(d,'Commerce',allLabels,'nodes','home.labelShadowOpacity','Text shadow darkness',.88,0,1);
       num(d,'Commerce',allLabels,'nodes','home.labelShadowBlur','Text shadow softness',4,0,20,.25,'px');
@@ -1426,6 +1434,7 @@
         num(d,'Commerce',lettering,tar,k+'labelX','Name horizontal offset',0,-180,180,1,'px');
         num(d,'Commerce',lettering,tar,k+'labelGap','Name distance from object',3,-160,160,1,'px');
         num(d,'Commerce',lettering,tar,k+'labelScale','Label size multiplier',1,.25,3,.05,'×');
+        num(d,'Commerce',lettering,tar,k+'labelWidth','Label wrap width multiplier',1,.5,2,.05,'×');
         d('Commerce',lettering,tar,k+'labelColorSource','Label color source','select','shared',{opts:[['shared','Use shared color'],['custom','Individual color']]});
         d('Commerce',lettering,tar,k+'labelColor','Individual label color','color','#fff8e9');
         d('Commerce',lettering,tar,k+'labelFamily','Label font','select','shared',{opts:[['shared','Use shared font'],['sans','Clean sans-serif'],['serif','Norse serif'],['mono','Monospace']]});

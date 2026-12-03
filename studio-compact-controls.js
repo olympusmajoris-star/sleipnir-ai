@@ -19,7 +19,7 @@
   const objectModules=fields({
     'Object & placement':'on x y size rot',
     'Text & visibility':'labelText labelOn',
-    'Lettering placement':'labelX labelGap labelScale',
+    'Lettering placement':'labelX labelGap labelScale labelWidth',
     'Font & weight':'labelFamily labelWeight',
     'Lettering color & finish':'labelColorSource labelColor labelOpacity labelShadowScale',
     'Rock surface':'rockAsset rockBrightness rockCyan',
@@ -105,7 +105,7 @@
     'Field & depth':'fragments.depth fragments.opacity fragments.armMix fragments.spread',
     'Category artwork':'nodes.scale home.objectMaterial home.objectScale',
     'Category names':'nodes.labels nodes.font nodes.labelColor home.labelSize home.labelColor',
-    'Shared font & color':'home.labelFamily home.labelWeight home.labelOpacity',
+    'Shared font & color':'home.labelFamily home.labelWeight home.labelOpacity home.labelWrap home.labelWidth',
     'Text shadow':'home.labelShadowColor home.labelShadowOpacity home.labelShadowBlur home.labelShadowX home.labelShadowY',
     'Glass surface':'home.glassTint home.glassOpacity home.glassGloss',
     'Tile shape & artwork':'home.glassRadius home.glassBorder home.glassArtScale',

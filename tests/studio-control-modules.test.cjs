@@ -65,7 +65,7 @@ test('each category object has separate placement, surface, artwork and shadow m
     assert.equal(cards.get('Shadow appearance').length,2);
     const labels=modules(topic('Commerce',subject+' · Lettering'));
     assert.equal(labels.get('Text & visibility').length,2);
-    assert.equal(labels.get('Lettering placement').length,3);
+    assert.equal(labels.get('Lettering placement').length,4);
     assert.equal(labels.get('Font & weight').length,2);
     assert.equal(labels.get('Lettering color & finish').length,4);
   }
