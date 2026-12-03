@@ -20,6 +20,10 @@
     ['ragnarok-solar','Star · real solar footage',.50,.50,0]
   ];
   const img = src => {const i=new Image(); i.src=src; return i;};
+  // A reversible visual comparison only; never change the owner's saved rock or search settings.
+  const treePreview = typeof location !== 'undefined' && new URLSearchParams(location.search).get('searchIconPreview') === 'yggdrasil';
+  const treePreviewArt = treePreview ? img('yggdrasil-search-preview.svg') : null;
+  const treeReady = () => !!(treePreviewArt?.complete && treePreviewArt.naturalWidth);
   clips.forEach(([id])=>{ media[id]={still:img('lib/stills/'+id+'.jpg')}; });
   // Solar footage: NASA/GSFC/SDO, Solar Visualization Studio (SVS 5577).
   // Dust photograph: NASA, ESA, Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration;
@@ -800,7 +804,10 @@
   function drawEyeStone(ctx){
     const p=runeLayout(),t=M.gazeTime||0;
     localDebris(ctx,'gaze.debris.',[p],p.x,p.y,N('gaze.debris.span'),t,false);
-    if(runeNav){
+    if(treeReady()){
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate((N('gaze.runeRotation')+Math.sin(t*.48)*N('gaze.runeTurn'))*Math.PI/180);
+      ctx.globalAlpha=N('search.opacity')*N('gaze.runeOpacity');ctx.drawImage(treePreviewArt,-p.size*.5,-p.size*.5,p.size,p.size);ctx.restore();
+    }else if(runeNav){
       const S=gazeStoneState();
       paintCarved(ctx,carvedAsset(N('gaze.runeSymbol')==='sketch'?'gazeSketch':'gaze',N('gaze.runeAsset')),S,p.x,p.y,p.size,t,N('search.opacity')*N('gaze.runeOpacity'),N('gaze.runeLayer'));
     }
@@ -813,7 +820,7 @@
     if(!brightHome()||!isStar()||L.day===false||!N('dust.on')||!N('shadow.on')||!N('gaze.shadowOn')||!runeMode()||!N('gaze.runeOn')||!runeNav)return;
     const g=searchGeometry(L,W,H),p=runeLayout();if(!g)return;
     const asset=carvedAsset(N('gaze.runeSymbol')==='sketch'?'gazeSketch':'gaze',N('gaze.runeAsset'));
-    if(!asset?.ready)return;
+    if(!treeReady()&&!asset?.ready)return;
     const ux=p.x*Math.cos(g.angle)-p.y*Math.sin(g.angle),uy=p.x*Math.sin(g.angle)+p.y*Math.cos(g.angle);
     const P={x:g.x+ux,y:g.y+uy},dx=P.x-L.x,dy=P.y-L.y,dist=Math.hypot(dx,dy);if(dist<4)return;
     const angle=Math.atan2(dy,dx)+N('gaze.shadowAngle')*Math.PI/180,ax=Math.cos(angle),ay=Math.sin(angle);
@@ -821,7 +828,7 @@
     if(len<1||width<1)return;
     const m=gazeShadowMask.getContext('2d'),b=gazeShadowBeam.getContext('2d'),bw=gazeShadowBeam.width,bh=gazeShadowBeam.height;
     m.clearRect(0,0,256,256);m.save();m.translate(128,128);m.rotate(g.angle-angle+Math.PI/2);
-    asset.draw(m,gazeStoneState(),0,0,220,M.gazeTime||0,1,'rock');m.restore();
+    if(treeReady())m.drawImage(treePreviewArt,-110,-110,220,220);else asset.draw(m,gazeStoneState(),0,0,220,M.gazeTime||0,1,'rock');m.restore();
     paintDustShadow(ctx,P,angle,len,width,N('gaze.shadowDarkness')*N('search.opacity')*N('gaze.runeOpacity'),N('gaze.shadowSoftness'),N('gaze.shadowOffset'));
   }
   // The category remnants use exactly the same star-relative projection as

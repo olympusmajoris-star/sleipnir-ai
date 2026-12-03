@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="metal" x1=".18" y1="0" x2=".77" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e0e1d8"/><stop offset=".19" stop-color="#56676c"/><stop offset=".42" stop-color="#151c20"/><stop offset=".67" stop-color="#34454c"/><stop offset=".86" stop-color="#789298"/><stop offset="1" stop-color="#151c22"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#cbd9d9"/><stop offset=".35" stop-color="#223037"/><stop offset=".65" stop-color="#0b1116"/><stop offset="1" stop-color="#75898e"/></linearGradient>
+    <linearGradient id="cyan" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#08879e"/><stop offset=".48" stop-color="#b3f7ff"/><stop offset="1" stop-color="#37d9f7"/></linearGradient>
+    <radialGradient id="stone"><stop stop-color="#e5fcff"/><stop offset=".25" stop-color="#8cf1ff"/><stop offset=".65" stop-color="#13aeba"/><stop offset="1" stop-color="#15404d"/></radialGradient>
+    <filter id="glow" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="3.3"/></filter>
+    <g id="tree" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M128 207 C116 167 148 143 130 112 C117 90 127 68 128 43" stroke-width="17"/>
+      <path d="M128 131 C107 109 91 106 71 91 L43 76 M127 111 C104 79 89 72 84 45 M128 101 C153 76 167 65 171 45 M132 127 C157 108 180 105 213 76 M104 109 C91 127 79 138 57 141 M151 109 C174 130 185 140 199 141 M86 83 L63 52 M169 83 L193 52 M103 77 L112 47 M154 77 L145 47" stroke-width="10"/>
+      <path d="M126 175 C109 180 93 196 80 215 L52 218 M131 175 C151 185 163 194 176 215 L204 218 M126 190 L104 225 M133 190 L153 225" stroke-width="11"/>
+    </g>
+  </defs>
+  <!-- Openwork forged-metal wreath; the scene remains visible around and through it. -->
+  <circle cx="128" cy="130" r="111" fill="none" stroke="#10191d" stroke-width="16"/>
+  <circle cx="128" cy="126" r="111" fill="none" stroke="url(#metal)" stroke-width="14"/>
+  <circle cx="128" cy="126" r="117" fill="none" stroke="url(#edge)" stroke-width="2.5"/>
+  <circle cx="128" cy="126" r="105" fill="none" stroke="#7c9da3" stroke-opacity=".7" stroke-width="1.8"/>
+  <circle cx="128" cy="126" r="111" fill="none" stroke="#092f39" stroke-width="4"/>
+  <circle cx="128" cy="126" r="111" fill="none" stroke="#61d9ea" stroke-opacity=".72" stroke-width="1.5" stroke-dasharray="17 10 4 10"/>
+  <use href="#tree" stroke="#071014" transform="translate(1 4)"/>
+  <use href="#tree" stroke="url(#metal)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <defs><path id="inlay" d="M128 207 C116 167 148 143 130 112 C117 90 127 68 128 43 M128 131 C107 109 91 106 71 91 L43 76 M127 111 C104 79 89 72 84 45 M128 101 C153 76 167 65 171 45 M132 127 C157 108 180 105 213 76 M104 109 C91 127 79 138 57 141 M151 109 C174 130 185 140 199 141 M86 83 L63 52 M169 83 L193 52 M103 77 L112 47 M154 77 L145 47 M126 175 C109 180 93 196 80 215 L52 218 M131 175 C151 185 163 194 176 215 L204 218 M126 190 L104 225 M133 190 L153 225" /></defs>
+    <use href="#inlay" stroke="#031a21" stroke-width="5"/>
+    <use href="#inlay" stroke="#48e7ff" stroke-width="5" stroke-opacity=".65" filter="url(#glow)"/>
+    <use href="#inlay" stroke="url(#cyan)" stroke-width="2.8"/>
+  </g>
+  <!-- Nine luminous world stones. -->
+  <g fill="url(#stone)" stroke="#142c34" stroke-width="2.6">
+    <circle cx="128" cy="42" r="7.5"/><circle cx="84" cy="45" r="7"/><circle cx="171" cy="45" r="7"/>
+    <circle cx="43" cy="76" r="7"/><circle cx="213" cy="76" r="7"/>
+    <circle cx="57" cy="141" r="7"/><circle cx="199" cy="141" r="7"/>
+    <circle cx="80" cy="215" r="7"/><circle cx="176" cy="215" r="7"/>
+  </g>
+</svg>
