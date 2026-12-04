@@ -579,7 +579,12 @@ K.show = async function (id, opts) {
   if (cur !== sc) return;
   $('crumb').innerHTML = sc.crumb;
   const btns = $('screenBtns'), pins = $('pinBtns'); btns.innerHTML = ''; pins.innerHTML = '';
-  (sc.toolbar || []).forEach(t => { const b = document.createElement('button'); b.textContent = t.label; b.title = t.title || ''; b.onclick = t.onclick; (t.label === 'People' ? pins : btns).appendChild(b); });
+  (sc.toolbar || []).forEach(t => {
+    if(t.readout){const r=document.createElement('span');r.id=t.id;r.textContent=t.label;r.className='sky-clock-readout';r.setAttribute('role','status');r.style.cssText='display:inline-block;padding:3px 7px;color:#b7ded5;font-variant-numeric:tabular-nums;font-size:11px;white-space:nowrap';pins.appendChild(r);return;}
+    const b = document.createElement('button'); b.textContent = t.label; b.title = t.title || ''; b.onclick = t.onclick;
+    if(t.label==='Speed up day'||t.label==='Test moon orbits')b.classList.add('on');
+    (t.pin || t.label === 'People' ? pins : btns).appendChild(b);
+  });
   area = areaOf(sc.id); alignNavigation(sc, opts); buildScreens();
   if (opts.navigationPick) pickPart(opts.group || parts()[0]);
   else if (opts.group) openSection(opts.group, opts.section);
@@ -775,8 +780,8 @@ K.start = async function ({ title, first }) {
   document.title = title;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap'; document.head.appendChild(fl);
-  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=celestial-cycle-1204'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
-  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=celestial-cycle-1204';document.head.append(knobs);
+  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=moon-motion-1204'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
+  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=moon-motion-1204';document.head.append(knobs);
   const panels=document.createElement('link');panels.rel='stylesheet';panels.href='studio-control-panels.css?v=modules-1203b';document.head.append(panels);
   const shell=document.createElement('link');shell.rel='stylesheet';shell.href='studio-shell.css?v=layout-1203c';shell.onload=()=>{if(stage)layout();};document.head.append(shell);
   document.body.insertAdjacentHTML('afterbegin', HTML);

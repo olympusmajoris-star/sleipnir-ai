@@ -67,7 +67,8 @@
     'Orbital movement':'orbitRadius orbitIncline orbitPeriod orbitPhase orbitDirection',
     'Surface & size':'surface size surfaceBrightness detail',
     'Surface color':'surfaceColor surfaceTint',
-    'Axial rotation':'rotation axisTilt axisLean spinSpeed spinDirection',
+    'Axial orientation':'rotation axisTilt axisLean axisGuide',
+    'Axial rotation speed':'spinMode spinRate spinSpeed spinDirection',
     'Star-driven phase':'phaseMode phasePeriod phaseOffset',
     'Manual crescent & shading':'phase phaseAngle phaseSoftness earthshine',
     'Light cast on page':'lightColor lightPower reach shadows',
@@ -78,6 +79,11 @@
   });
   const sceneModules=fields({
     'Time simulation':'clock.mode clock.hour clock.speed',
+    'Instant preview playback':'preview.play preview.pause preview.return',
+    'Mutual orbit preset':'binary.preset binary.test binary.guide',
+    'Center & sky travel':'binary.skyTravel binary.pathSource binary.syncVisibility binary.centerX binary.centerY',
+    'Distance & orbit shape':'binary.distance binary.balance binary.eccentricity binary.inclination binary.axis',
+    'Direction & timing':'binary.phase binary.direction binary.clock binary.period binary.periodHours',
     'Day-night transition':'cycle.on cycle.twilight',
     'Sun path & timing':'clock.solarPath clock.sunrise clock.sunset',
     'Visible arc geometry':'clock.solarWidth clock.solarHeight cycle.sunGuide',

@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function scene(reduced=false){
   let screen;const context={Image:class{constructor(){this.naturalWidth=0;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:()=>({}),style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:reduced}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
   const source=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
-  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces};'),context);
+  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,sc};'),context);
   return {P:screen.P,...context.window.skyTest};
 }
 test('day and night have continuous sunrise and sunset transitions and night wraps midnight',()=>{
@@ -34,7 +34,7 @@ test('crescent faces the star, phase tracks orbit and manual override works',()=
 });
 test('separate orbit and surface spin respond to direction and speed, including pause',()=>{
  const s=scene(),epoch=Date.UTC(2026,11,4)/3600000,W=402,H=874;
- s.P['moon1.spinSpeed']=60;s.P['moon1.spinDirection']='forward';s.P['moon1.orbitRadius']=.18;s.P['moon1.orbitPeriod']=4;
+ s.P['moon1.spinMode']='day';s.P['moon1.spinSpeed']=60;s.P['moon1.spinDirection']='forward';s.P['moon1.orbitRadius']=.18;s.P['moon1.orbitPeriod']=4;
  const a=s.celestialState(W,H,0,epoch).moons[0],b=s.celestialState(W,H,0,epoch+1).moons[0];
  assert.ok(Math.abs((b.spin-a.spin)-Math.PI/3)<1e-8);assert.notEqual(a.x,b.x);
  s.P['moon1.spinDirection']='reverse';assert.ok(s.celestialState(W,H,0,epoch+1).moons[0].spin<a.spin);
@@ -46,4 +46,35 @@ test('gas illumination receives independent moving lunar positions, phase-scaled
  assert.equal(a.day,0);assert.equal(a.positions.length,12);assert.equal(a.colors.length,9);assert.ok(a.colors.slice(3,6).some(v=>v>0));
  s.P['moon1.crackOn']=false;s.P['moon1.lightPower']=0;s.M.lighting=s.celestialState(W,H,0,epoch);
  const b=s.dustLights(W,H,W/2,H/2,W*2,H*2,0);assert.equal(b.colors.slice(3,6).reduce((x,y)=>x+y,0),0);assert.ok(b.colors.slice(6,9).some(v=>v>0));
+});
+
+test('real time axial spin advances in frozen sky mode, speed and reversal preserve angle',()=>{
+ const s=scene(),epoch=Date.UTC(2026,11,4)/3600000;s.P['clock.mode']='fixed';s.P['clock.hour']=0;s.P['moon1.spinRate']=60;s.P['moon2.spinRate']=12;
+ const get=()=>s.celestialState(402,874,0,epoch).moons;
+ let before=get();s.advanceCelestialMotion(1);let after=get();
+ assert.ok(Math.abs((after[0].spin-before[0].spin)-Math.PI/3)<1e-8);
+ assert.notEqual(after[1].spin,before[1].spin);
+ s.P['moon1.spinRate']=0;s.advanceCelestialMotion(2);assert.equal(get()[0].spin,after[0].spin);
+ s.P['moon1.spinRate']=30;s.P['moon1.spinDirection']='reverse';s.advanceCelestialMotion(1);assert.ok(Math.abs(get()[0].spin-Math.PI/6)<1e-8);
+});
+test('each preset yields editable binary geometry around a shared barycenter',()=>{
+ const s=scene(),epoch=Date.UTC(2026,11,4)/3600000,W=402,H=874;assert.equal(Object.keys(s.orbitPresets).length,8);
+ for(const key of Object.keys(s.orbitPresets).filter(k=>k!=='independent')){
+  s.P['binary.preset']=key;assert.equal(s.applyOrbitPreset(key,(k,v)=>s.P[k]=v),true);s.M.binaryAngle=0;
+  const a=s.celestialState(W,H,0,epoch),d=s.P['binary.balance'];assert.ok(a.pair);
+  assert.ok(Math.abs((1-d)*a.moons[0].x+d*a.moons[1].x-a.pair.x)<1e-8);
+  assert.ok(Math.abs((1-d)*a.moons[0].y+d*a.moons[1].y-a.pair.y)<1e-8);
+  s.advanceCelestialMotion(s.P['binary.period']/4);const b=s.celestialState(W,H,0,epoch);assert.notEqual(a.moons[0].x,b.moons[0].x);
+ }
+ s.P['binary.preset']='balanced';s.applyOrbitPreset('balanced',(k,v)=>s.P[k]=v);s.M.binaryAngle=0;
+ const a=s.celestialState(W,H,0,epoch),sep=Math.hypot(a.moons[0].x-a.moons[1].x,a.moons[0].y-a.moons[1].y);assert.ok(Math.abs(sep-W*.31)<1e-8);
+ s.P['binary.distance']=.55;const b=s.celestialState(W,H,0,epoch);assert.ok(Math.abs(Math.hypot(b.moons[0].x-b.moons[1].x,b.moons[0].y-b.moons[1].y)-W*.55)<1e-8);
+});
+test('one-click day preview changes only transient playback; advances, pauses and returns',()=>{
+ const s=scene();s.P['clock.mode']='fixed';s.P['clock.hour']=10;s.P['clock.speed']=3600;const before=JSON.stringify(s.P);
+ s.previewDayStart();const start=s.clockHours();assert.ok(start<6);
+ s.sc.update(.08,1000);s.sc.update(.08,1500);const moved=s.clockHours();assert.ok(moved>start+.5);
+ s.previewPause();s.sc.update(.08,2000);assert.equal(s.clockHours(),moved);
+ s.previewOrbitsStart();assert.ok(s.clockHours()<1||s.clockHours()>23);
+ s.previewReturn();assert.equal(s.clockHours(),10);assert.equal(JSON.stringify(s.P),before);
 });

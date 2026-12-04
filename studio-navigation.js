@@ -110,6 +110,7 @@
         screen('layout', 'Layout & camera', HOME, ['Camera']),
         screen('light-source', 'Light source & clock', HOME, ['Light source']),
         screen('day-night', 'Day & night cycle', HOME, ['Light source'], {defaultGroup:'Light source',sections:{'Light source':['Day & night preview','Solar path','Celestial illumination','Source']}}),
+        screen('moon-orbits', 'Two-moon orbit presets', HOME, ['Light source'], {defaultGroup:'Light source',sections:{'Light source':['Two-moon orbit presets']}}),
         screen('moon-1', 'Moon 1 · Europa', HOME, ['Light source'], {defaultGroup:'Light source',sections:{'Light source':['Moon 1 · Path & orbit','Moon 1 · Surface & axis','Moon 1 · Star-lit crescent','Moon 1 · Light & glow','Moon 1 · Crack glow']}}),
         screen('moon-2', 'Moon 2 · Enceladus', HOME, ['Light source'], {defaultGroup:'Light source',sections:{'Light source':['Moon 2 · Path & orbit','Moon 2 · Surface & axis','Moon 2 · Star-lit crescent','Moon 2 · Light & glow','Moon 2 · Crack glow']}}),
         screen('environment', 'Background & environment', HOME, ['Environment', 'Background']),

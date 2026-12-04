@@ -383,6 +383,7 @@
   }
   // Local wall-clock phases. Studio can freeze the time or accelerate it for visual review.
   function clockHours(){
+    if(M.previewControl)return wrap(M.previewControl.hour);
     const now=new Date(),real=now.getHours()+now.getMinutes()/60+now.getSeconds()/3600+now.getMilliseconds()/3600000;
     const mode=N('clock.mode');
     if(mode==='live')return real;
@@ -392,11 +393,11 @@
   // The inner minute remnant has its own preview clock. Outer ring acceleration
   // must never change its real-time orbital period.
   function innerClockHours(){
-    return N('clock.mode')==='preview'?((M.innerPreviewClock??N('clock.hour'))%24+24)%24:clockHours();
+    return M.previewControl?clockHours():N('clock.mode')==='preview'?((M.innerPreviewClock??N('clock.hour'))%24+24)%24:clockHours();
   }
   function clockPhaseHours(){
     const now=new Date(),localDay=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/3600000;
-    return localDay+(N('clock.mode')==='preview'?(M.previewClock??N('clock.hour')):clockHours());
+    return localDay+(M.previewControl?M.previewControl.hour:N('clock.mode')==='preview'?(M.previewClock??N('clock.hour')):clockHours());
   }
   function starPosition(W,H){
     const p={x:W*N('light.x'),y:H*(brightHome()?N('home.starY'):N('light.y'))};
@@ -437,6 +438,78 @@
     return {x:W*(N('light.x')+(.5-t)*N('clock.solarWidth')),y:H*(N('home.starY')+N('clock.solarHeight')+.72*Math.sin(Math.PI*clamp(t,0,1)))};
   }
   function moonArc(W,H,k,t){const dir=N(k+'direction')==='reverse'?-1:1;return {x:W*(N(k+'x')+dir*(t-.5)*N(k+'pathWidth')),y:H*(N(k+'y')+N(k+'pathHeight')*(1-Math.sin(Math.PI*t)))};}
+  // Real-time, independently editable motions. The fast-day preview is a
+  // temporary transport, never a write to the shared design document.
+  const orbitPresets={
+    independent:{label:'Independent sky paths'},
+    balanced:{label:'Balanced circular binary',distance:.31,balance:.50,eccentricity:0,inclination:0,axis:0,period:10},
+    companion:{label:'Large primary + orbiting companion',distance:.31,balance:.16,eccentricity:.05,inclination:26,axis:-12,period:9},
+    tilted:{label:'Tilted elliptical binary',distance:.36,balance:.36,eccentricity:.15,inclination:56,axis:-29,period:13},
+    eclipses:{label:'Edge-on passing / eclipses',distance:.39,balance:.34,eccentricity:0,inclination:83,axis:-8,period:11},
+    eccentric:{label:'Eccentric close approach',distance:.39,balance:.38,eccentricity:.48,inclination:30,axis:18,period:15},
+    wide:{label:'Wide graceful binary',distance:.50,balance:.42,eccentricity:.10,inclination:20,axis:24,period:18},
+    polar:{label:'Vertical / polar binary',distance:.29,balance:.40,eccentricity:.12,inclination:24,axis:90,period:12}
+  };
+  function applyOrbitPreset(name,write){
+    const p=orbitPresets[name];if(!p||name==='independent')return false;
+    for(const k of ['distance','balance','eccentricity','inclination','axis','period'])write('binary.'+k,p[k]);
+    return true;
+  }
+  function orbitOffset(W,angle){
+    const e=clamp(N('binary.eccentricity'),0,.75),mean=wrap(angle,tau),a=N('binary.axis')*Math.PI/180,inc=N('binary.inclination')*Math.PI/180,d=W*N('binary.distance');
+    let E=mean;for(let i=0;i<6;i++)E-=(E-e*Math.sin(E)-mean)/(1-e*Math.cos(E));
+    const x=d*(Math.cos(E)-e),y=d*Math.sqrt(1-e*e)*Math.sin(E),py=y*Math.cos(inc);
+    return {x:x*Math.cos(a)-py*Math.sin(a),y:x*Math.sin(a)+py*Math.cos(a),z:y*Math.sin(inc)};
+  }
+  function pairMoons(W,H,m1,m2,absolute,hour,day,sun){
+    if(N('binary.preset')==='independent')return null;
+    const balance=clamp(N('binary.balance'),0,1),k='moon1.',night=timeWindow(hour,N(k+'rise'),N(k+'set'),N('cycle.twilight'));
+    const q1=moonArc(W,H,k,night.t),q2=moonArc(W,H,'moon2.',night.t),mode=N('binary.pathSource');
+    let cx=mode==='moon1'?q1.x:mode==='moon2'?q2.x:(q1.x+q2.x)/2,cy=mode==='moon1'?q1.y:mode==='moon2'?q2.y:(q1.y+q2.y)/2;
+    if(!N('binary.skyTravel')){cx=W*.5;cy=H*.145;}
+    cx+=W*N('binary.centerX');cy+=H*N('binary.centerY');
+    const sign=N('binary.direction')==='reverse'?-1:1;
+    const phase=N('binary.phase')*Math.PI/180+(N('binary.clock')==='day'&&M.previewControl?.mode!=='orbit'?tau*absolute/Math.max(.05,N('binary.periodHours'))*sign:(M.binaryAngle||0));
+    const off=orbitOffset(W,phase);
+    m1.x=cx-off.x*balance;m1.y=cy-off.y*balance;m1.depth=-off.z*balance;
+    m2.x=cx+off.x*(1-balance);m2.y=cy+off.y*(1-balance);m2.depth=off.z*(1-balance);
+    for(const m of [m1,m2]){
+      const k=m.k;if(N('binary.syncVisibility')){
+        m.visibility=N(k+'on')?Math.max(night.weight*(1-day),N(k+'dayVisible')*night.weight*day):0;
+        m.power=m.visibility*N(k+'lightPower')*(.10+.90*m.phase);m.emission=m.visibility*m.crackPower*N(k+'crackLight')*.08;
+      }
+      if(N(k+'phaseMode')==='star')m.angle=Math.atan2(sun.y-m.y,sun.x-m.x);
+    }
+    return {x:cx,y:cy,balance,phase};
+  }
+  function advanceCelestialMotion(dt){
+    if(noMotion&&!M.previewControl)return;
+    if(!M.moonSpin)M.moonSpin=[0,0];
+    for(let i=1;i<=2;i++){const k='moon'+i+'.';if(N(k+'spinMode')==='real')M.moonSpin[i-1]=wrap(M.moonSpin[i-1]+dt*N(k+'spinRate')*Math.PI/180*(N(k+'spinDirection')==='reverse'?-1:1),tau);}
+    if((N('binary.clock')==='real'||M.previewControl?.mode==='orbit')&&N('binary.preset')!=='independent')M.binaryAngle=wrap((M.binaryAngle||0)+dt*tau/Math.max(.25,N('binary.period'))*(N('binary.direction')==='reverse'?-1:1),tau);
+  }
+  function previewDayStart(){
+    M.previewControl={mode:'day',hour:wrap(N('clock.sunrise')-Math.max(.5,N('cycle.twilight'))),speed:N('clock.speed')>0?N('clock.speed'):3600,paused:false};
+    M.motionFrame=null;updateSkyReadout(true);K.status?.('Accelerated day started. Use the Time acceleration slider to change speed; Return to saved time stops testing.');
+  }
+  function previewOrbitsStart(){
+    const rise=N('moon1.rise'),set=N('moon1.set'),span=Math.max(.1,wrap(set-rise));M.previewControl={mode:'orbit',hour:wrap(rise+span*.5),paused:true};M.motionFrame=null;updateSkyReadout(true);
+    K.status?.('Moon orbit test: sky held at night. Real-time orbit and axial spin keep moving. Choose a preset and adjust its geometry.');
+  }
+  function previewPause(){
+    if(!M.previewControl)M.previewControl={mode:'day',hour:clockHours(),speed:N('clock.speed')>0?N('clock.speed'):3600,paused:true};
+    else if(M.previewControl.mode==='orbit'){M.previewControl.mode='day';M.previewControl.speed=N('clock.speed')>0?N('clock.speed'):3600;M.previewControl.paused=false;}
+    else M.previewControl.paused=!M.previewControl.paused;
+    updateSkyReadout(true);
+  }
+  function previewReturn(){M.previewControl=null;M.motionFrame=null;updateSkyReadout(true);K.status?.('Returned to your saved clock mode. Test playback did not change the saved design.');}
+  function updateSkyReadout(force=false){
+    const el=document.getElementById?.('celestial-clock-readout');if(!el)return;
+    const h=clockHours(),minutes=Math.floor(h*60)%1440,t=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'),p=M.previewControl;
+    const text=p?(p.mode==='orbit'?'Orbit test':p.paused?'Day paused':(p.speed??N('clock.speed'))+'× day preview')+' · '+t:'Sky time · '+t;
+    if(force||el.textContent!==text)el.textContent=text;
+  }
+
   function moonState(W,H,i,hour,absolute,sun,day){
     const k='moon'+i+'.',window=timeWindow(hour,N(k+'rise'),N(k+'set'),N('cycle.twilight')),p=moonArc(W,H,k,window.t);
     const orbit=tau*(absolute/Math.max(.1,N(k+'orbitPeriod'))+N(k+'orbitPhase')/360)*(N(k+'orbitDirection')==='reverse'?-1:1);
@@ -448,7 +521,7 @@
     const phase=N(k+'phaseMode')==='star'?.5-.5*Math.cos(phaseAngle):N(k+'phase');
     const angle=N(k+'phaseMode')==='star'?Math.atan2(sun.y-p.y,sun.x-p.x):N(k+'phaseAngle')*Math.PI/180;
     const visibility=N(k+'on')?Math.max(window.weight*(1-day),N(k+'dayVisible')*window.weight*day):0;
-    const spin=N(k+'rotation')*Math.PI/180+(noMotion?0:((absolute-epoch)*N(k+'spinSpeed')*(N(k+'spinDirection')==='reverse'?-1:1)*Math.PI/180)%tau);
+    const spin=N(k+'rotation')*Math.PI/180+(noMotion&&!M.previewControl?0:N(k+'spinMode')==='real'?(M.moonSpin?.[i-1]||0):((absolute-epoch)*N(k+'spinSpeed')*(N(k+'spinDirection')==='reverse'?-1:1)*Math.PI/180)%tau);
     const pulse=1+N(k+'crackPulse')*.5*Math.sin((noMotion?0:((absolute-epoch)*N(k+'crackPulseSpeed')*tau)%tau));
     const crackPower=N(k+'crackOn')?N(k+'crackPower')*pulse:0;
     const power=visibility*N(k+'lightPower')*(.10+.90*phase);
@@ -456,17 +529,18 @@
     return {...p,id:'moon'+i,k,i,size:W*N(k+'size'),visibility,phase,angle,spin,pulse,crackPower,power,emission,color:N(k+'lightColor'),reach:W*N(k+'reach'),shadow:N(k+'shadows')};
   }
   function celestialState(W,H,hour=clockHours(),absolute=clockPhaseHours()){
-    const enabled=brightHome()&&isStar()&&N('cycle.on');
+    const enabled=brightHome()&&isStar()&&(N('cycle.on')||!!M.previewControl);
     const rise=N('clock.sunrise'),set=Math.max(rise+.25,N('clock.sunset'));
     const daytime=timeWindow(hour,rise,set,N('cycle.twilight')),day=enabled?daytime.weight:1;
-    const sun=N('clock.solarPath')?sunArc(W,H,daytime.t):{x:W*N('light.x'),y:H*N('home.starY')};
+    const sun=(N('clock.solarPath')||M.previewControl?.mode==='day')?sunArc(W,H,daytime.t):{x:W*N('light.x'),y:H*N('home.starY')};
     const projected=virtualSun(W,H,hour);
     const sunColor=mixColor(N('cycle.sunColor'),N('cycle.twilightColor'),(1-day)*.85);
     const moon1=moonState(W,H,1,hour,absolute,projected,day),moon2=moonState(W,H,2,hour,absolute,projected,day);
     const sunLight={...sun,id:'sun',visibility:day,power:enabled?day*N('cycle.sunPower'):1,color:sunColor,reach:W*N('light.reach'),shadow:1};
+    const pair=enabled?pairMoons(W,H,moon1,moon2,absolute,hour,day,projected):null;
     const moons=enabled?[moon1,moon2]:[],lights=[sunLight,...moons].filter(m=>m.power>.001||m.emission>.001);
     const strongest=lights.reduce((a,b)=>(b.power||0)>(a.power||0)?b:a,sunLight);
-    return {enabled,day,sun:sunLight,moons,lights,strongest,hour};
+    return {enabled,day,sun:sunLight,moons,lights,strongest,hour,pair};
   }
   function lightAt(L,x,y){const dx=x-L.x,dy=y-L.y,r=Math.max(1,L.reach);return (L.power||0)*Math.exp(-1.7*(dx*dx+dy*dy)/(r*r));}
   function moonMap(id){
@@ -1387,7 +1461,7 @@
     for(const o of objects)if(o.z<0)for(const S of sources)shadow(ctx,o.p,S,o.size,o.alpha*.72);
     for(const o of objects)if(o.z<0)drawRock(ctx,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);ctx.restore();
     for(const o of orbits)if(o.depth<=0&&(sun.day===false||Math.hypot(o.p.x-sun.x,o.p.y-sun.y)>W*N('home.starSize')*.49))drawOrbit(ctx,o,sun);
-    if(C.enabled){if(C.day>.002){ctx.save();ctx.globalAlpha=C.day;drawHole(ctx,sun,W,H);ctx.restore();}for(const m of C.moons)drawMoon(ctx,m);}else if(sun.day!==false)drawHole(ctx,sun,W,H);
+    if(C.enabled){if(C.day>.002){ctx.save();ctx.globalAlpha=C.day;drawHole(ctx,sun,W,H);ctx.restore();}for(const m of [...C.moons].sort((a,b)=>(a.depth||0)-(b.depth||0)))drawMoon(ctx,m);}else if(sun.day!==false)drawHole(ctx,sun,W,H);
     drawGazeVoid(ctx,L,W,H);
     const useForeground=brightHome();
     const ratio=Math.min(2,window.devicePixelRatio||1),fw=Math.round(W*ratio),fh=Math.round(H*ratio);
@@ -1418,6 +1492,13 @@
     crumb:'Sleipnir › Home · Remains of Asgard <small>· visual draft only</small>',
     docMeta:{widget:'HomePage',part:'Ragnarök independent visual draft',source:'Studio first, no app deployment'},
     startGroup:'Light source',startSection:'Day & night preview',
+    toolbar:[
+      {label:'Speed up day',title:'Start a fast 24-hour preview before sunrise; no saved clock changes',pin:true,onclick:previewDayStart},
+      {label:'Test moon orbits',title:'Hold the sky at night and watch real-time mutual orbits and axial rotation',pin:true,onclick:previewOrbitsStart},
+      {label:'Pause / resume day',title:'Pause only sky travel, or resume accelerated day',pin:true,onclick:previewPause},
+      {label:'Return to saved time',title:'End the temporary test without changing saved clock settings',pin:true,onclick:previewReturn},
+      {readout:true,id:'celestial-clock-readout',label:'Sky time',pin:true}
+    ],
     spec(d){
       d('Camera','Homepage layout','camera','home.style','Homepage appearance','select','objects',{opts:[['objects','Original home · realistic objects'],['rocks','Previous space-rock draft']]});
       num(d,'Camera','Homepage layout','camera','home.illumination','Whole-page illumination',.86,0,1);
@@ -1452,7 +1533,10 @@
       d('Light source','Day & night preview','clock','clock.mode','Time source','select','live',{opts:[['live','Actual local time (1×)'],['fixed','Freeze at preview hour'],['preview','Accelerated preview (speed slider)']]});
       d('Light source','Celestial clock','clock','clock.on','Orbiting ring and inner remnant','bool',true);
       num(d,'Light source','Day & night preview','clock','clock.hour','Preview time (24h)',10,0,23.99,.01,'h');
-      num(d,'Light source','Day & night preview','clock','clock.speed','Time acceleration · 720× = 2 minutes/day',720,0,14400,1,'×');
+      num(d,'Light source','Day & night preview','clock','clock.speed','Time acceleration · 3600× = 24 seconds/day',3600,0,14400,1,'×');
+      d('Light source','Day & night preview','clock','preview.play','Speed up day','action',null,{onclick:previewDayStart,info:'Temporary preview: begins before sunrise and keeps cycling while you edit.'});
+      d('Light source','Day & night preview','clock','preview.pause','Pause / resume day','action',null,{onclick:previewPause});
+      d('Light source','Day & night preview','clock','preview.return','Return to saved time','action',null,{onclick:previewReturn});
       d('Light source','Solar path','solarPath','clock.solarPath','Travel on local-time solar arc','bool',true);
       num(d,'Light source','Solar path','solarPath','clock.sunrise','Sunrise (local hour)',6,0,12,.05,'h');
       num(d,'Light source','Solar path','solarPath','clock.sunset','Sunset (local hour)',18,12,24,.05,'h');
@@ -1470,6 +1554,25 @@
       num(d,'Light source',lt,'clock','cycle.dustLight','Moonlight scattering through actual gas & dust',.82,0,4,.02,'×');
       num(d,'Light source',lt,'clock','cycle.objectLight','Directional illumination on icons and rocks',.58,0,2,.02,'×');
       num(d,'Light source',lt,'clock','cycle.objectDarkness','Night-side object darkness',.25,0,.85,.01);
+      const binary='Two-moon orbit presets';
+      d('Light source',binary,'binaryOrbit','binary.preset','Choose mutual orbit preset','select','independent',{opts:Object.entries(orbitPresets).map(([id,p])=>[id,p.label]),info:'Picking a binary preset loads its editable geometry and starts a night orbit test.'});
+      d('Light source',binary,'binaryOrbit','binary.test','Test moon orbits now','action',null,{onclick:previewOrbitsStart});
+      d('Light source',binary,'binaryOrbit','binary.guide','Show both orbital paths','bool',true);
+      d('Light source',binary,'binaryOrbit','binary.skyTravel','Carry the pair across the night sky','bool',true);
+      d('Light source',binary,'binaryOrbit','binary.pathSource','Shared sky path','select','midpoint',{opts:[['midpoint','Between both moon paths'],['moon1','Moon 1 path'],['moon2','Moon 2 path']]});
+      d('Light source',binary,'binaryOrbit','binary.syncVisibility','Keep both moons together at moonrise / moonset','bool',true);
+      num(d,'Light source',binary,'binaryOrbit','binary.centerX','Barycenter horizontal offset',0,-.5,.5,.005,'× page width');
+      num(d,'Light source',binary,'binaryOrbit','binary.centerY','Barycenter vertical offset',0,-.3,.3,.005,'× page height');
+      num(d,'Light source',binary,'binaryOrbit','binary.distance','Orbital separation / distance',.31,.04,1.2,.005,'× page width');
+      num(d,'Light source',binary,'binaryOrbit','binary.balance','Barycenter balance · 0 = Moon 1 anchor',.5,0,1,.01);
+      num(d,'Light source',binary,'binaryOrbit','binary.eccentricity','Elliptical eccentricity',0,0,.75,.01);
+      num(d,'Light source',binary,'binaryOrbit','binary.inclination','Orbital inclination · edge-on at 90°',0,0,90,.5,'°');
+      num(d,'Light source',binary,'binaryOrbit','binary.axis','Orbital plane angle',0,-180,180,1,'°');
+      num(d,'Light source',binary,'binaryOrbit','binary.phase','Starting orbital phase',0,-360,360,1,'°');
+      d('Light source',binary,'binaryOrbit','binary.direction','Mutual orbit direction','select','forward',{opts:[['forward','Clockwise'],['reverse','Counterclockwise']]});
+      d('Light source',binary,'binaryOrbit','binary.clock','Orbit time source','select','real',{opts:[['real','Real-time seconds · watch immediately'],['day','Follow accelerated simulated day']]});
+      num(d,'Light source',binary,'binaryOrbit','binary.period','Real-time revolution duration',10,.25,120,.25,'seconds');
+      num(d,'Light source',binary,'binaryOrbit','binary.periodHours','Simulated revolution duration',4,.1,48,.1,'h');
       for(let i=1;i<=2;i++){
         const k='moon'+i+'.',tar='moon'+i,path='Moon '+i+' · Path & orbit',surf='Moon '+i+' · Surface & axis',phase='Moon '+i+' · Star-lit crescent',light='Moon '+i+' · Light & glow',crack='Moon '+i+' · Crack glow';
         d('Light source',path,tar,k+'on','Show Moon '+i,'bool',true);
@@ -1496,7 +1599,10 @@
         num(d,'Light source',surf,tar,k+'rotation','Initial axial rotation',0,-360,360,1,'°');
         num(d,'Light source',surf,tar,k+'axisTilt','Spin axis tilt on screen',i===1?18:-20,-180,180,1,'°');
         num(d,'Light source',surf,tar,k+'axisLean','Spin axis lean toward viewer',i===1?8:20,-90,90,1,'°');
-        num(d,'Light source',surf,tar,k+'spinSpeed','Surface spin speed',i===1?8:12,0,360,.5,'° / simulated hour');
+        d('Light source',surf,tar,k+'axisGuide','Show axial spin guide in editor','bool',true);
+        d('Light source',surf,tar,k+'spinMode','Spin clock','select','real',{opts:[['real','Real-time spin · visible while editing'],['day','Simulated day / orbit clock']]});
+        num(d,'Light source',surf,tar,k+'spinRate','Real-time axial spin speed',i===1?24:18,0,360,.5,'° / second');
+        num(d,'Light source',surf,tar,k+'spinSpeed','Simulated-time axial spin speed',i===1?8:12,0,360,.5,'° / simulated hour');
         d('Light source',surf,tar,k+'spinDirection','Surface spin direction','select',i===1?'forward':'reverse',{opts:[['forward','Forward'],['reverse','Reverse']]});
         d('Light source',phase,tar,k+'phaseMode','Crescent lighting','select','star',{opts:[['star','Star-driven phase and lit side'],['manual','Manual illuminated phase & angle']]});
         num(d,'Light source',phase,tar,k+'phasePeriod','Phase cycle period',i===1?29.5:18,.2,100,.1,'days');
@@ -1908,21 +2014,35 @@
       if(sc.P['object.picscan.labelText']==='PicScan')sc.P['object.picscan.labelText']='Odin ID';
       if(sc.P['object.virtualshop.labelText']==='Virtual Shop')sc.P['object.virtualshop.labelText']='Live Shop';
     },
-    onShow(){M.motionFrame=null;M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
+    onShow(){M.motionFrame=null;if(M.previewClock==null)M.previewClock=N('clock.hour');if(M.innerPreviewClock==null)M.innerPreviewClock=N('clock.hour');updateSkyReadout(true);M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
-    onSet(k){if(k==='home.objectMaterial')categoryPreview=null;if(/^object\.[^.]+\.labelColor$/.test(k)&&K.cur===sc&&!K.componentInstance){const source=k+'Source';if(N(source)!=='custom')K.setVal(source,'custom');}if(M.searchDialog?.open&&(k.startsWith('holo.')||k==='gaze.title'))M.applyHolo?.();if(k==='clock.mode'||k==='clock.hour'){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');}
+    onSet(k,v){if(k==='binary.preset'&&M.active&&!K.componentInstance&&K.cur===sc&&applyOrbitPreset(v,(key,value)=>K.setVal(key,value))){M.binaryAngle=0;previewOrbitsStart();}
+      if(k==='clock.mode')M.previewControl=null;
+      if(k==='clock.speed'&&M.previewControl?.mode==='day')M.previewControl.speed=Math.max(0,N('clock.speed'));
+      if(k==='clock.hour'&&M.previewControl){M.previewControl.hour=N('clock.hour');updateSkyReadout(true);}
+      if(k==='home.objectMaterial')categoryPreview=null;if(/^object\.[^.]+\.labelColor$/.test(k)&&K.cur===sc&&!K.componentInstance){const source=k+'Source';if(N(source)!=='custom')K.setVal(source,'custom');}if(M.searchDialog?.open&&(k.startsWith('holo.')||k==='gaze.title'))M.applyHolo?.();if(k==='clock.mode'||k==='clock.hour'){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');}
       // Speed and time are direct preview controls; changing the speed no longer silently
       // leaves the editor in wall-clock mode. Resetting to the original 720x is safe.
-      if(k==='clock.speed'&&M.active&&!K.componentInstance&&N('clock.mode')!=='preview'&&N('clock.speed')!==720){K.setVal('clock.mode','preview');}
-      if(k==='clock.hour'&&M.active&&!K.componentInstance&&N('clock.mode')==='live'&&N('clock.hour')!==10){K.setVal('clock.mode','fixed');}
+      if(k==='clock.speed'&&M.active&&!K.componentInstance&&!M.previewControl&&N('clock.mode')!=='preview'&&N('clock.speed')!==3600){K.setVal('clock.mode','preview');}
+      if(k==='clock.hour'&&M.active&&!K.componentInstance&&!M.previewControl&&N('clock.mode')==='live'&&N('clock.hour')!==10){K.setVal('clock.mode','fixed');}
       if(k==='light.source'||k==='light.kind'){M.clip=null;goClip(activeSource());}if(k==='light.motion'||k==='search.motion'||k==='search.mode')syncVideos();},
-    update(dt,now){const step=Math.max(0,Math.min(dt,.10)),elapsed=M.motionFrame!=null&&Number.isFinite(now)?(now-M.motionFrame)/1000:step;M.motionFrame=Number.isFinite(now)?now:null;const motionStep=elapsed>=0&&elapsed<=1?elapsed:step;advanceGas(motionStep);advancePageDebris(motionStep);if(N('clock.mode')==='preview'&&!noMotion){const elapsed=motionStep/3600;M.previewClock=(M.previewClock??N('clock.hour'))+elapsed*N('clock.speed');M.innerPreviewClock=(M.innerPreviewClock??N('clock.hour'))+elapsed*N('orbit.inner.previewRate');}M.time+=step;if(!N('dock.motionPaused')&&!noMotion)M.rockTime=(M.rockTime||0)+step*N('dock.motionSpeed');if(!N('gaze.motionPaused')&&!noMotion)M.gazeTime=(M.gazeTime||0)+step*N('gaze.motionSpeed');if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
+    update(dt,now){const step=Math.max(0,Math.min(dt,.10)),elapsed=M.motionFrame!=null&&Number.isFinite(now)?(now-M.motionFrame)/1000:step;M.motionFrame=Number.isFinite(now)?now:null;const motionStep=elapsed>=0&&elapsed<=1?elapsed:step;advanceGas(motionStep);advancePageDebris(motionStep);advanceCelestialMotion(motionStep);
+      if(M.previewControl?.mode==='day'&&!M.previewControl.paused)M.previewControl.hour+=motionStep*Math.max(0,M.previewControl.speed??N('clock.speed'))/3600;
+      updateSkyReadout();
+      if(!M.previewControl&&N('clock.mode')==='preview'&&!noMotion){const elapsed=motionStep/3600;M.previewClock=(M.previewClock??N('clock.hour'))+elapsed*N('clock.speed');M.innerPreviewClock=(M.innerPreviewClock??N('clock.hour'))+elapsed*N('orbit.inner.previewRate');}M.time+=step;if(!N('dock.motionPaused')&&!noMotion)M.rockTime=(M.rockTime||0)+step*N('dock.motionSpeed');if(!N('gaze.motionPaused')&&!noMotion)M.gazeTime=(M.gazeTime||0)+step*N('gaze.motionSpeed');if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
     draw,
     highlight(ctx,target,sub,H1){
+      if(target==='binaryOrbit'){
+        const p=M.lighting?.pair;if(N('binary.guide')&&p)H1(()=>{ctx.beginPath();for(const side of [-p.balance,1-p.balance])for(let j=0;j<=80;j++){const v=orbitOffset(K.W,tau*j/80),x=p.x+v.x*side,y=p.y+v.y*side;if(j)ctx.lineTo(x,y);else ctx.moveTo(x,y);}ctx.moveTo(p.x-4,p.y);ctx.lineTo(p.x+4,p.y);ctx.moveTo(p.x,p.y-4);ctx.lineTo(p.x,p.y+4);});return;
+      }
       if(target==='solarPath'){
         if(N('cycle.sunGuide'))H1(()=>{ctx.beginPath();for(let j=0;j<=80;j++){const p=sunArc(K.W,K.H,j/80);if(j)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);}});return;
       }else if(target==='moon1'||target==='moon2'){
-        const k=target+'.';if(N(k+'guide'))H1(()=>{ctx.beginPath();for(let j=0;j<=80;j++){const p=moonArc(K.W,K.H,k,j/80);if(j)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);}});return;
+        const k=target+'.',picked=M.g.moons?.find(m=>m.id===target);if(sc.ui?.section?.includes('Surface & axis')){
+          if(picked&&picked.visibility>.001&&N(k+'axisGuide'))H1(()=>{const a=N(k+'axisTilt')*Math.PI/180,r=picked.size*.72,dx=Math.sin(a)*r,dy=-Math.cos(a)*r;ctx.beginPath();ctx.moveTo(picked.x-dx,picked.y-dy);ctx.lineTo(picked.x+dx,picked.y+dy);});
+          return;
+        }
+        if(N(k+'guide'))H1(()=>{ctx.beginPath();for(let j=0;j<=80;j++){const p=moonArc(K.W,K.H,k,j/80);if(j)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);}});return;
       }
       if(target==='search'){if(gazeMode())return;const g=M.g.search;if(g)H1(()=>{ctx.beginPath();ctx.roundRect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6,g.h/2+3);});}
       else if(target==='title'||target==='logo'){const g=target==='logo'?M.g.logo:M.g.brand;if(g)H1(()=>{ctx.beginPath();ctx.rect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6);});}
@@ -1940,6 +2060,7 @@
       const sq=(x,y,s)=>({x:x-s/2,y:y-s/2,s});
       if(target==='search'){const g=M.g.search;if(g&&runeMode()){const r=runeLayout(),a=g.angle||0;return sq(g.x+r.x*Math.cos(a)-r.y*Math.sin(a),g.y+r.x*Math.sin(a)+r.y*Math.cos(a),Math.max(100,r.size*2.4));}return g?sq(g.x,g.y,g.w*1.24):sq(K.W/2,K.H*.36,K.W);}
       if(['clock','orbitOuter','orbitInner','heat'].includes(target)){const g=M.g.hole;return sq(K.W/2,Math.max(K.W*.30,(g?.y??K.H*.15)),K.W);}
+      if(target==='binaryOrbit'){const p=M.lighting?.pair;return p?sq(p.x,p.y,Math.max(100,K.W*N('binary.distance')*2)):sq(K.W/2,K.H*.16,K.W);}
       if(target==='solarPath')return sq(K.W/2,K.H*.17,K.W);
       if(target==='moon1'||target==='moon2'){const m=M.g.moons?.find(m=>m.id===target);return m?sq(m.x,m.y,Math.max(100,m.size*2)):sq(K.W/2,K.H*.15,K.W);}
       if(target==='hole'){const g=M.g.hole;return g?sq(g.x,g.y,g.w*1.4):sq(K.W/2,K.H*.36,K.W);}
@@ -1967,7 +2088,7 @@
         const lab=findLabel(p);if(lab){M.drag=init('label',lab.labelBox,{id:lab.a.id,lx:N('object.'+lab.a.id+'.labelX'),ly:N('object.'+lab.a.id+'.labelGap')});return;}
         const dockItem=findDock(p);if(dockItem){M.drag=init('dock',dockItem,{key:dockItem.key,label:dockItem.label});return;}
         const n=findNode(p);if(n){M.drag=init('node',n.p,{id:n.a.id});return;}
-        const m=M.g.moons?.find(m=>m.visibility>.05&&Math.hypot(p.x-m.x,p.y-m.y)<m.size*.58);if(m){M.drag=init('moon',m,{i:m.i,k:m.k,cx:N(m.k+'x'),cy:N(m.k+'y')});return;}
+        const m=M.g.moons?.find(m=>m.visibility>.05&&Math.hypot(p.x-m.x,p.y-m.y)<m.size*.58);if(m){M.drag=init('moon',m,{i:m.i,k:m.k,cx:N(m.k+'x'),cy:N(m.k+'y'),bx:N('binary.centerX'),by:N('binary.centerY')});return;}
         const g=M.g.hole;if(g&&Math.hypot(p.x-g.x,p.y-g.y)<g.w*.58){M.drag=init('star',g);return;}
         M.drag=null;
       },
@@ -1978,7 +2099,7 @@
         if(d.type==='logo'||d.type==='brand'){K.setVal('home.'+d.type+'X',x);K.setVal('home.'+d.type+'Y',y);return;}
         if(d.type==='label'){K.setVal('object.'+d.id+'.labelX',clamp(d.lx+p.x-d.sx,-180,180));K.setVal('object.'+d.id+'.labelGap',clamp(d.ly+p.y-d.sy,-160,160));return;}
         if(d.type==='dock'){K.setVal('dock.'+d.key+'.x',x);K.setVal('dock.'+d.key+'.offsetY',clamp(p.y+d.dy-(K.H-N('dock.y')),-500,150));return;}
-        if(d.type==='moon'){K.setVal(d.k+'x',clamp(d.cx+(p.x-d.sx)/K.W,-.2,1.2));K.setVal(d.k+'y',clamp(d.cy+(p.y-d.sy)/K.H,-.2,.9));return;}
+        if(d.type==='moon'){if(N('binary.preset')!=='independent'){K.setVal('binary.centerX',clamp(d.bx+(p.x-d.sx)/K.W,-.5,.5));K.setVal('binary.centerY',clamp(d.by+(p.y-d.sy)/K.H,-.3,.3));return;}K.setVal(d.k+'x',clamp(d.cx+(p.x-d.sx)/K.W,-.2,1.2));K.setVal(d.k+'y',clamp(d.cy+(p.y-d.sy)/K.H,-.2,.9));return;}
         if(d.type==='star'){if(N('clock.solarPath'))K.setVal('clock.solarPath',false);K.setVal('light.x',x);K.setVal(brightHome()?'home.starY':'light.y',y);return;}
         if(brightHome()){K.setVal('object.'+d.id+'.x',x);K.setVal('object.'+d.id+'.y',y);}else{const q=inverse({x:p.x+d.dx,y:p.y+d.dy});K.setVal('node.'+d.id+'.x',q.x);K.setVal('node.'+d.id+'.z',q.z);}
       },
