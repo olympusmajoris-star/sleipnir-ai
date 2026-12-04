@@ -34,11 +34,22 @@ const style=D.createElement('style');style.textContent=`
 #studio-ai-message{width:100%;min-height:85px;resize:vertical;max-height:170px;background:#0a131b;border:1px solid #365364;color:#e2eaf3;border-radius:7px;padding:8px;font:inherit}
 #studio-ai-form button{border-color:#438477;background:#153c34;color:#dcfff4}
 #studio-ai-form small{color:#9bb1bf}
+#studio-ai-auth{padding:9px;border-bottom:1px solid #345265;background:#14242c;flex-shrink:0}
+#studio-ai-auth h3{font-size:13px;margin:0 0 6px;color:#d3f5e8}
+#studio-ai-auth p{font-size:11px;line-height:1.45;margin:6px 0;color:#bfd2dd;overflow-wrap:anywhere}
+#studio-ai-auth input{box-sizing:border-box;width:100%;margin:4px 0;padding:8px;background:#0b141b;color:#e4f3f1;border:1px solid #365364;border-radius:6px;font:inherit}
+#studio-ai-auth button{margin:4px 0;width:100%;white-space:normal;border-color:#438477;background:#153c34;color:#dcfff4}
+#studio-ai-auth summary{font-size:11px;cursor:pointer;color:#b4c8d2;margin-top:6px}
+#studio-ai-auth .auth-state{display:flex;align-items:center;gap:8px;font-size:11px;color:#bde9d8}
+#studio-ai-auth .auth-state button{width:auto;margin:0 0 0 auto}
+#studio-ai-auth [hidden]{display:none!important}
+#studio-ai-auth-form{max-height:45vh;overflow:auto}
+
 @media(min-width:1100px){#app.studio-ai-open{grid-template-columns: minmax(135px,15vw) minmax(235px,27vw) minmax(250px,1fr) minmax(265px,23vw)!important}}
 @media(max-width:1099px){#studio-ai-panel{position:fixed;right:0;top:79px;bottom:0;width:min(330px,94vw);box-shadow:0 0 30px #0009}}
 @media(max-width:820px){#studio-ai-panel{top:0;z-index:99;width:min(360px,100vw)}#studio-ai-toggle{position:fixed;top:8px;left:8px;z-index:40}}
 `;D.head.append(style);
-let point=null, pinned=false, busy=false, history=[], panel, targetLine, log, input, send, toggle;
+let point=null, pinned=false, busy=false, history=[], panel, targetLine, log, input, send, toggle, authStatus, authForm, authOpen, authMsg;
 const el=(t,txt)=>{const e=D.createElement(t);if(txt!==undefined)e.textContent=txt;return e;};
 const extOpen=()=>!!D.querySelector('#extDlg[open],#store-workspace[open]');
 function route(){const s=K.cur;return s?{screen:s.id,title:D.getElementById('previewCaption')?.textContent||String(s.crumb||s.id).replace(/<[^>]*>/g,''),group:s.ui?.group||'',section:s.ui?.section||'',visibleAdjustment:D.getElementById('workTitle')?.textContent||'',subject:new URLSearchParams(G.location.search).get('subject')||'',nav:new URLSearchParams(G.location.search).get('nav')||''}:null;}
@@ -58,7 +69,7 @@ function pointer(e){
 function message(role,text){const n=el('div',text);n.className='studio-ai-msg '+role;log.append(n);log.scrollTop=log.scrollHeight;}
 function stable(v){if(v&&typeof v==='object'&&!Array.isArray(v))return JSON.stringify(Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])));return JSON.stringify(v);}
 async function ask(e){
- e.preventDefault();if(busy)return;const text=input.value.trim();if(!text)return;let ctx;
+ e.preventDefault();if(busy)return;const text=input.value.trim();if(!text)return;if(!G.StudioJobs.current()){showAuth(true);authMsg.textContent='Connect your owner account first. Your message is kept below.';return;}let ctx;
  try{ctx=context();}catch(err){message('error',err.message);return;}
  const sc=K.cur, snapshot=JSON.stringify(sc.P), routeBefore=JSON.stringify(route()), priorSaved=sc.lastSaved;
  busy=true;send.disabled=true;input.value='';message('user',text);send.textContent='Working…';
@@ -82,8 +93,53 @@ async function ask(e){
     }else message('assistant',result.reply+'\n\nThese settings already match.');
   }else message('assistant',result.reply);
   history.push({role:'user',content:text},{role:'assistant',content:result.reply});
- }catch(err){message('error',err.message||'The request failed.');}
+ }catch(err){message('error',err.message||'The request failed.');if(!G.StudioJobs.current()){showAuth(true);input.value=text;}}
  finally{busy=false;send.disabled=false;send.textContent='Send';updateTarget();}
+}
+function ownerSession(session){
+ const c=G.StudioTransferConfig;if(session?.user?.id!==c.owner||!session.access_token||!session.refresh_token)throw Error('Use your existing Studio owner account.');
+ let w=G;try{if(G.top.location.origin===G.location.origin)w=G.top;}catch{}
+ w.__asgardStudioOwnerSession=session;
+}
+function showAuth(on){
+ const connected=!!G.StudioJobs.current();
+ authStatus.textContent=connected?'Owner connected':'Not connected';
+ authOpen.textContent=connected?'Connected':on?'Hide sign-in':'Connect';
+ authOpen.disabled=connected;
+ authForm.hidden=connected||!on;
+}
+function authPanel(){
+ const c=G.StudioTransferConfig, auth=G.StudioOwnerAuth.create({url:c.url,key:c.key,owner:c.owner});
+ const box=el('section');box.id='studio-ai-auth';
+ const top=el('div');top.className='auth-state';authStatus=el('strong');authOpen=el('button','Connect');authOpen.type='button';authOpen.onclick=()=>showAuth(authForm.hidden);top.append(authStatus,authOpen);
+ authForm=el('div');authForm.id='studio-ai-auth-form';
+ const title=el('h3','Connect your Studio owner account');
+ const email=el('input');email.type='email';email.autocomplete='username';email.placeholder='Your owner email';email.setAttribute('aria-label','Owner email');
+ const sendEmail=el('button','Email me a NEW sign-in link');sendEmail.type='button';
+ const instructions=el('p','When the email arrives, right-click its Log In button → Copy Link Address. Do not click or open it. Paste it into the box below.');
+ const token=el('input');token.type='password';token.autocomplete='off';token.placeholder='Paste the email link or code HERE';token.setAttribute('aria-label','Email sign-in link or code');
+ const verify=el('button','Connect using pasted link or code');verify.type='button';
+ const pwBox=el('details'),pw=el('input'),pwConnect=el('button','Connect using password');pw.type='password';pw.autocomplete='current-password';pw.placeholder='Existing app password';pw.setAttribute('aria-label','Owner password');pwConnect.type='button';pwBox.append(el('summary','Or use your existing owner password'),pw,pwConnect);
+ authMsg=el('p','Use the same email as your existing app owner account.');authMsg.setAttribute('aria-live','polite');
+ let pending=false;
+ async function act(fn,finish){
+   if(pending)return;pending=true;sendEmail.disabled=verify.disabled=pwConnect.disabled=true;
+   try{
+     if(finish){
+       const session=await fn();
+       ownerSession(session);token.value=pw.value='';showAuth(false);authMsg.textContent='';
+       try{const health=await G.StudioJobs.request('/functions/v1/studio-ai-assistant',{method:'POST',body:{health:true}});message(health?.configured?'assistant':'error',health?.configured?'Connected. You can now talk to Studio AI.':'Owner connected, but the AI server needs its API key configured.');}
+       catch(e){message('error','Owner connected; AI service check failed: '+e.message);}
+       input.focus();
+     }else{await fn();authMsg.textContent='Email sent. Right-click the new Log In link, copy its address, and paste it into the box above.';token.focus();}
+   }catch(e){authMsg.textContent=e.message||'Sign-in failed. Try again.';}
+   finally{pending=false;sendEmail.disabled=verify.disabled=pwConnect.disabled=false;}
+ }
+ sendEmail.onclick=()=>act(()=>auth.sendEmail(email.value),false);
+ verify.onclick=()=>act(()=>auth.verifyEmail(email.value,token.value),true);
+ pwConnect.onclick=()=>act(()=>auth.password(email.value,pw.value),true);
+ token.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();verify.click();}});
+ authForm.append(title,email,sendEmail,instructions,token,verify,pwBox,authMsg);box.append(top,authForm);showAuth(!G.StudioJobs.current());return box;
 }
 function start(){
  if(D.getElementById('studio-ai-panel'))return;
@@ -92,7 +148,7 @@ function start(){
  const header=el('header'), title=el('strong','Studio AI'), reset=el('button','New chat'), close=el('button','Close');
  reset.onclick=()=>{if(busy)return;history=[];log.replaceChildren();message('assistant','Fresh conversation. Point at an object or control and tell me what to change.');};header.append(title,reset,close);
  targetLine=el('div');targetLine.id='studio-ai-context';const pin=el('button','Pin target');pin.title='Lock the current mouse target (Alt+P also works).';pin.onclick=()=>{if(!point)return;pinned=!pinned;pin.textContent=pinned?'Unpin target':'Pin target';updateTarget();};header.insertBefore(pin,close);D.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='p'){e.preventDefault();pin.click();}});log=el('div');log.id='studio-ai-log';log.setAttribute('aria-live','polite');
- const form=el('form');form.id='studio-ai-form';input=el('textarea');input.id='studio-ai-message';input.placeholder='Tell me what to change…';input.maxLength=2000;input.setAttribute('aria-label','Message Studio AI');send=el('button','Send');send.type='submit';form.append(input,send,el('small','Owner sign-in required. AI API usage may incur charges. Changes use your existing Undo and Save controls.'));form.onsubmit=ask;input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}};panel.append(header,targetLine,log,form);app.append(panel);
+ const form=el('form');form.id='studio-ai-form';input=el('textarea');input.id='studio-ai-message';input.placeholder='Tell me what to change…';input.maxLength=2000;input.setAttribute('aria-label','Message Studio AI');send=el('button','Send');send.type='submit';form.append(input,send,el('small','AI API usage may incur charges. Changes use your existing Undo and Save controls.'));form.onsubmit=ask;input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}};panel.append(header,targetLine,authPanel(),log,form);app.append(panel);
  toggle=el('button','Studio AI');toggle.id='studio-ai-toggle';toggle.type='button';area.append(toggle);
  function open(on){panel.classList.toggle('open',on);app.classList.toggle('studio-ai-open',on);toggle.classList.toggle('on',on);toggle.setAttribute('aria-expanded',String(on));G.dispatchEvent(new Event('resize'));updateTarget();}
  toggle.onclick=()=>open(!panel.classList.contains('open'));close.onclick=()=>open(false);
