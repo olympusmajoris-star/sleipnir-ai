@@ -1109,8 +1109,8 @@
   function lunarGasLighting(lighting){
     const day=clamp(lighting.day,0,2),night=1-clamp(day,0,1),visibility=N('cycle.nightDustVisibility'),warm=N('dust.warmth');
     const sun=[1,.90-.15*warm,.77-.20*warm],ambient=rgbOf(N('cycle.nightColor'));
-    return {day,night,base:sun.map((v,i)=>clamp(v*day+ambient[i]*night*(.15+N('cycle.nightAmbient')*.85)*visibility,0,1)),
-      colors:lighting.colors.map((v,i)=>v*(i<3?1:2.7))};
+    return {day,night,base:sun.map((v,i)=>clamp(v*day+ambient[i]*night*(.08+N('cycle.nightAmbient')*.65)*visibility,0,1)),
+      colors:lighting.colors.map((v,i)=>v*(i<3?1:.90))};
   }
   function directGasTexture(lighting){
     if(!gasPhoto.naturalWidth)return null;
@@ -1119,7 +1119,7 @@
     // Rotate the original photographic gas, with a continuous secondary eddy
     // displacement under the existing speed, density and turbulence controls.
     q.save();q.translate(r,r);q.rotate(phase);const size=n*1.65,iw=gasPhoto.naturalWidth,ih=gasPhoto.naturalHeight;
-    q.filter='grayscale(1) contrast('+(.78+N('arms.detail')*.35)+') brightness('+Math.min(2,.55+density*.48)+')';q.drawImage(gasPhoto,iw*.05,ih*.02,iw*.9,ih*.38,-size/2,-size/2,size,size);q.restore();
+    q.filter='grayscale(1) contrast('+(.78+N('arms.detail')*.35)+') brightness('+Math.min(2,.55+density*.48)*(1-L.night*.25)+')';q.drawImage(gasPhoto,iw*.05,ih*.02,iw*.9,ih*.38,-size/2,-size/2,size,size);q.restore();
     if(amount>.001){q.save();q.globalAlpha=clamp(amount*.48,0,.75);q.translate(r+Math.sin(time*.34)*n*.06*amount,r+Math.cos(time*.27)*n*.06*amount);q.rotate(phase+Math.sin(time*.21)*shear*.18);const z=size*(1+.12*eddy);q.filter='grayscale(1)';q.drawImage(gasPhoto,iw*.05,ih*.02,iw*.9,ih*.38,-z/2,-z/2,z,z);q.restore();}
     // Light field multiplies the actual cloud texture rather than painting an
     // opaque blue sheet. Both moons cast their own moving color and reach.
@@ -1138,10 +1138,10 @@
     ctx.globalAlpha=clamp(N('arms.strength')*N('dust.strength')*N('dust.texture')*(brightHome()?1.35:1),0,1);ctx.globalCompositeOperation='screen';
     const px=.5+(starPivot?(dx*cs+dy*sn)/w:0),py=.5+(starPivot?(-dx*sn+dy*cs)/h:0);
     const lighting=dustLights(W,H,anchorX,center,w,h,roll),direct=directGasTexture(lighting),opacity=ctx.globalAlpha;
-    if(direct){ctx.globalAlpha=opacity*Math.min(1,N('gas.density'));ctx.drawImage(direct,-n/2,-n/2,n,n);}
+    if(direct){ctx.globalAlpha=opacity*Math.min(1,N('gas.density'))*(.74+.26*clamp(lighting.day,0,1));ctx.drawImage(direct,-n/2,-n/2,n,n);}
     // The original advanced displacement is an additive detail layer; it
     // can never hide the base photo if pixel readback or WebGL fails.
-    if(!M.gasDetailFailed)try{if(prepareArms()){ctx.globalAlpha=opacity*(direct?.45:1);ctx.drawImage(gasFlowTexture(px,py,lighting),-n/2,-n/2,n,n);}}catch(e){M.gasDetailFailed=true;}
+    if(!M.gasDetailFailed)try{if(prepareArms()){ctx.globalAlpha=opacity*(direct?(.32+.13*clamp(lighting.day,0,1)):1);ctx.drawImage(gasFlowTexture(px,py,lighting),-n/2,-n/2,n,n);}}catch(e){M.gasDetailFailed=true;}
     ctx.globalAlpha=opacity;
     ctx.restore();
   }
