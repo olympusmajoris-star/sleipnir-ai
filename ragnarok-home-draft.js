@@ -1110,6 +1110,192 @@
     }
     return out.sort((a,b)=>a.depth-b.depth);
   }
+  // Small holographic callouts are a separate overlay: no changes to orbit geometry,
+  // lighting, the sky clock, or the owner's other saved Home settings.
+  const celestialMarkerObjects=[
+    {id:'outer-0',key:'outer1',section:'Outer chunk 1',name:'ASGARD',serial:'4123142143'},
+    {id:'outer-1',key:'outer2',section:'Outer chunk 2',name:'GLADSHEIM',serial:'4123142144'},
+    {id:'outer-2',key:'outer3',section:'Outer chunk 3',name:'VALASKJÁLF',serial:'4123142145'},
+    {id:'outer-3',key:'outer4',section:'Outer chunk 4',name:'HIMINBJÖRG',serial:'4123142146'},
+    {id:'inner',key:'inner',section:'Inner chunk',name:'BIFRÖST',serial:'4123142101'},
+    {id:'sun',key:'star',section:'Star · Nidavellir',name:'NIDAVELLIR',serial:'4123142000'},
+    {id:'moon1',key:'moon1',section:'Moon 1 · Europa',name:'EUROPA',serial:'4123142001'},
+    {id:'moon2',key:'moon2',section:'Moon 2 · Enceladus',name:'ENCELADUS',serial:'4123142002'}
+  ];
+  const markerGroup='Holographic markers';
+  const markerById=new Map(celestialMarkerObjects.map((v,i)=>[v.id,{...v,index:i}]));
+  function markerRandom(key){
+    let h=2166136261;for(let i=0;i<key.length;i++){h^=key.charCodeAt(i);h=Math.imul(h,16777619);}
+    h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);h^=h>>>16;
+    return (h>>>0)/4294967296;
+  }
+  function markerDuration(seed){
+    const a=clamp(N('markers.minDuration'),.2,8),b=clamp(N('markers.maxDuration'),.2,8);
+    return Math.min(a,b)+Math.abs(b-a)*markerRandom(seed+':length');
+  }
+  // Eight independent, staggered slots per real hour by default. The event
+  // window stays wholly inside its slot. Reloading, switching screens or
+  // changing the simulated sky speed cannot create additional appearances.
+  function markerEvent(body,seconds,preview=false){
+    const key='markers.'+body.key+'.';
+    if(!N('markers.on')||!N(key+'on'))return null;
+    const override=N(key+'rate'),count=Math.round(clamp(override<0?N('markers.rate'):override,0,60));
+    if(!count&&!preview)return null;
+    let start,seed;
+    if(preview){
+      const elapsed=(seconds-M.markerPreview.start)-body.index*.37;
+      if(elapsed<0||elapsed>20)return null;
+      const period=9,cycle=Math.floor(elapsed/period);
+      seed='test:'+body.id+':'+cycle;
+      start=M.markerPreview.start+body.index*.37+cycle*period;
+    }else{
+      const hour=Math.floor(seconds/3600),within=seconds-hour*3600,span=3600/count,slot=Math.min(count-1,Math.floor(within/span));
+      // Keep a stable per-target schedule within each hour. Placement,
+      // duration and line geometry vary per appearance, not per animation frame.
+      const offsetSeed=body.id+':'+slot+':'+count;
+      start=hour*3600+slot*span+Math.max(0,span-10)*(.12+.76*markerRandom(offsetSeed+':time'));
+      seed=body.id+':'+hour+':'+slot;
+    }
+    const age=seconds-start,duration=markerDuration(seed);
+    if(age<0||age>=duration)return null;
+    return {seed,age,duration,start};
+  }
+  function markerEnvelope(e,reduced=noMotion){
+    const steady=clamp(N('markers.maxSteady'),.2,2),fade=clamp(N('markers.fade'),.02,.8),gap=clamp(N('markers.dropout'),.1,.6);
+    const phase=e.age%(steady+gap);
+    if(phase>=steady)return 0; // Mandatory fully invisible break even if flicker strength is zero.
+    const localFade=Math.min(fade,steady*.24,e.duration*.3);
+    const alpha=clamp(Math.min(phase/localFade,(steady-phase)/localFade,(e.duration-e.age)/localFade),0,1);
+    if(reduced)return alpha;
+    const hz=clamp(N('markers.flickerRate'),.1,3),amount=clamp(N('markers.flicker'),0,1);
+    const flickerPhase=e.age*hz+markerRandom(e.seed+':glitch');
+    const wave=(1+Math.sin(flickerPhase*tau))/2;
+    const dip=wave<.30?Math.pow(1-wave/.30,2):0;
+    return alpha*(1-amount*dip);
+  }
+  function markerPreviewStart(){
+    M.markerPreview={start:Date.now()/1000};
+    K.status?.('Holographic marker preview · 20 seconds · real hourly timing and saved values unchanged.');
+  }
+  function markerPreviewStop(){M.markerPreview=null;K.status?.('Holographic marker preview ended; normal hourly timing is active.');}
+  function giveMarkerControls(d){
+    const g=markerGroup,t='marker',tim='Marker timing',look='Marker appearance',place='Marker placement',prev='Preview';
+    d(g,tim,t,'markers.on','Enable holographic markers','bool',true);
+    num(d,g,tim,t,'markers.rate','Appearances per hour · each object',8,0,60,1,'/h');
+    num(d,g,tim,t,'markers.minDuration','Shortest appearance',.7,.2,8,.1,'s');
+    num(d,g,tim,t,'markers.maxDuration','Longest appearance including flicker',2.4,.2,8,.1,'s');
+    num(d,g,tim,t,'markers.maxSteady','Maximum continuous visible time',2,.2,2,.1,'s');
+    num(d,g,tim,t,'markers.fade','Fade in / out time',.22,.02,.8,.01,'s');
+    num(d,g,tim,t,'markers.dropout','Invisible break between steady periods',.20,.1,.6,.01,'s');
+    num(d,g,tim,t,'markers.flicker','Hologram flicker strength',.75,0,1,.01);
+    num(d,g,tim,t,'markers.flickerRate','Soft flicker speed',1.4,.1,3,.1,'Hz');
+    num(d,g,look,t,'markers.scale','Whole indicator size',.8,.3,2,.05,'×');
+    num(d,g,look,t,'markers.opacity','Overall visibility',.52,0,1,.01);
+    d(g,look,t,'markers.color','Hologram color','color','#57a6b9');
+    num(d,g,look,t,'markers.nameSize','Name lettering size',6.1,3,16,.2,'px');
+    num(d,g,look,t,'markers.idSize','ID lettering size',4.8,3,14,.2,'px');
+    d(g,look,t,'markers.showIds','Show identification numbers','bool',true);
+    d(g,look,t,'markers.showBox','Show name outline','bool',true);
+    num(d,g,look,t,'markers.lineWidth','Pointer / border thickness',.66,.15,3,.05,'px');
+    num(d,g,look,t,'markers.boxFill','Hologram box fill opacity',.08,0,1,.01);
+    num(d,g,look,t,'markers.glow','Subtle hologram glow',.45,0,5,.1,'px');
+    num(d,g,look,t,'markers.padding','Text box padding',2.7,0,9,.1,'px');
+    num(d,g,look,t,'markers.corner','Box corner roundness',1.5,0,8,.1,'px');
+    num(d,g,place,t,'markers.near','Nearest marker distance from body',10,2,140,1,'px');
+    num(d,g,place,t,'markers.far','Farthest marker distance from body',58,2,200,1,'px');
+    num(d,g,place,t,'markers.arm','Horizontal pointer arm length',16,2,75,1,'px');
+    num(d,g,place,t,'markers.angle','Angled pointer inclination',43,12,78,1,'°');
+    num(d,g,place,t,'markers.gap','Space before pointer touches body',2,0,16,.5,'px');
+    d(g,place,t,'markers.side','Placement side','select','mixed',{opts:[['mixed','Vary near / far and left / right'],['left','Left side'],['right','Right side']]});
+    d(g,prev,t,'markers.test','Preview markers now · 20 seconds','action',null,{onclick:markerPreviewStart});
+    d(g,prev,t,'markers.stopTest','End marker preview','action',null,{onclick:markerPreviewStop});
+    for(const body of celestialMarkerObjects){
+      const k='markers.'+body.key+'.',sec=body.section;
+      d(g,sec,t,k+'on','Show this object’s marker','bool',true);
+      d(g,sec,t,k+'name','Holographic name','text',body.name);
+      d(g,sec,t,k+'serial','Identification number','text',body.serial);
+      num(d,g,sec,t,k+'rate','Appearances/hour · −1 uses shared timing',-1,-1,60,1,'/h');
+      num(d,g,sec,t,k+'size','Individual marker size',1,.25,2,.05,'×');
+      num(d,g,sec,t,k+'distance','Individual distance multiplier',1,.15,3,.05,'×');
+    }
+  }
+  function markerTargets(W,H,C,sun,orbits){
+    const list=[], inside=o=>o.x>=0&&o.x<=W&&o.y>=0&&o.y<=H;
+    const starRadius=W*N('home.starSize')*.5;
+    for(const o of orbits){
+      if(o.trail||!markerById.has(o.id)||o.alpha<=.035||!inside(o.p))continue;
+      // Apply the same stellar occultation test as the actual orbit draw pass.
+      if(o.depth<=0&&sun.day!==false&&Math.hypot(o.p.x-sun.x,o.p.y-sun.y)<=starRadius*.98)continue;
+      list.push({id:o.id,x:o.p.x,y:o.p.y,r:o.size*.45,visibility:o.alpha});
+    }
+    if(isStar()&&M.g.hole&&inside(M.g.hole)&&(C.enabled?sun.visibility>0:sun.day!==false))list.push({id:'sun',x:M.g.hole.x,y:M.g.hole.y,r:M.g.hole.w*.5,visibility:1});
+    for(const m of C.moons||[])if(m.visibility>.002&&inside(m))list.push({id:m.id,x:m.x,y:m.y,r:m.size*.5,visibility:m.visibility});
+    return list;
+  }
+  // Connect to the projected body edge, never to a fixed canvas coordinate.
+  // The desired offset is selected once for the whole hologram appearance.
+  function markerGeometry(body,p,e,W,H,boxWidth,boxHeight,idHeight){
+    const k='markers.'+body.key+'.',scale=N('markers.scale')*N(k+'size');
+    const lo=Math.min(N('markers.near'),N('markers.far')),hi=Math.max(N('markers.near'),N('markers.far'));
+    const distance=(lo+(hi-lo)*markerRandom(e.seed+':distance'))*N(k+'distance');
+    const arm=N('markers.arm')*scale*(.75+.5*markerRandom(e.seed+':arm'));
+    const angle=N('markers.angle')*Math.PI/180;
+    const side=N('markers.side'),preferred=side==='left'?-1:side==='right'?1:markerRandom(e.seed+':side')<.5?-1:1;
+    const rise=markerRandom(e.seed+':up')<.72?-1:1;
+    const candidates=[];
+    for(const sx of [preferred,-preferred])for(const sy of [rise,-rise]){
+      const vx=sx*Math.cos(angle),vy=sy*Math.sin(angle),radius=Math.max(1,p.r)+N('markers.gap');
+      const start={x:p.x+vx*radius,y:p.y+vy*radius};
+      const elbow={x:start.x+vx*distance,y:start.y+vy*distance};
+      const end={x:elbow.x+sx*arm,y:elbow.y};
+      const box={x:sx<0?end.x-boxWidth:end.x,y:end.y-boxHeight*.5,w:boxWidth,h:boxHeight};
+      const penalty=Math.max(0,3-box.x)+Math.max(0,box.x+box.w-W+3)+Math.max(0,3-box.y)+Math.max(0,box.y+box.h+idHeight-H+3);
+      candidates.push({start,elbow,end,box,penalty});
+    }
+    // Use the requested side unless it would leave the screen. If all
+    // candidates are clipped, constrain the label, keeping the body anchor.
+    let g=candidates.find(v=>v.penalty===0)||candidates.reduce((a,b)=>a.penalty<=b.penalty?a:b);
+    if(g.penalty){
+      const x=clamp(g.box.x,3,Math.max(3,W-g.box.w-3)),y=clamp(g.box.y,3,Math.max(3,H-g.box.h-idHeight-3));
+      g={...g,box:{...g.box,x,y}};
+      const sx=(x+g.box.w*.5)<p.x?-1:1;
+      g.end={x:sx<0?x+g.box.w:x,y:y+g.box.h*.5};
+      g.elbow={x:g.end.x-sx*arm,y:g.end.y};
+      const dx=g.elbow.x-p.x,dy=g.elbow.y-p.y,length=Math.hypot(dx,dy)||1,r=Math.max(1,p.r)+N('markers.gap');
+      g.start={x:p.x+dx/length*r,y:p.y+dy/length*r};
+    }
+    return g;
+  }
+  function drawCelestialMarkers(ctx,W,H,C,sun,orbits,studio){
+    M.g.markers=[];
+    if(!brightHome()||!N('markers.on'))return;
+    const seconds=Date.now()/1000,preview=!!(studio&&M.markerPreview&&seconds-M.markerPreview.start<20);
+    if(M.markerPreview&&!preview&&seconds-M.markerPreview.start>=20)M.markerPreview=null;
+    for(const p of markerTargets(W,H,C,sun,orbits)){
+      const body=markerById.get(p.id),e=markerEvent(body,seconds,preview);if(!e)continue;
+      const alpha=markerEnvelope(e)*N('markers.opacity')*clamp(p.visibility,0,1);if(alpha<=.008)continue;
+      const k='markers.'+body.key+'.',scale=N('markers.scale')*N(k+'size'),name=String(N(k+'name')||body.name).slice(0,42),serial=String(N(k+'serial')||'').slice(0,32);
+      const fs=N('markers.nameSize')*scale,ids=N('markers.idSize')*scale,pad=N('markers.padding')*scale,showId=N('markers.showIds')&&!!serial;
+      ctx.save();ctx.globalAlpha=alpha;ctx.globalCompositeOperation='source-over';ctx.lineWidth=N('markers.lineWidth')*scale;ctx.strokeStyle=N('markers.color');ctx.fillStyle=N('markers.color');ctx.lineJoin='round';ctx.lineCap='round';
+      ctx.font='600 '+fs+'px ui-monospace,monospace';const nw=ctx.measureText(name).width;
+      ctx.font='400 '+ids+'px ui-monospace,monospace';const iw=showId?ctx.measureText(serial).width:0;
+      const width=Math.min(W*.34,Math.max(12,nw+pad*2)),height=fs+pad*2,idHeight=showId?ids+scale*3:0;
+      const g=markerGeometry(body,p,e,W,H,width,height,idHeight);const b=g.box;
+      ctx.shadowColor=N('markers.color');ctx.shadowBlur=N('markers.glow')*scale;
+      ctx.beginPath();ctx.moveTo(g.start.x,g.start.y);ctx.lineTo(g.elbow.x,g.elbow.y);ctx.lineTo(g.end.x,g.end.y);ctx.stroke();
+      if(N('markers.showBox')){
+        ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,Math.min(N('markers.corner')*scale,b.h*.45));
+        if(N('markers.boxFill')>0){ctx.save();ctx.globalAlpha*=N('markers.boxFill');ctx.fill();ctx.restore();}
+        ctx.stroke();
+      }
+      ctx.textBaseline='middle';ctx.textAlign='center';ctx.font='600 '+fs+'px ui-monospace,monospace';
+      ctx.fillText(name,b.x+b.w*.5,b.y+b.h*.5,Math.max(3,b.w-pad*1.4));
+      if(showId){ctx.font='400 '+ids+'px ui-monospace,monospace';ctx.fillText(serial,b.x+b.w*.5,b.y+b.h+ids*.55+scale*2,Math.min(W*.35,Math.max(b.w,iw)));}
+      ctx.restore();
+      M.g.markers.push({id:p.id,section:body.section,x:b.x+b.w*.5,y:b.y+(b.h+idHeight)*.5,w:Math.max(b.w,iw),h:b.h+idHeight});
+    }
+  }
+
   function drawOrbit(ctx,o,L){
     if(o.transit&&L.day!==false){
       // A real foreground occlusion, including larger fragments; warm rim light stays
@@ -2029,6 +2215,7 @@
     drawDock(fg,W,H,L);
     drawPageDebris(fg,W,H,true);
     if(useForeground)refractForeground(ctx,W,H,sun);
+    drawCelestialMarkers(ctx,W,H,C,sun,orbits,studio);
     if(studio)K.hl(ctx,now);
   }
   function hitBox(p,b){return !!b&&Math.abs(p.x-b.x)<b.w/2+5&&Math.abs(p.y-b.y)<b.h/2+5;}
@@ -2052,6 +2239,7 @@
       {readout:true,id:'celestial-clock-readout',label:'Sky time',pin:true}
     ],
     spec(d){
+      giveMarkerControls(d);
       d('Camera','Homepage layout','camera','home.style','Homepage appearance','select','objects',{opts:[['objects','Original home · realistic objects'],['rocks','Previous space-rock draft']]});
       num(d,'Camera','Homepage layout','camera','home.illumination','Whole-page illumination',.86,0,1);
       num(d,'Camera','Homepage layout','camera','home.dustHeight','Full-page dust extension',2.75,.6,4.5);
@@ -2628,7 +2816,7 @@
       if(sc.P['object.virtualshop.labelText']==='Virtual Shop')sc.P['object.virtualshop.labelText']='Live Shop';
     },
     onShow(){M.motionFrame=null;openLinkedShadowPreview();if(M.previewClock==null)M.previewClock=N('clock.hour');if(M.innerPreviewClock==null)M.innerPreviewClock=N('clock.hour');updateSkyReadout(true);M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
-    onHide(){if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
+    onHide(){M.markerPreview=null;if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
     onSet(k,v){if(/^moon[12]\.crack(Power|On)$/.test(k))M.crackPreview=null;
       if(k==='binary.preset'&&M.previewControl)M.previewControl.example=false;
       // Editing the example converts it into a real, savable custom orbit.
@@ -2654,6 +2842,7 @@
       if(!M.previewControl&&N('clock.mode')==='preview'&&!noMotion){const elapsed=celestialStep/3600;M.previewClock=(M.previewClock??N('clock.hour'))+elapsed*N('clock.speed');M.innerPreviewClock=(M.innerPreviewClock??N('clock.hour'))+elapsed*N('orbit.inner.previewRate');}M.time+=step*sceneRate;if(!N('dock.motionPaused')&&(!noMotion||M.previewControl?.sceneRate))M.rockTime=(M.rockTime||0)+step*sceneRate*N('dock.motionSpeed');if(!N('gaze.motionPaused')&&(!noMotion||M.previewControl?.sceneRate))M.gazeTime=(M.gazeTime||0)+step*sceneRate*N('gaze.motionSpeed');if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
     draw,
     highlight(ctx,target,sub,H1){
+      if(target==='marker')return;
       if(target==='binaryOrbit'){
         const p=M.lighting?.pair;if(N('binary.guide')&&p)H1(()=>{ctx.beginPath();for(const side of [-p.balance,1-p.balance])for(let j=0;j<=80;j++){const v=orbitOffset(K.W,tau*j/80),x=p.x+v.x*side,y=p.y+v.y*side;if(j)ctx.lineTo(x,y);else ctx.moveTo(x,y);}ctx.moveTo(p.x-4,p.y);ctx.lineTo(p.x+4,p.y);ctx.moveTo(p.x,p.y-4);ctx.lineTo(p.x,p.y+4);});return;
       }
@@ -2681,6 +2870,7 @@
     bounds(target){
       const sq=(x,y,s)=>({x:x-s/2,y:y-s/2,s});
       if(target==='search'){const g=M.g.search;if(g&&runeMode()){const r=runeLayout(),a=g.angle||0;return sq(g.x+r.x*Math.cos(a)-r.y*Math.sin(a),g.y+r.x*Math.sin(a)+r.y*Math.cos(a),Math.max(100,r.size*2.4));}return g?sq(g.x,g.y,g.w*1.24):sq(K.W/2,K.H*.36,K.W);}
+      if(target==='marker'){const g=M.g.markers?.[0];return g?sq(g.x,g.y,Math.max(100,g.w*2)):sq(K.W/2,K.H*.17,K.W);}
       if(['clock','orbitOuter','orbitInner','heat'].includes(target)){const g=M.g.hole;return sq(K.W/2,Math.max(K.W*.30,(g?.y??K.H*.15)),K.W);}
       if(target==='binaryOrbit'){const p=M.lighting?.pair;return p?sq(p.x,p.y,Math.max(100,K.W*N('binary.distance')*2)):sq(K.W/2,K.H*.16,K.W);}
       if(target==='solarPath')return sq(K.W/2,K.H*.17,K.W);
@@ -2692,6 +2882,7 @@
       return sq(K.W/2,K.H*.42,K.W);
     },
     pick(p){
+      const marker=M.g.markers?.findLast(m=>hitBox(p,m));if(marker)return [markerGroup,marker.section];
       const near=(point,radius)=>Math.hypot(p.x-point.x,p.y-point.y)<=radius;
       const particleAt=items=>items?.findLast(item=>item.opacity>.035 && near(item,Math.max(1.5,item.size*.52)));
       if(particleAt(M.g.frontPageDebris))return ['Fragments','Page debris flow'];
