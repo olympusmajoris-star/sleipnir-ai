@@ -82,6 +82,7 @@
   const sceneModules=fields({
     'Time simulation':'clock.mode clock.hour clock.speed',
     'Instant preview playback':'preview.play preview.pause preview.return',
+    'Full-scene accelerated preview':'preview.everything preview.sceneRate',
     'Mutual orbit preset':'binary.preset binary.test binary.guide',
     'Center & sky travel':'binary.skyTravel binary.pathSource binary.syncVisibility binary.centerX binary.centerY',
     'Distance & orbit shape':'binary.distance binary.balance binary.eccentricity binary.inclination binary.axis',
@@ -91,7 +92,7 @@
     'Visible arc geometry':'clock.solarWidth clock.solarHeight cycle.sunGuide',
     'Sun & twilight light':'cycle.sunColor cycle.twilightColor cycle.sunPower',
     'Night ambient':'cycle.nightColor cycle.nightAmbient',
-    'Physical scene illumination':'cycle.dustLight cycle.objectLight cycle.objectDarkness',
+    'Physical scene illumination':'cycle.dustLight cycle.nightDustVisibility cycle.objectLight cycle.objectDarkness',
 
     'Page atmosphere':'home.style home.illumination home.dustHeight home.dustCenter',
     'Title content & style':'home.brand home.brandText home.brandFont home.brandColor',

@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function scene(reduced=false){
   let screen;const context={Image:class{constructor(){this.naturalWidth=0;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:()=>({}),style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:reduced}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
   const source=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
-  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,lunarIncidence,moonMap,renderMoon,moonSurfaceInspection,sc};'),context);
+  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewEverythingStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,lunarIncidence,moonMap,renderMoon,moonSurfaceInspection,lunarGasLighting,fissureLevels,sc};'),context);
   return {P:screen.P,...context.window.skyTest};
 }
 test('day and night have continuous sunrise and sunset transitions and night wraps midnight',()=>{
@@ -120,7 +120,7 @@ test('black GPU output cannot cover the underlying actual moon photograph during
  const src=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
  vm.runInNewContext(src.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.test={drawMoon,celestialState,moonDirectRenders};renderMoon=()=>({black:true});'),ctx);
  const canvas={save(){},restore(){},createRadialGradient(){return {addColorStop(){}}},fillRect(){},beginPath(){},arc(){},fill(){},drawImage(im){draws.push([this.globalCompositeOperation,im]);}};
- const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];t.drawMoon(canvas,m);
+ const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];m.crackPower=0;t.drawMoon(canvas,m);
  assert.equal(draws.length,2);assert.equal(draws[0][0],'source-over');assert.equal(draws[0][1],t.moonDirectRenders[0]);assert.equal(draws[1][0],'screen');assert.equal(draws[1][1].black,true);
 });
 
@@ -135,4 +135,41 @@ test('saved custom binary geometry without an explicit preset is restored after 
  s.P['binary.preset']='independent';assert.equal(s.celestialState(W,H,21,epoch+21).pair,null);
  s.previewOrbitsStart();assert.ok(s.M.previewControl.example);
  s.previewDayStart();assert.equal(s.celestialState(W,H,21,epoch+21).pair,null);
+});
+
+
+test('moonlit gas preserves a real moving light field with independently colored moons',()=>{
+ const s=scene(),W=402,H=874,e=Date.UTC(2026,11,4)/3600000;
+ s.P['moon1.lightColor']='#ff0000';s.P['moon2.lightColor']='#00ffff';s.P['moon1.crackOn']=false;s.P['moon2.crackOn']=false;
+ s.M.lighting=s.celestialState(W,H,0,e);const a=s.dustLights(W,H,W/2,H/2,W*2,H*2,0),b=s.lunarGasLighting(a);
+ assert.ok(b.base.some(v=>v>0));assert.ok(b.colors[3]>0);assert.equal(b.colors[4],0);assert.ok(b.colors[7]>0);
+ s.P['cycle.nightDustVisibility']=0;const c=s.lunarGasLighting(s.dustLights(W,H,W/2,H/2,W*2,H*2,0));assert.ok(c.base.every(v=>v===0));assert.ok(c.colors.every(v=>v===0));
+});
+test('fissure coverage interpolates actual atlas masks with a continuous adjustable threshold',()=>{
+ const s=scene();assert.deepEqual(Array.from(s.fissureLevels(0),x=>Array.from(x)),[[0,1]]);assert.deepEqual(Array.from(s.fissureLevels(.95),x=>Array.from(x)),[[2,1]]);
+ const middle=s.fissureLevels(.23);assert.equal(middle.length,2);assert.ok(Math.abs(middle[0][1]+middle[1][1]-1)<1e-10);
+});
+test('real overlay crack brightness controls affect the actual projected atlas independent of base moon',()=>{
+ let screen,projected=[],draws=[];
+ const q={drawImage(im,...args){projected.push([im.src,...args]);},clearRect(){},save(){},translate(){},beginPath(){},arc(){},clip(){},rotate(){},restore(){},fillRect(){}};
+ const ctx={Image:class{constructor(){this.naturalWidth=768;this.naturalHeight=1408;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:()=>q,style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:false}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
+ const src=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
+ vm.runInNewContext(src.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.test={drawMoonFissures,celestialState};'),ctx);
+ const target={save(){},restore(){},beginPath(){},arc(){},clip(){},drawImage(){draws.push([this.globalCompositeOperation,this.globalAlpha]);}};
+ const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];m.crackPower=0;t.drawMoonFissures(target,m,1);assert.equal(draws.length,0);
+ m.crackPower=.4;t.drawMoonFissures(target,m,1);const low=draws.at(-1)[1];m.crackPower=5;t.drawMoonFissures(target,m,1);assert.ok(draws.at(-1)[1]>low);assert.equal(draws.at(-1)[0],'source-over');assert.ok(projected.every(x=>x[0].includes('fissure-atlas')));
+});
+
+
+test('full-scene preview independently accelerates saved mutual orbit, axial motion, gas and debris without writing settings',()=>{
+ const s=scene(),e=Date.UTC(2026,11,4)/3600000;
+ s.P['binary.preset']='custom';s.P['binary.period']=96.5;s.P['preview.sceneRate']=10;s.P['clock.speed']=3600;
+ const before=JSON.stringify(s.P);s.previewEverythingStart();
+ assert.equal(s.M.previewControl.sceneRate,10);s.sc.update(.08,1000);
+ const phase=s.M.binaryAngle,gas=s.M.gasAngle,debris=s.M.pageDebrisTime,h=s.clockHours();
+ s.sc.update(.08,1500);
+ assert.ok(Math.abs(s.M.binaryAngle-phase-5*Math.PI*2/96.5)<1e-7);
+ assert.ok(s.M.gasAngle!==gas);assert.ok(Math.abs(s.M.pageDebrisTime-debris-5)<1e-8);
+ assert.ok(Math.abs(s.clockHours()-h-.5)<1e-7);
+ s.previewReturn();assert.equal(JSON.stringify(s.P),before);assert.equal(s.M.previewControl,null);
 });
