@@ -404,12 +404,8 @@
   function starPosition(W,H){
     const p={x:W*N('light.x'),y:H*(brightHome()?N('home.starY'):N('light.y'))};
     if(brightHome()&&isStar()&&N('clock.solarPath')){
-      const hour=clockHours(),rise=N('clock.sunrise'),set=Math.max(rise+.25,N('clock.sunset')),t=(hour-rise)/(set-rise);
-      // Adjustable sky arc, following local time; daylight bounds are supplied in Studio.
-      const angle=Math.PI*clamp(t,0,1);
-      p.x=W*(N('light.x')+(t<0?-.5:t>1?.5:(t-.5))*N('clock.solarWidth'));
-      p.y=H*(N('home.starY')+N('clock.solarHeight')*(1-Math.sin(angle)));
-      p.day=t>=0&&t<=1;
+      const pos=virtualSun(W,H,clockHours());Object.assign(p,pos);
+      p.day=intersectsSky(W,H,p,sunMargin(W)-4);
     }
     return p;
   }
@@ -432,14 +428,41 @@
     const edge=u<=span?Math.min(u,span-u):-Math.min(u-span,24-u);
     return {t:u<=span?t:(u-span<24-u?1:0),weight:cycleSmooth(-fade/2,fade/2,edge)};
   }
-  function sunArc(W,H,t){return {x:W*(N('light.x')+(t-.5)*N('clock.solarWidth')),y:H*(N('home.starY')+N('clock.solarHeight')*(1-Math.sin(Math.PI*t)))};}
-  function virtualSun(W,H,hour){
-    const rise=N('clock.sunrise'),set=Math.max(rise+.25,N('clock.sunset')),s=timeWindow(hour,rise,set,0);
-    if(s.weight)return sunArc(W,H,s.t);
-    const t=wrap(hour-set)/Math.max(.1,wrap(rise-set));
-    return {x:W*(N('light.x')+(.5-t)*N('clock.solarWidth')),y:H*(N('home.starY')+N('clock.solarHeight')+.72*Math.sin(Math.PI*clamp(t,0,1)))};
+  // A complete 24-hour route. The upper arc preserves authored center, height
+  // and width; its endpoints extend beyond the screen. The other half returns
+  // continuously outside the frame, never teleporting or fading a visible disc.
+  function skyArc(W,H,t,cx,cy,width,height,dir,margin,edgeEase=3){
+    const start=dir>0?-margin:W+margin,end=dir>0?W+margin:-margin;
+    const a=cx*W-dir*width*W/2,b=cx*W+dir*width*W/2;
+    const left=Math.pow(Math.max(0,1-2*t),edgeEase),right=Math.pow(Math.max(0,2*t-1),edgeEase);
+    return {x:a+(b-a)*t+(start-a)*left+(end-b)*right,y:H*(cy+height*(1-Math.sin(Math.PI*t)))};
   }
-  function moonArc(W,H,k,t){const dir=N(k+'direction')==='reverse'?-1:1;return {x:W*(N(k+'x')+dir*(t-.5)*N(k+'pathWidth')),y:H*(N(k+'y')+N(k+'pathHeight')*(1-Math.sin(Math.PI*t)))};}
+  function closedSkyPath(W,H,hour,rise,set,cx,cy,width,height,dir,margin,edgeEase=3){
+    const span=clamp(wrap(set-rise),.1,23.9),u=wrap(hour-rise);
+    if(u<=span)return skyArc(W,H,u/span,cx,cy,width,height,dir,margin,edgeEase);
+    const f=(u-span)/(24-span),start=dir>0?-margin:W+margin,end=dir>0?W+margin:-margin,edgeY=H*(cy+height),below=H+margin;
+    // The lower return is entirely offscreen: move down beyond one edge,
+    // traverse below the page, then rise beyond the opposite edge.
+    if(f<.25)return {x:end,y:edgeY+(below-edgeY)*cycleSmooth(0,.25,f)};
+    if(f<.75)return {x:end+(start-end)*cycleSmooth(.25,.75,f),y:below};
+    return {x:start,y:below+(edgeY-below)*cycleSmooth(.75,1,f)};
+  }
+  function intersectsSky(W,H,p,r){return p.x+r>0&&p.x-r<W&&p.y+r>0&&p.y-r<H;}
+  function sunMargin(W){return W*N('home.starSize')*.59+4;}
+  function sunArc(W,H,t){return skyArc(W,H,t,N('light.x'),N('home.starY'),N('clock.solarWidth'),N('clock.solarHeight'),1,sunMargin(W));}
+  function virtualSun(W,H,hour){return closedSkyPath(W,H,hour,N('clock.sunrise'),Math.max(N('clock.sunrise')+.25,N('clock.sunset')),N('light.x'),N('home.starY'),N('clock.solarWidth'),N('clock.solarHeight'),1,sunMargin(W));}
+  function moonMargin(W,k){return W*(N(k+'size')*Math.max(.5,N(k+'glowReach'))+N(k+'orbitRadius'))+4;}
+  function moonArc(W,H,k,t){return skyArc(W,H,t,N(k+'x'),N(k+'y'),N(k+'pathWidth'),N(k+'pathHeight'),N(k+'direction')==='reverse'?-1:1,moonMargin(W,k));}
+  function moonSkyPosition(W,H,k,hour){return closedSkyPath(W,H,hour,N(k+'rise'),N(k+'set'),N(k+'x'),N(k+'y'),N(k+'pathWidth'),N(k+'pathHeight'),N(k+'direction')==='reverse'?-1:1,moonMargin(W,k));}
+  function moonLightingWeight(k,hour,day,shared){
+    const w=timeWindow(hour,N(shared+'rise'),N(shared+'set'),N('cycle.twilight')).weight;
+    return N(k+'on')?w*(1-day+day*N(k+'dayVisible')):0;
+  }
+  function setMoonLight(m,weight){
+    m.power=weight*N(m.k+'lightPower')*(.10+.90*m.phase);
+    m.emission=weight*m.crackPower*N(m.k+'crackLight')*.08;
+  }
+  function setMoonVisibility(W,H,m){m.visibility=N(m.k+'on')&&intersectsSky(W,H,m,m.size*Math.max(.5,N(m.k+'glowReach')))?1:0;}
   // Real-time, independently editable motions. The fast-day preview is a
   // temporary transport, never a write to the shared design document.
   const orbitPresets={
@@ -473,9 +496,13 @@
   const pairActive=()=>configuredPair()||!!M.previewControl?.example;
   function pairMoons(W,H,m1,m2,absolute,hour,day,sun){
     if(!pairActive())return null;
-    const balance=clamp(N('binary.balance'),0,1),k='moon1.',night=timeWindow(hour,N(k+'rise'),N(k+'set'),N('cycle.twilight'));
-    const q1=moonArc(W,H,k,night.t),q2=moonArc(W,H,'moon2.',night.t),mode=N('binary.pathSource');
-    let cx=mode==='moon1'?q1.x:mode==='moon2'?q2.x:(q1.x+q2.x)/2,cy=mode==='moon1'?q1.y:mode==='moon2'?q2.y:(q1.y+q2.y)/2;
+    const balance=clamp(N('binary.balance'),0,1),mode=N('binary.pathSource'),k=mode==='moon2'?'moon2.':'moon1.';
+    // A pair has one coherent sky journey. Opposite directions previously
+    // cancelled each other, freezing the shared barycenter near the middle.
+    const avg=name=>mode==='midpoint'?(N('moon1.'+name)+N('moon2.'+name))/2:N(k+name);
+    const margin=Math.max(moonMargin(W,'moon1.'),moonMargin(W,'moon2.'))+W*(N('binary.distance')*(1+N('binary.eccentricity'))+Math.abs(N('binary.centerX'))+Math.abs(N('binary.centerY')))+8;
+    const p=closedSkyPath(W,H,hour,N(k+'rise'),N(k+'set'),avg('x'),avg('y'),avg('pathWidth'),avg('pathHeight'),N(k+'direction')==='reverse'?-1:1,margin,12);
+    let cx=p.x,cy=p.y;
     if(!N('binary.skyTravel')){cx=W*.5;cy=H*.145;}
     cx+=W*N('binary.centerX');cy+=H*N('binary.centerY');
     const sign=N('binary.direction')==='reverse'?-1:1;
@@ -484,11 +511,9 @@
     m1.x=cx-off.x*balance;m1.y=cy-off.y*balance;m1.depth=-off.z*balance;
     m2.x=cx+off.x*(1-balance);m2.y=cy+off.y*(1-balance);m2.depth=off.z*(1-balance);
     for(const m of [m1,m2]){
-      const k=m.k;if(N('binary.syncVisibility')){
-        m.visibility=N(k+'on')?Math.max(night.weight*(1-day),N(k+'dayVisible')*night.weight*day):0;
-        m.power=m.visibility*N(k+'lightPower')*(.10+.90*m.phase);m.emission=m.visibility*m.crackPower*N(k+'crackLight')*.08;
-      }
-      if(N(k+'phaseMode')==='star')m.angle=Math.atan2(sun.y-m.y,sun.x-m.x);
+      const mk=m.k;setMoonVisibility(W,H,m);
+      setMoonLight(m,moonLightingWeight(mk,hour,day,N('binary.syncVisibility')?k:mk));
+      if(N(mk+'phaseMode')==='star')m.angle=Math.atan2(sun.y-m.y,sun.x-m.x);
     }
     return {x:cx,y:cy,balance,phase};
   }
@@ -525,7 +550,7 @@
   }
 
   function moonState(W,H,i,hour,absolute,sun,day){
-    const k='moon'+i+'.',window=timeWindow(hour,N(k+'rise'),N(k+'set'),N('cycle.twilight')),p=moonArc(W,H,k,window.t);
+    const k='moon'+i+'.',p=moonSkyPosition(W,H,k,hour);
     const orbit=tau*(absolute/Math.max(.1,N(k+'orbitPeriod'))+N(k+'orbitPhase')/360)*(N(k+'orbitDirection')==='reverse'?-1:1);
     p.x+=W*N(k+'orbitRadius')*Math.cos(orbit);p.y+=W*N(k+'orbitRadius')*N(k+'orbitIncline')*Math.sin(orbit);
     // Visible illuminated fraction tracks orbital elongation; the terminator
@@ -534,23 +559,24 @@
     const phaseAngle=tau*((absolute-epoch)/Math.max(.1,N(k+'phasePeriod')*24)+N(k+'phaseOffset')/360);
     const phase=N(k+'phaseMode')==='star'?.5-.5*Math.cos(phaseAngle):N(k+'phase');
     const angle=N(k+'phaseMode')==='star'?Math.atan2(sun.y-p.y,sun.x-p.x):N(k+'phaseAngle')*Math.PI/180;
-    const visibility=N(k+'on')?Math.max(window.weight*(1-day),N(k+'dayVisible')*window.weight*day):0;
+    const visibility=N(k+'on')&&intersectsSky(W,H,p,W*N(k+'size')*Math.max(.5,N(k+'glowReach')))?1:0;
+    const weight=moonLightingWeight(k,hour,day,k);
     const spin=N(k+'rotation')*Math.PI/180+(noMotion&&!M.previewControl?0:N(k+'spinMode')==='real'?(M.moonSpin?.[i-1]||0):((absolute-epoch)*N(k+'spinSpeed')*(N(k+'spinDirection')==='reverse'?-1:1)*Math.PI/180)%tau);
     const pulse=1+N(k+'crackPulse')*.5*Math.sin((noMotion?0:((absolute-epoch)*N(k+'crackPulseSpeed')*tau)%tau));
     const crackPower=N(k+'crackOn')?N(k+'crackPower')*pulse:0;
-    const power=visibility*N(k+'lightPower')*(.10+.90*phase);
-    const emission=visibility*crackPower*N(k+'crackLight')*.08;
+    const power=weight*N(k+'lightPower')*(.10+.90*phase);
+    const emission=weight*crackPower*N(k+'crackLight')*.08;
     return {...p,id:'moon'+i,k,i,size:W*N(k+'size'),visibility,phase,angle,spin,pulse,crackPower,power,emission,color:N(k+'lightColor'),reach:W*N(k+'reach'),shadow:N(k+'shadows')};
   }
   function celestialState(W,H,hour=clockHours(),absolute=clockPhaseHours()){
     const enabled=brightHome()&&isStar()&&(N('cycle.on')||!!M.previewControl);
     const rise=N('clock.sunrise'),set=Math.max(rise+.25,N('clock.sunset'));
     const daytime=timeWindow(hour,rise,set,N('cycle.twilight')),day=enabled?daytime.weight:1;
-    const sun=(N('clock.solarPath')||M.previewControl?.mode==='day')?sunArc(W,H,daytime.t):{x:W*N('light.x'),y:H*N('home.starY')};
+    const sun=(N('clock.solarPath')||M.previewControl?.mode==='day')?virtualSun(W,H,hour):{x:W*N('light.x'),y:H*N('home.starY')};
     const projected=virtualSun(W,H,hour);
     const sunColor=mixColor(N('cycle.sunColor'),N('cycle.twilightColor'),(1-day)*.85);
     const moon1=moonState(W,H,1,hour,absolute,projected,day),moon2=moonState(W,H,2,hour,absolute,projected,day);
-    const sunLight={...sun,id:'sun',visibility:day,power:enabled?day*N('cycle.sunPower'):1,color:sunColor,reach:W*N('light.reach'),shadow:1};
+    const sunLight={...sun,id:'sun',visibility:intersectsSky(W,H,sun,sunMargin(W)-4)?1:0,power:enabled?day*N('cycle.sunPower'):1,color:sunColor,reach:W*N('light.reach'),shadow:1};
     const pair=enabled?pairMoons(W,H,moon1,moon2,absolute,hour,day,projected):null;
     const moons=enabled?[moon1,moon2]:[],lights=[sunLight,...moons].filter(m=>m.power>.001||m.emission>.001);
     const strongest=lights.reduce((a,b)=>(b.power||0)>(a.power||0)?b:a,sunLight);
@@ -1112,15 +1138,22 @@
     return {day,night,base:sun.map((v,i)=>clamp(v*day+ambient[i]*night*(.08+N('cycle.nightAmbient')*.65)*visibility,0,1)),
       colors:lighting.colors.map((v,i)=>v*(i<3?1:.90))};
   }
-  function directGasTexture(lighting){
+  function directGasTexture(lighting,px,py){
     if(!gasPhoto.naturalWidth)return null;
     const n=gasDirectCanvas.width,q=gasDirectCanvas.getContext('2d'),l=gasDirectLight.getContext('2d'),r=n/2,phase=armAngle(),time=M.gasTime||0,amount=N('gas.turbulence'),eddy=N('gas.eddyScale'),shear=N('gas.shear'),density=N('gas.density'),L=lunarGasLighting(lighting);
     q.clearRect(0,0,n,n);
     // Rotate the original photographic gas, with a continuous secondary eddy
     // displacement under the existing speed, density and turbulence controls.
     q.save();q.translate(r,r);q.rotate(phase);const size=n*1.65,iw=gasPhoto.naturalWidth,ih=gasPhoto.naturalHeight;
-    q.filter='grayscale(1) contrast('+(.78+N('arms.detail')*.35)+') brightness('+Math.min(2,.55+density*.48)*(1-L.night*.25)+')';q.drawImage(gasPhoto,iw*.05,ih*.02,iw*.9,ih*.38,-size/2,-size/2,size,size);q.restore();
+    q.filter='grayscale(1) contrast('+(.78+N('arms.detail')*.35)+') brightness('+Math.min(2,.55+density*.48)+')';q.drawImage(gasPhoto,iw*.05,ih*.02,iw*.9,ih*.38,-size/2,-size/2,size,size);q.restore();
     if(amount>.001){q.save();q.globalAlpha=clamp(amount*.48,0,.75);q.translate(r+Math.sin(time*.34)*n*.06*amount,r+Math.cos(time*.27)*n*.06*amount);q.rotate(phase+Math.sin(time*.21)*shear*.18);const z=size*(1+.12*eddy);q.filter='grayscale(1)';q.drawImage(gasPhoto,iw*.05,ih*.02,iw*.9,ih*.38,-z/2,-z/2,z,z);q.restore();}
+    // Compose the original displacement material into the SAME gas field at
+    // all hours, using neutral illumination. A light-source change cannot
+    // change the material, pivot, geometry, photo opacity or turbulence.
+    if(!M.gasDetailFailed)try{if(prepareArms()){
+      q.save();q.globalAlpha=.45;q.globalCompositeOperation='screen';q.filter='grayscale(1)';
+      q.drawImage(gasFlowTexture(px,py),0,0,n,n);q.restore();
+    }}catch(e){M.gasDetailFailed=true;}
     // Light field multiplies the actual cloud texture rather than painting an
     // opaque blue sheet. Both moons cast their own moving color and reach.
     l.globalCompositeOperation='source-over';l.fillStyle='rgb('+L.base.map(v=>Math.round(v*255)).join(',')+')';l.fillRect(0,0,n,n);l.globalCompositeOperation='lighter';
@@ -1129,19 +1162,20 @@
     l.globalCompositeOperation='source-over';
     q.globalCompositeOperation='multiply';q.drawImage(gasDirectLight,0,0);q.globalCompositeOperation='destination-in';const g=q.createRadialGradient(r,r,r*.67,r,r,r);g.addColorStop(0,'#fff');g.addColorStop(1,'transparent');q.fillStyle=g;q.fillRect(0,0,n,n);q.globalCompositeOperation='source-over';return gasDirectCanvas;
   }
+  function gasPlacement(W,H,L){
+    const {w,h}=dustDimensions(W,H),roll=N('camera.roll')*Math.PI/180,center=dustCenter(L,H),starPivot=brightHome()&&isStar();
+    // The material is anchored to the authored scene, not whichever
+    // celestial source happens to be brightest.
+    const anchorX=M.lighting?.enabled?W*N('light.x'):L.x,dx=starPivot?0:L.x-anchorX,dy=starPivot?H*N('home.starY')-center:L.y-center,cs=Math.cos(roll),sn=Math.sin(roll);
+    return {w,h,roll,center,anchorX,px:.5+(starPivot?(dx*cs+dy*sn)/w:0),py:.5+(starPivot?(-dx*sn+dy*cs)/h:0)};
+  }
   function drawArms(ctx,W,H,L){
     if(!N('arms.on')||N('gas.density')<=.001)return;
-    const {w,h}=dustDimensions(W,H);
-    const roll=N('camera.roll')*Math.PI/180,center=dustCenter(L,H),n=armsBuffer.width,starPivot=brightHome()&&isStar();
-    const anchorX=M.lighting?.enabled?W*N('light.x'):L.x,dx=L.x-anchorX,dy=L.y-center,cs=Math.cos(roll),sn=Math.sin(roll);
+    const {w,h,roll,center,anchorX,px,py}=gasPlacement(W,H,L),n=armsBuffer.width;
     ctx.save();ctx.translate(anchorX,center);ctx.rotate(roll);ctx.scale(w/n,h/n);
     ctx.globalAlpha=clamp(N('arms.strength')*N('dust.strength')*N('dust.texture')*(brightHome()?1.35:1),0,1);ctx.globalCompositeOperation='screen';
-    const px=.5+(starPivot?(dx*cs+dy*sn)/w:0),py=.5+(starPivot?(-dx*sn+dy*cs)/h:0);
-    const lighting=dustLights(W,H,anchorX,center,w,h,roll),direct=directGasTexture(lighting),opacity=ctx.globalAlpha;
-    if(direct){ctx.globalAlpha=opacity*Math.min(1,N('gas.density'))*(.74+.26*clamp(lighting.day,0,1));ctx.drawImage(direct,-n/2,-n/2,n,n);}
-    // The original advanced displacement is an additive detail layer; it
-    // can never hide the base photo if pixel readback or WebGL fails.
-    if(!M.gasDetailFailed)try{if(prepareArms()){ctx.globalAlpha=opacity*(direct?(.32+.13*clamp(lighting.day,0,1)):1);ctx.drawImage(gasFlowTexture(px,py,lighting),-n/2,-n/2,n,n);}}catch(e){M.gasDetailFailed=true;}
+    const lighting=dustLights(W,H,anchorX,center,w,h,roll),direct=directGasTexture(lighting,px,py),opacity=ctx.globalAlpha;
+    if(direct){ctx.globalAlpha=opacity*Math.min(1,N('gas.density'));ctx.drawImage(direct,-n/2,-n/2,n,n);}
     ctx.globalAlpha=opacity;
     ctx.restore();
   }
@@ -1157,7 +1191,7 @@
     const id='ragnarok-solar',m=media[id];goClip(id);
     const v=m.video,i=N('light.motion')&&!noMotion&&v&&v.readyState>=2?v:m.still;
     const iw=i.videoWidth||i.naturalWidth,ih=i.videoHeight||i.naturalHeight;
-    const dia=W*(brightHome()?N('home.starSize'):N('star.diameter')),size=dia*1.17,glow=N('star.glow');
+    const dia=W*(brightHome()?N('home.starSize'):N('star.diameter')),size=dia*1.17,glow=N('star.glow')*(M.lighting?.enabled?M.lighting.day:1);
     M.g.hole={x:L.x,y:L.y,w:dia,h:dia};
     ctx.save();ctx.globalCompositeOperation='screen';
     fillRadial(ctx,L.x,L.y,dia*2.5,[[0,'rgba(255,229,181,'+glow*.82+')'],[.2,'rgba(255,171,75,'+glow*.46+')'],[.42,'rgba(249,119,30,'+glow*.16+')'],[1,'rgba(255,93,12,0)']]);
@@ -1654,7 +1688,7 @@
     for(const o of objects)if(o.z<0)for(const S of sources)shadow(ctx,o.p,S,o.size,o.alpha*.72);
     for(const o of objects)if(o.z<0)drawRock(ctx,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);ctx.restore();
     for(const o of orbits)if(o.depth<=0&&(sun.day===false||Math.hypot(o.p.x-sun.x,o.p.y-sun.y)>W*N('home.starSize')*.49))drawOrbit(ctx,o,sun);
-    if(C.enabled){if(C.day>.002){ctx.save();ctx.globalAlpha=C.day;drawHole(ctx,sun,W,H);ctx.restore();}for(const m of [...C.moons].sort((a,b)=>(a.depth||0)-(b.depth||0)))drawMoon(ctx,m,!!studio&&moonSurfaceInspection());}else if(sun.day!==false)drawHole(ctx,sun,W,H);
+    if(C.enabled){if(sun.visibility||(C.day>.002&&intersectsSky(W,H,sun,W*N('home.starSize')*2.5))){ctx.save();ctx.globalAlpha=1;drawHole(ctx,sun,W,H);ctx.restore();}for(const m of [...C.moons].sort((a,b)=>(a.depth||0)-(b.depth||0)))drawMoon(ctx,m,!!studio&&moonSurfaceInspection());}else if(sun.day!==false)drawHole(ctx,sun,W,H);
     drawGazeVoid(ctx,L,W,H);
     const useForeground=brightHome();
     const ratio=Math.min(2,window.devicePixelRatio||1),fw=Math.round(W*ratio),fh=Math.round(H*ratio);
@@ -1787,7 +1821,7 @@
         num(d,'Light source',path,tar,k+'orbitPeriod','Extra orbit time',12,.1,96,.1,'h');
         num(d,'Light source',path,tar,k+'orbitPhase','Orbit phase',i===1?0:180,-360,360,1,'°');
         d('Light source',path,tar,k+'orbitDirection','Extra orbit direction','select','forward',{opts:[['forward','Clockwise'],['reverse','Counterclockwise']]});
-        num(d,'Light source',path,tar,k+'dayVisible','Daytime visibility',0,0,1,.01);
+        num(d,'Light source',path,tar,k+'dayVisible','Daytime visibility / reflected light',0,0,1,.01);
         d('Light source',surf,tar,k+'inspect','Inspect both surfaces / actual shading','action',null,{onclick:toggleMoonInspection});
         d('Light source',surf,tar,k+'surface','Moon surface texture','select',i===1?'europa':'enceladus',{opts:moonSurfaces});
         num(d,'Light source',surf,tar,k+'size','Moon diameter',i===1?.235:.165,.025,.65,.005,'× page width');

@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function scene(reduced=false){
   let screen;const context={Image:class{constructor(){this.naturalWidth=0;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:()=>({}),style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:reduced}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
   const source=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
-  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewEverythingStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,lunarIncidence,moonMap,renderMoon,moonSurfaceInspection,lunarGasLighting,fissureLevels,sc};'),context);
+  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewEverythingStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,lunarIncidence,moonMap,renderMoon,moonSurfaceInspection,lunarGasLighting,fissureLevels,gasPlacement,closedSkyPath,intersectsSky,sc};'),context);
   return {P:screen.P,...context.window.skyTest};
 }
 test('day and night have continuous sunrise and sunset transitions and night wraps midnight',()=>{
@@ -172,4 +172,39 @@ test('full-scene preview independently accelerates saved mutual orbit, axial mot
  assert.ok(s.M.gasAngle!==gas);assert.ok(Math.abs(s.M.pageDebrisTime-debris-5)<1e-8);
  assert.ok(Math.abs(s.clockHours()-h-.5)<1e-7);
  s.previewReturn();assert.equal(JSON.stringify(s.P),before);assert.equal(s.M.previewControl,null);
+});
+
+
+test('sun and saved moon pair travel continuously for 24 hours through the screen boundaries, never fade on screen',()=>{
+ const s=scene(),W=402,H=874,e=Date.UTC(2026,11,4)/3600000;
+ Object.assign(s.P,{'binary.axis':-6,'binary.period':96.5,'binary.balance':.7,'binary.centerX':-.14,'binary.distance':.565,'binary.inclination':37.5,'binary.periodHours':4.3,'binary.eccentricity':.29,'moon1.x':.34548,'moon1.y':.08265,'moon2.x':.69296,'moon2.y':.24345,'moon2.size':.35});
+ let last=null;const tracks={sun:[],moon1:[],moon2:[]};
+ for(let step=0;step<=1440;step++){const h=step/60,C=s.celestialState(W,H,h,e+h);
+   for(const body of [C.sun,...C.moons]){const arr=tracks[body.id];arr.push(body);assert.ok(body.visibility===0||body.visibility===1);
+     const r=body.id==='sun'?W*s.P['home.starSize']/2:body.size/2;
+     if(s.intersectsSky(W,H,body,r))assert.equal(body.visibility,1,'a body overlapping the screen must remain opaque');
+     if(last){const prev=arr.at(-2);assert.ok(Math.hypot(body.x-prev.x,body.y-prev.y)<80,'continuous position at every minute, including rise/set and midnight');}
+   }last=C;
+ }
+ for(const [id,track] of Object.entries(tracks)){
+  const visible=track.filter(p=>p.visibility===1);assert.ok(visible.length>100,id+' is present across a substantial visible arc');
+  assert.ok(track.some(p=>p.visibility===0),id+' returns naturally outside the viewport');
+  assert.ok(Math.hypot(track[0].x-track.at(-1).x,track[0].y-track.at(-1).y)<1e-6,id+' repeats a full 24-hour route');
+ }
+ assert.ok(s.celestialState(W,H,0,e).lights.every(m=>m.id!=='sun'));
+ assert.ok(s.celestialState(W,H,0,e).lights.some(m=>m.id==='moon1'));
+ const dawn=s.celestialState(W,H,6.15,e+6.15),pre=s.celestialState(W,H,5.9,e+5.9),after=s.celestialState(W,H,6.4,e+6.4);
+ assert.ok(dawn.sun.x<0&&dawn.sun.visibility===1,'star enters from left at sunrise');
+ assert.ok(pre.pair.x<after.pair.x&&after.pair.x>W,'moon pair exits right around sunrise');
+ assert.ok(after.moons.every(m=>m.visibility===0),'both moons leave by their saved moonset');
+
+});
+test('day and night use exactly the same gas placement and turbulence pivot when brightest source changes',()=>{
+ const s=scene(),W=402,H=874,e=Date.UTC(2026,11,4)/3600000;
+ const day=s.celestialState(W,H,12,e+12);s.M.lighting=day;const a=s.gasPlacement(W,H,day.strongest);
+ const night=s.celestialState(W,H,0,e);s.M.lighting=night;const b=s.gasPlacement(W,H,night.strongest);
+ assert.equal(day.strongest.id,'sun');assert.notEqual(night.strongest.id,'sun');assert.equal(JSON.stringify(a),JSON.stringify(b));
+ const light1=s.lunarGasLighting(s.dustLights(W,H,a.anchorX,a.center,a.w,a.h,a.roll));
+ s.M.lighting=day;const light2=s.lunarGasLighting(s.dustLights(W,H,a.anchorX,a.center,a.w,a.h,a.roll));
+ assert.notEqual(JSON.stringify(light1),JSON.stringify(light2),'only the light field is different');
 });
