@@ -452,7 +452,7 @@
     const pulse=1+N(k+'crackPulse')*.5*Math.sin((noMotion?0:((absolute-epoch)*N(k+'crackPulseSpeed')*tau)%tau));
     const crackPower=N(k+'crackOn')?N(k+'crackPower')*pulse:0;
     const power=visibility*N(k+'lightPower')*(.10+.90*phase);
-    const emission=visibility*crackPower*N(k+'crackLight')*.16;
+    const emission=visibility*crackPower*N(k+'crackLight')*.08;
     return {...p,id:'moon'+i,k,i,size:W*N(k+'size'),visibility,phase,angle,spin,pulse,crackPower,power,emission,color:N(k+'lightColor'),reach:W*N(k+'reach'),shadow:N(k+'shadows')};
   }
   function celestialState(W,H,hour=clockHours(),absolute=clockPhaseHours()){
@@ -480,8 +480,9 @@
     // attached to the same spherical surface and rotates with it.
     for(let y=2;y<254;y++)for(let x=2;x<254;x++){
       const j=y*256+x,low=(luma[j-2]+luma[j+2]+luma[j-512]+luma[j+512]+luma[j-514]+luma[j+514]) / 6;
-      const chroma=id==='europa'?Math.max(0,(data[j*4]-data[j*4+2])/255-.12):id==='enceladus'?Math.max(0,(data[j*4+2]-data[j*4])/255-.04):0;
-      cracks[j]=clamp((low-luma[j])*3.6+chroma*.65,0,1);
+      const chromaAt=id==='europa'?(i)=>(data[i*4]-data[i*4+2])/255:id==='enceladus'?(i)=>(data[i*4+2]-data[i*4])/255:()=>0;
+      const chroma=Math.max(0,chromaAt(j)-(chromaAt(j-2)+chromaAt(j+2)+chromaAt(j-512)+chromaAt(j+512))/4);
+      cracks[j]=clamp(Math.max(0,low-luma[j])*4+chroma*1.2,0,1);
     }
     return moonMaps[id]={data,cracks};
   }
@@ -504,7 +505,7 @@
         const sample=(dx,dy)=>cracks[clamp(iy+dy,0,255)*256+clamp(ix+dx,0,255)];
         const core=Math.max(cracks[j],sample(width,0),sample(-width,0),sample(0,width),sample(0,-width));
         const halo=(sample(spread,0)+sample(-spread,0)+sample(0,spread)+sample(0,-spread))/4;
-        emission=m.crackPower*(cycleSmooth(threshold,Math.min(1,threshold+.22),core)+.4*cycleSmooth(threshold*.65,Math.min(1,threshold+.22),halo));
+        emission=m.crackPower*(cycleSmooth(threshold,Math.min(1,threshold+.22),core)+.20*cycleSmooth(threshold*.85,Math.min(1,threshold+.22),halo));
       }
       for(let ch=0;ch<3;ch++){const value=clamp((data[4*j+ch]/255-.5)*detail+.5,0,1),colored=value*(1-tintAmount+tintAmount*tint[ch]*1.4);
         out[d+ch]=Math.round(255*clamp(colored*brightness*illum+crackColor[ch]*emission,0,1));}
@@ -1465,10 +1466,10 @@
       d('Light source',lt,'clock','cycle.twilightColor','Sunset / sunrise color','color','#ff995e');
       num(d,'Light source',lt,'clock','cycle.sunPower','Sunlight power on page',1,0,2,.01,'×');
       d('Light source',lt,'clock','cycle.nightColor','Night ambient color','color','#678dc9');
-      num(d,'Light source',lt,'clock','cycle.nightAmbient','Night ambient illumination',.28,0,1,.01);
-      num(d,'Light source',lt,'clock','cycle.dustLight','Moonlight scattering through actual gas & dust',1.45,0,4,.02,'×');
+      num(d,'Light source',lt,'clock','cycle.nightAmbient','Night ambient illumination',.15,0,1,.01);
+      num(d,'Light source',lt,'clock','cycle.dustLight','Moonlight scattering through actual gas & dust',.82,0,4,.02,'×');
       num(d,'Light source',lt,'clock','cycle.objectLight','Directional illumination on icons and rocks',.58,0,2,.02,'×');
-      num(d,'Light source',lt,'clock','cycle.objectDarkness','Night-side object darkness',.35,0,.85,.01);
+      num(d,'Light source',lt,'clock','cycle.objectDarkness','Night-side object darkness',.25,0,.85,.01);
       for(let i=1;i<=2;i++){
         const k='moon'+i+'.',tar='moon'+i,path='Moon '+i+' · Path & orbit',surf='Moon '+i+' · Surface & axis',phase='Moon '+i+' · Star-lit crescent',light='Moon '+i+' · Light & glow',crack='Moon '+i+' · Crack glow';
         d('Light source',path,tar,k+'on','Show Moon '+i,'bool',true);
@@ -1488,7 +1489,7 @@
         num(d,'Light source',path,tar,k+'dayVisible','Daytime visibility',0,0,1,.01);
         d('Light source',surf,tar,k+'surface','Moon surface texture','select',i===1?'europa':'enceladus',{opts:moonSurfaces});
         num(d,'Light source',surf,tar,k+'size','Moon diameter',i===1?.235:.165,.025,.65,.005,'× page width');
-        num(d,'Light source',surf,tar,k+'surfaceBrightness','Surface brightness',i===1?1.45:1.3,0,3,.01,'×');
+        num(d,'Light source',surf,tar,k+'surfaceBrightness','Surface brightness',i===1?1.05:1.0,0,3,.01,'×');
         num(d,'Light source',surf,tar,k+'detail','Crater / fracture contrast',1.15,0,3,.01,'×');
         d('Light source',surf,tar,k+'surfaceColor','Surface tint color','color',i===1?'#f4e0ca':'#bedfff');
         num(d,'Light source',surf,tar,k+'surfaceTint','Surface tint amount',.15,0,1,.01);
@@ -1505,17 +1506,17 @@
         num(d,'Light source',phase,tar,k+'phaseSoftness','Crescent terminator softness',.08,.015,.45,.005);
         num(d,'Light source',phase,tar,k+'earthshine','Dark-side reflected light',.12,0,1,.01);
         d('Light source',light,tar,k+'lightColor','Light color on gas and objects','color',i===1?'#b9d9ff':'#a3c9ff');
-        num(d,'Light source',light,tar,k+'lightPower','Moonlight power',i===1?.95:.65,0,3,.02,'×');
-        num(d,'Light source',light,tar,k+'reach','Light scattering reach',i===1?1.8:1.5,.2,4,.02,'× page width');
+        num(d,'Light source',light,tar,k+'lightPower','Moonlight power',i===1?.64:.46,0,3,.02,'×');
+        num(d,'Light source',light,tar,k+'reach','Light scattering reach',i===1?1.45:1.25,.2,4,.02,'× page width');
         num(d,'Light source',light,tar,k+'shadows','Directional shadow strength',.65,0,1,.01);
-        num(d,'Light source',light,tar,k+'glow','Halo glow intensity',.38,0,2,.01);
+        num(d,'Light source',light,tar,k+'glow','Halo glow intensity',.24,0,2,.01);
         num(d,'Light source',light,tar,k+'glowReach','Halo spread',1.1,.5,4,.01,'× diameter');
         d('Light source',crack,tar,k+'crackOn','Illuminate actual surface fissures','bool',true);
         d('Light source',crack,tar,k+'crackColor','Fissure emission color','color',i===1?'#66e6ff':'#8bdcff');
-        num(d,'Light source',crack,tar,k+'crackPower','Fissure emission intensity',.85,0,5,.02,'×');
-        num(d,'Light source',crack,tar,k+'crackThreshold','Crack mask threshold',.10,0,.95,.01);
-        num(d,'Light source',crack,tar,k+'crackThickness','Crack core thickness',1,0,8,1,'px');
-        num(d,'Light source',crack,tar,k+'crackSpread','Crack glow spread',3,1,14,1,'px');
+        num(d,'Light source',crack,tar,k+'crackPower','Fissure emission intensity',.70,0,5,.02,'×');
+        num(d,'Light source',crack,tar,k+'crackThreshold','Crack mask threshold',i===1?.32:.25,0,.95,.01);
+        num(d,'Light source',crack,tar,k+'crackThickness','Crack core thickness',0,0,8,1,'px');
+        num(d,'Light source',crack,tar,k+'crackSpread','Crack glow spread',2,1,14,1,'px');
         num(d,'Light source',crack,tar,k+'crackLight','Fissure light cast into gas',.75,0,3,.02,'×');
         num(d,'Light source',crack,tar,k+'crackPulse','Fissure pulsing amount',.12,0,1,.01);
         num(d,'Light source',crack,tar,k+'crackPulseSpeed','Fissure pulse speed',.8,0,20,.05,'cycles / simulated hour');
