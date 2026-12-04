@@ -2863,6 +2863,314 @@
       "source": "Studio files",
       "path": "assets/fixtures/cosmetics-gondola-three-bay.webp",
       "kind": "image"
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/silver.webp",
+      "name": "Silver cratered",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/basalt.webp",
+      "name": "Blue-gray basalt",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/ice.webp",
+      "name": "Fractured ice",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/iron.webp",
+      "name": "Rust iron",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/volcanic.webp",
+      "name": "Volcanic basalt",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/sandstone.webp",
+      "name": "Dusty sandstone",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/teal.webp",
+      "name": "Teal mineral",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/carbon.webp",
+      "name": "Charcoal carbon",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/ochre.webp",
+      "name": "Golden ochre",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/crystal.webp",
+      "name": "Lavender crystal",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/io.webp",
+      "name": "Io · Jupiter inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/europa.webp",
+      "name": "Europa · Jupiter inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/ganymede.webp",
+      "name": "Ganymede · Jupiter inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/callisto.webp",
+      "name": "Callisto · Jupiter inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/titan.webp",
+      "name": "Titan · Saturn inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/enceladus.webp",
+      "name": "Enceladus · Saturn inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/mimas.webp",
+      "name": "Mimas · Saturn inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/tethys.webp",
+      "name": "Tethys · Saturn inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/dione.webp",
+      "name": "Dione · Saturn inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/rhea.webp",
+      "name": "Rhea · Saturn inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/iapetus.webp",
+      "name": "Iapetus · Saturn inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
+    },
+    {
+      "source": "Studio files",
+      "path": "home/moons/hyperion.webp",
+      "name": "Hyperion · Saturn inspired",
+      "kind": "image",
+      "category": "Space",
+      "tags": [
+        "moon",
+        "surface",
+        "planet",
+        "space",
+        "texture"
+      ]
     }
   ],
   "categories": [

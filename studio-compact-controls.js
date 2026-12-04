@@ -61,7 +61,30 @@
     runePulse:'rune.pulse',runePulseSpeed:'rune.pulseSpeed',runeCracks:'cracks.intensity',crackSpread:'cracks.spread',
     runeRecolor:'cracks.recolor',crackColor:'cracks.color'
   };
+  const moonModules=fields({
+    'Visibility & timing':'on guide rise set dayVisible',
+    'Sky arc placement':'x y pathWidth pathHeight direction',
+    'Orbital movement':'orbitRadius orbitIncline orbitPeriod orbitPhase orbitDirection',
+    'Surface & size':'surface size surfaceBrightness detail',
+    'Surface color':'surfaceColor surfaceTint',
+    'Axial rotation':'rotation axisTilt axisLean spinSpeed spinDirection',
+    'Star-driven phase':'phaseMode phasePeriod phaseOffset',
+    'Manual crescent & shading':'phase phaseAngle phaseSoftness earthshine',
+    'Light cast on page':'lightColor lightPower reach shadows',
+    'Lunar halo':'glow glowReach',
+    'Illuminated fissures':'crackOn crackColor crackPower crackThreshold',
+    'Crack shape & light':'crackThickness crackSpread crackLight',
+    'Crack pulse':'crackPulse crackPulseSpeed'
+  });
   const sceneModules=fields({
+    'Time simulation':'clock.mode clock.hour clock.speed',
+    'Day-night transition':'cycle.on cycle.twilight',
+    'Sun path & timing':'clock.solarPath clock.sunrise clock.sunset',
+    'Visible arc geometry':'clock.solarWidth clock.solarHeight cycle.sunGuide',
+    'Sun & twilight light':'cycle.sunColor cycle.twilightColor cycle.sunPower',
+    'Night ambient':'cycle.nightColor cycle.nightAmbient',
+    'Physical scene illumination':'cycle.dustLight cycle.objectLight cycle.objectDarkness',
+
     'Page atmosphere':'home.style home.illumination home.dustHeight home.dustCenter',
     'Title content & style':'home.brand home.brandText home.brandFont home.brandColor',
     'Title placement & finish':'home.brandX home.brandY home.brandRot home.brandOpacity home.brandShadow',
@@ -133,6 +156,7 @@
     'Star clearance':'clearStar'
   });
   function ragnarokModule(control,topic){
+    const moon=/^moon[12]\.(.+)$/.exec(control);if(moon)return moonModules[moon[1]]||topic;
     let match=/^object\.[^.]+\.(.+)$/.exec(control);if(match)return objectModules[match[1]]||topic;
     match=/^node\.[^.]+\.(.+)$/.exec(control);if(match)return nodeModules[match[1]]||topic;
     match=/^(?:dock|gaze)\.debris\.(.+)$/.exec(control);if(match)return debrisModules[match[1]]||topic;
