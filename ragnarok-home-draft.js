@@ -2375,7 +2375,7 @@
       num(d,'Light source','Day & night preview','clock','preview.sceneRate','Full-scene motion acceleration (preview only)',5,1,30,.5,'×');
       d('Light source','Day & night preview','clock','preview.pause','Pause / resume day','action',null,{onclick:previewPause});
       d('Light source','Day & night preview','clock','preview.return','Return to saved time','action',null,{onclick:previewReturn});
-      d('Light source','Solar path','solarPath','clock.solarPath','Travel on local-time solar arc · off keeps star lit in place','bool',true);
+      d('Light source','Solar path','solarPath','clock.solarPath','Travel on local-time solar arc · off keeps star lit in place','bool',false);
       num(d,'Light source','Solar path','solarPath','clock.sunrise','Sunrise (local hour)',6,0,12,.05,'h');
       num(d,'Light source','Solar path','solarPath','clock.sunset','Sunset (local hour)',18,12,24,.05,'h');
       num(d,'Light source','Solar path','solarPath','clock.solarWidth','Solar arc width',.85,.1,1.8);
