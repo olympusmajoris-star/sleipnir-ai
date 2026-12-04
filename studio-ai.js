@@ -23,31 +23,31 @@ const style=D.createElement('style');style.textContent=`
 #areaBar{position:relative}#studio-ai-toggle{position:absolute;right:10px;top:4px;z-index:2;flex:none;padding:4px 10px;font-size:11px;color:#c9f8eb;border-color:#438477;background:#153c34}
 #studio-ai-panel{display:none;grid-column:4;grid-row:2;min-height:0;min-width:0;background:#111b25;border-left:1px solid #345265;flex-direction:column;color:#e2eaf3;z-index:30}
 #studio-ai-panel.open{display:flex}
-#studio-ai-panel header{display:flex;align-items:center;gap:6px;padding:10px;border-bottom:1px solid #345265}
+#studio-ai-panel header{display:flex;align-items:center;gap:4px;padding:6px;border-bottom:1px solid #345265}#studio-ai-panel header button{font-size:10px;padding:4px 6px;border-radius:5px}#studio-ai-panel header strong{font-size:11px;white-space:nowrap}
 #studio-ai-panel header strong{flex:1;color:#bcf4df}
-#studio-ai-context{font-size:11px;padding:8px 10px;color:#a4c3d5;background:#101821;border-bottom:1px solid #284252;overflow-wrap:anywhere}
-#studio-ai-log{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:10px;overscroll-behavior:contain}
-.studio-ai-msg{padding:9px;border-radius:9px;background:#1a2b38;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.studio-ai-msg.user{background:#244b43;margin-left:14px}
+#studio-ai-context{font-size:10px;padding:5px 7px;color:#a4c3d5;background:#101821;border-bottom:1px solid #284252;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#studio-ai-log{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:6px;overscroll-behavior:contain}
+.studio-ai-msg{padding:7px;border-radius:7px;background:#1a2b38;font-size:12px;line-height:1.42;white-space:pre-wrap;overflow-wrap:anywhere}
+.studio-ai-msg.user{background:#244b43;margin-left:8px}
 .studio-ai-msg.error{background:#442b2a;color:#ffd5cf}
-#studio-ai-form{padding:9px;border-top:1px solid #345265;display:flex;flex-direction:column;gap:7px}
-#studio-ai-message{width:100%;min-height:85px;resize:vertical;max-height:170px;background:#0a131b;border:1px solid #365364;color:#e2eaf3;border-radius:7px;padding:8px;font:inherit}
+#studio-ai-form{padding:6px;border-top:1px solid #345265;display:flex;flex-direction:column;gap:5px}
+#studio-ai-message{width:100%;min-height:54px;resize:vertical;max-height:150px;background:#0a131b;border:1px solid #365364;color:#e2eaf3;border-radius:7px;padding:8px;font:inherit}
 #studio-ai-form button{border-color:#438477;background:#153c34;color:#dcfff4}
-#studio-ai-form small{color:#9bb1bf}
-#studio-ai-auth{padding:9px;border-bottom:1px solid #345265;background:#14242c;flex-shrink:0}
+#studio-ai-form small{color:#9bb1bf;font-size:9px;line-height:1.2}
+#studio-ai-auth{padding:5px 7px;border-bottom:1px solid #345265;background:#14242c;flex-shrink:0}
 #studio-ai-auth h3{font-size:13px;margin:0 0 6px;color:#d3f5e8}
 #studio-ai-auth p{font-size:11px;line-height:1.45;margin:6px 0;color:#bfd2dd;overflow-wrap:anywhere}
 #studio-ai-auth input{box-sizing:border-box;width:100%;margin:4px 0;padding:8px;background:#0b141b;color:#e4f3f1;border:1px solid #365364;border-radius:6px;font:inherit}
 #studio-ai-auth button{margin:4px 0;width:100%;white-space:normal;border-color:#438477;background:#153c34;color:#dcfff4}
 #studio-ai-auth summary{font-size:11px;cursor:pointer;color:#b4c8d2;margin-top:6px}
-#studio-ai-auth .auth-state{display:flex;align-items:center;gap:8px;font-size:11px;color:#bde9d8}
-#studio-ai-auth .auth-state button{width:auto;margin:0 0 0 auto}
+#studio-ai-auth .auth-state{display:flex;align-items:center;gap:5px;font-size:10px;color:#bde9d8}
+#studio-ai-auth .auth-state button{width:auto;margin:0 0 0 auto;font-size:10px;padding:3px 6px}
 #studio-ai-auth [hidden]{display:none!important}
 #studio-ai-auth-form{max-height:45vh;overflow:auto}
 
-@media(min-width:1100px){#app.studio-ai-open{grid-template-columns: minmax(135px,15vw) minmax(235px,27vw) minmax(250px,1fr) minmax(265px,23vw)!important}}
-@media(max-width:1099px){#studio-ai-panel{position:fixed;right:0;top:79px;bottom:0;width:min(330px,94vw);box-shadow:0 0 30px #0009}}
-@media(max-width:820px){#studio-ai-panel{top:0;z-index:99;width:min(360px,100vw)}#studio-ai-toggle{position:fixed;top:8px;left:8px;z-index:40}}
+@media(min-width:980px){#app.studio-ai-open{grid-template-columns:minmax(135px,15vw) minmax(235px,27vw) minmax(250px,1fr) clamp(195px,16vw,220px)!important}}
+@media(max-width:979px){#studio-ai-panel{position:fixed;right:0;top:79px;bottom:0;width:min(215px,94vw);box-shadow:0 0 30px #0009}}
+@media(max-width:820px){#studio-ai-panel{top:0;z-index:99;width:min(215px,100vw)}#studio-ai-toggle{position:fixed;top:8px;left:8px;z-index:40}}
 `;D.head.append(style);
 let point=null, pinned=false, busy=false, history=[], panel, targetLine, log, input, send, toggle, authStatus, authForm, authOpen, authMsg;
 const el=(t,txt)=>{const e=D.createElement(t);if(txt!==undefined)e.textContent=txt;return e;};
@@ -58,7 +58,7 @@ function context(){
  const fields=s.SPEC.filter(allowed).map(q=>({key:q.k,label:q.label,group:q.group,section:q.section,target:q.target,type:q.type,value:s.P[q.k],default:q.def,min:q.min,max:q.max,step:q.step,unit:q.unit,options:q.opts,info:String(q.info||'').slice(0,250)}));
  return {...r,point:point?.screen===s.id?point:null,fields};
 }
-function updateTarget(){if(!targetLine)return;const r=route();let t=r?.title||'No editable page';if(r?.visibleAdjustment)t+=' · '+r.visibleAdjustment;else if(r?.group)t+=' · '+r.group;if(point&&point.screen===r?.screen)t+=' · '+(pinned?'Pinned: ':'Pointing at: ')+point.label;targetLine.textContent=t;}
+function updateTarget(){if(!targetLine)return;const r=route();let t=r?.title||'No editable page';if(r?.visibleAdjustment)t+=' · '+r.visibleAdjustment;else if(r?.group)t+=' · '+r.group;if(point&&point.screen===r?.screen)t+=' · '+(pinned?'Pinned: ':'Pointing at: ')+point.label;targetLine.title=t;targetLine.textContent=point&&point.screen===r?.screen?(pinned?'Pinned: ':'Point: ')+point.label:r?.title||'No editable page';}
 function pointer(e){
  const s=K.cur;if(!s||!s.loaded||pinned||extOpen()||panel?.contains(e.target))return;
  const row=e.target.closest?.('[data-studio-control-key]');
@@ -105,7 +105,7 @@ function showAuth(on){
  const connected=!!G.StudioJobs.current();
  authStatus.textContent=connected?'Owner connected':'Not connected';
  authOpen.textContent=connected?'Connected':on?'Hide sign-in':'Connect';
- authOpen.disabled=connected;
+ authOpen.disabled=connected;authOpen.hidden=connected;
  authForm.hidden=connected||!on;
 }
 function authPanel(){
@@ -139,22 +139,22 @@ function authPanel(){
  verify.onclick=()=>act(()=>auth.verifyEmail(email.value,token.value),true);
  pwConnect.onclick=()=>act(()=>auth.password(email.value,pw.value),true);
  token.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();verify.click();}});
- authForm.append(title,email,sendEmail,instructions,token,verify,pwBox,authMsg);box.append(top,authForm);showAuth(!G.StudioJobs.current());return box;
+ authForm.append(title,email,sendEmail,instructions,token,verify,pwBox,authMsg);box.append(top,authForm);showAuth(false);return box;
 }
 function start(){
  if(D.getElementById('studio-ai-panel'))return;
  const app=D.getElementById('app'), area=D.getElementById('areaBar');if(!app||!area||!G.StudioJobs)return;
  panel=el('aside');panel.id='studio-ai-panel';panel.setAttribute('aria-label','Studio AI chat');
- const header=el('header'), title=el('strong','Studio AI'), reset=el('button','New chat'), close=el('button','Close');
+ const header=el('header'), title=el('strong','Studio AI'), reset=el('button','New'), close=el('button','−');reset.title='Start a new chat';reset.setAttribute('aria-label','New chat');close.title='Minimize chat — restore with Studio AI';close.setAttribute('aria-label','Minimize chat');
  reset.onclick=()=>{if(busy)return;history=[];log.replaceChildren();message('assistant','Fresh conversation. Point at an object or control and tell me what to change.');};header.append(title,reset,close);
- targetLine=el('div');targetLine.id='studio-ai-context';const pin=el('button','Pin target');pin.title='Lock the current mouse target (Alt+P also works).';pin.onclick=()=>{if(!point)return;pinned=!pinned;pin.textContent=pinned?'Unpin target':'Pin target';updateTarget();};header.insertBefore(pin,close);D.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='p'){e.preventDefault();pin.click();}});log=el('div');log.id='studio-ai-log';log.setAttribute('aria-live','polite');
- const form=el('form');form.id='studio-ai-form';input=el('textarea');input.id='studio-ai-message';input.placeholder='Tell me what to change…';input.maxLength=2000;input.setAttribute('aria-label','Message Studio AI');send=el('button','Send');send.type='submit';form.append(input,send,el('small','AI API usage may incur charges. Changes use your existing Undo and Save controls.'));form.onsubmit=ask;input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}};panel.append(header,targetLine,authPanel(),log,form);app.append(panel);
+ targetLine=el('div');targetLine.id='studio-ai-context';const pin=el('button','Pin');pin.setAttribute('aria-label','Pin target');pin.title='Lock the current mouse target (Alt+P also works).';pin.onclick=()=>{if(!point)return;pinned=!pinned;pin.textContent=pinned?'Unpin':'Pin';pin.setAttribute('aria-label',pinned?'Unpin target':'Pin target');updateTarget();};header.insertBefore(pin,close);D.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='p'){e.preventDefault();pin.click();}});log=el('div');log.id='studio-ai-log';log.setAttribute('aria-live','polite');
+ const form=el('form');form.id='studio-ai-form';input=el('textarea');input.id='studio-ai-message';input.placeholder='Tell me what to change…';input.maxLength=2000;input.setAttribute('aria-label','Message Studio AI');send=el('button','Send');send.type='submit';form.append(input,send,el('small','AI API usage may incur charges.'));form.onsubmit=ask;input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();}};panel.append(header,targetLine,authPanel(),log,form);app.append(panel);
  toggle=el('button','Studio AI');toggle.id='studio-ai-toggle';toggle.type='button';area.append(toggle);
- function open(on){panel.classList.toggle('open',on);app.classList.toggle('studio-ai-open',on);toggle.classList.toggle('on',on);toggle.setAttribute('aria-expanded',String(on));G.dispatchEvent(new Event('resize'));updateTarget();}
+ function open(on,remember=true){panel.classList.toggle('open',on);app.classList.toggle('studio-ai-open',on);toggle.classList.toggle('on',on);toggle.setAttribute('aria-expanded',String(on));toggle.title=on?'Minimize Studio AI':'Restore Studio AI';if(remember)try{G.localStorage.setItem('studioAi.panelOpen',on?'1':'0');}catch{}G.dispatchEvent(new Event('resize'));updateTarget();}
  toggle.onclick=()=>open(!panel.classList.contains('open'));close.onclick=()=>open(false);
- message('assistant','Ready to work on Asgard and Sleipnir. Point to the preview or an adjustment, then tell me what to change. I can edit existing controls live. New features require a Studio code update.');
- D.addEventListener('pointermove',pointer,{passive:true});G.addEventListener('studio:page-shown',()=>{point=null;pinned=false;pin.textContent='Pin target';updateTarget();});G.addEventListener('studio:page-leaving',()=>{point=null;pinned=false;pin.textContent='Pin target';});D.addEventListener('click',e=>{if(e.target.closest('#screens,#areas,#apps,#tabs,#chips')&&!pinned)point=null;if(panel.classList.contains('open'))setTimeout(updateTarget,0);});
- open(!K.viewOnly && G.innerWidth>=1100);
+ message('assistant','What should we change? Point at a control or object.');
+ D.addEventListener('pointermove',pointer,{passive:true});G.addEventListener('studio:page-shown',()=>{point=null;pinned=false;pin.textContent='Pin';pin.setAttribute('aria-label','Pin target');updateTarget();});G.addEventListener('studio:page-leaving',()=>{point=null;pinned=false;pin.textContent='Pin';pin.setAttribute('aria-label','Pin target');});D.addEventListener('click',e=>{if(e.target.closest('#screens,#areas,#apps,#tabs,#chips')&&!pinned)point=null;if(panel.classList.contains('open'))setTimeout(updateTarget,0);});
+ let saved=null;try{saved=G.localStorage.getItem('studioAi.panelOpen');}catch{}open(!K.viewOnly&&(saved===null?G.innerWidth>=980:saved==='1'),false);
 }
 Promise.resolve(K.ready).then(start);
 })(typeof window==='undefined'?globalThis:window);
