@@ -49,7 +49,7 @@ const style=D.createElement('style');style.textContent=`
 @media(max-width:979px){#studio-ai-panel{position:fixed;right:0;top:79px;bottom:0;width:min(215px,94vw);box-shadow:0 0 30px #0009}}
 @media(max-width:820px){#studio-ai-panel{top:0;z-index:99;width:min(215px,100vw)}#studio-ai-toggle{position:fixed;top:8px;left:8px;z-index:40}}
 `;D.head.append(style);
-let point=null, pinned=false, busy=false, history=[], panel, targetLine, log, input, send, toggle, authStatus, authForm, authOpen, authMsg;
+let point=null, pinned=false, busy=false, history=[], panel, targetLine, log, input, send, toggle, authStatus, authForm, authOpen, authMsg, authSignOut;
 const el=(t,txt)=>{const e=D.createElement(t);if(txt!==undefined)e.textContent=txt;return e;};
 const extOpen=()=>!!D.querySelector('#extDlg[open],#store-workspace[open]');
 function route(){const s=K.cur;return s?{screen:s.id,title:D.getElementById('previewCaption')?.textContent||String(s.crumb||s.id).replace(/<[^>]*>/g,''),group:s.ui?.group||'',section:s.ui?.section||'',visibleAdjustment:D.getElementById('workTitle')?.textContent||'',subject:new URLSearchParams(G.location.search).get('subject')||'',nav:new URLSearchParams(G.location.search).get('nav')||''}:null;}
@@ -72,7 +72,7 @@ async function ask(e){
  e.preventDefault();if(busy)return;const text=input.value.trim();if(!text)return;if(!G.StudioJobs.current()){showAuth(true);authMsg.textContent='Connect your owner account first. Your message is kept below.';return;}let ctx;
  try{ctx=context();}catch(err){message('error',err.message);return;}
  const sc=K.cur, snapshot=JSON.stringify(sc.P), routeBefore=JSON.stringify(route()), priorSaved=sc.lastSaved;
- busy=true;send.disabled=true;input.value='';message('user',text);send.textContent='Working…';
+ busy=true;send.disabled=true;if(authSignOut)authSignOut.disabled=true;input.value='';message('user',text);send.textContent='Working…';
  try{
   const result=await G.StudioJobs.request('/functions/v1/studio-ai-assistant',{method:'POST',body:{message:text,history:history.slice(-10),context:ctx}});
   if(!result||typeof result.reply!=='string')throw Error('The assistant returned an invalid response.');
@@ -94,24 +94,52 @@ async function ask(e){
   }else message('assistant',result.reply);
   history.push({role:'user',content:text},{role:'assistant',content:result.reply});
  }catch(err){message('error',err.message||'The request failed.');if(!G.StudioJobs.current()){showAuth(true);input.value=text;}}
- finally{busy=false;send.disabled=false;send.textContent='Send';updateTarget();}
+ finally{rememberOwnerSession();busy=false;send.disabled=false;send.textContent='Send';if(authSignOut)authSignOut.disabled=false;updateTarget();}
+}
+// Tab-scoped auth only: survive reloads, never persist keys or tokens to a
+// design, repository, or cross-tab localStorage. Server still validates owner.
+const ownerTabSessionKey='studioAi.ownerSession.v1';
+function ownerWindow(){let w=G;try{if(G.top.location.origin===G.location.origin)w=G.top;}catch{}return w;}
+function validOwnerSession(session){
+ const c=G.StudioTransferConfig;return !!(c&&session?.user?.id===c.owner&&typeof session.access_token==='string'&&session.access_token&&typeof session.refresh_token==='string'&&session.refresh_token&&Number.isFinite(Number(session.expires_at))&&Number(session.expires_at)>0);
+}
+function rememberOwnerSession(){
+ try{
+   const session=G.StudioJobs.current(),storage=G.sessionStorage;
+   if(!validOwnerSession(session)){storage.removeItem(ownerTabSessionKey);return;}
+   // Keep only the fields needed for authenticated API calls and refresh.
+   storage.setItem(ownerTabSessionKey,JSON.stringify({access_token:session.access_token,refresh_token:session.refresh_token,expires_at:Number(session.expires_at),expires_in:session.expires_in,user:{id:session.user.id}}));
+ }catch{}
+}
+function restoreOwnerSession(){
+ if(validOwnerSession(G.StudioJobs.current())){rememberOwnerSession();return;}
+ try{
+   const session=JSON.parse(G.sessionStorage.getItem(ownerTabSessionKey)||'null');
+   if(validOwnerSession(session))ownerWindow().__asgardStudioOwnerSession=session;
+   else G.sessionStorage.removeItem(ownerTabSessionKey);
+ }catch{}
 }
 function ownerSession(session){
- const c=G.StudioTransferConfig;if(session?.user?.id!==c.owner||!session.access_token||!session.refresh_token)throw Error('Use your existing Studio owner account.');
- let w=G;try{if(G.top.location.origin===G.location.origin)w=G.top;}catch{}
- w.__asgardStudioOwnerSession=session;
+ if(!validOwnerSession(session))throw Error('Use your existing Studio owner account.');
+ ownerWindow().__asgardStudioOwnerSession=session;rememberOwnerSession();
+}
+function disconnectOwnerSession(){
+ if(busy)return;
+ ownerWindow().__asgardStudioOwnerSession=null;
+ try{G.sessionStorage.removeItem(ownerTabSessionKey);}catch{}
+ showAuth(false);message('assistant','Signed out of Studio AI in this tab.');
 }
 function showAuth(on){
  const connected=!!G.StudioJobs.current();
  authStatus.textContent=connected?'Owner connected':'Not connected';
  authOpen.textContent=connected?'Connected':on?'Hide sign-in':'Connect';
- authOpen.disabled=connected;authOpen.hidden=connected;
+ authOpen.disabled=connected;authOpen.hidden=connected;authSignOut.hidden=!connected;authSignOut.disabled=busy;
  authForm.hidden=connected||!on;
 }
 function authPanel(){
  const c=G.StudioTransferConfig, auth=G.StudioOwnerAuth.create({url:c.url,key:c.key,owner:c.owner});
  const box=el('section');box.id='studio-ai-auth';
- const top=el('div');top.className='auth-state';authStatus=el('strong');authOpen=el('button','Connect');authOpen.type='button';authOpen.onclick=()=>showAuth(authForm.hidden);top.append(authStatus,authOpen);
+ const top=el('div');top.className='auth-state';authStatus=el('strong');authOpen=el('button','Connect');authOpen.type='button';authOpen.onclick=()=>showAuth(authForm.hidden);authSignOut=el('button','Sign out');authSignOut.type='button';authSignOut.title='Forget the owner connection in this tab';authSignOut.onclick=disconnectOwnerSession;top.append(authStatus,authOpen,authSignOut);
  authForm=el('div');authForm.id='studio-ai-auth-form';
  const title=el('h3','Connect your Studio owner account');
  const email=el('input');email.type='email';email.autocomplete='username';email.placeholder='Your owner email';email.setAttribute('aria-label','Owner email');
@@ -129,7 +157,7 @@ function authPanel(){
        const session=await fn();
        ownerSession(session);token.value=pw.value='';showAuth(false);authMsg.textContent='';
        try{const health=await G.StudioJobs.request('/functions/v1/studio-ai-assistant',{method:'POST',body:{health:true}});message(health?.configured?'assistant':'error',health?.configured?'Connected. You can now talk to Studio AI.':'Owner connected, but the AI server needs its API key configured.');}
-       catch(e){message('error','Owner connected; AI service check failed: '+e.message);}
+       catch(e){message('error','Owner connected; AI service check failed: '+e.message);}finally{rememberOwnerSession();}
        input.focus();
      }else{await fn();authMsg.textContent='Email sent. Right-click the new Log In link, copy its address, and paste it into the box above.';token.focus();}
    }catch(e){authMsg.textContent=e.message||'Sign-in failed. Try again.';}
@@ -144,7 +172,7 @@ function authPanel(){
 function start(){
  if(D.getElementById('studio-ai-panel'))return;
  const app=D.getElementById('app'), area=D.getElementById('areaBar');if(!app||!area||!G.StudioJobs)return;
- panel=el('aside');panel.id='studio-ai-panel';panel.setAttribute('aria-label','Studio AI chat');
+ restoreOwnerSession();G.addEventListener('pagehide',rememberOwnerSession);panel=el('aside');panel.id='studio-ai-panel';panel.setAttribute('aria-label','Studio AI chat');
  const header=el('header'), title=el('strong','Studio AI'), reset=el('button','New'), close=el('button','−');reset.title='Start a new chat';reset.setAttribute('aria-label','New chat');close.title='Minimize chat — restore with Studio AI';close.setAttribute('aria-label','Minimize chat');
  reset.onclick=()=>{if(busy)return;history=[];log.replaceChildren();message('assistant','Fresh conversation. Point at an object or control and tell me what to change.');};header.append(title,reset,close);
  targetLine=el('div');targetLine.id='studio-ai-context';const pin=el('button','Pin');pin.setAttribute('aria-label','Pin target');pin.title='Lock the current mouse target (Alt+P also works).';pin.onclick=()=>{if(!point)return;pinned=!pinned;pin.textContent=pinned?'Unpin':'Pin';pin.setAttribute('aria-label',pinned?'Unpin target':'Pin target');updateTarget();};header.insertBefore(pin,close);D.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='p'){e.preventDefault();pin.click();}});log=el('div');log.id='studio-ai-log';log.setAttribute('aria-live','polite');
@@ -152,7 +180,7 @@ function start(){
  toggle=el('button','Studio AI');toggle.id='studio-ai-toggle';toggle.type='button';area.append(toggle);
  function open(on,remember=true){panel.classList.toggle('open',on);app.classList.toggle('studio-ai-open',on);toggle.classList.toggle('on',on);toggle.setAttribute('aria-expanded',String(on));toggle.title=on?'Minimize Studio AI':'Restore Studio AI';if(remember)try{G.localStorage.setItem('studioAi.panelOpen',on?'1':'0');}catch{}G.dispatchEvent(new Event('resize'));updateTarget();}
  toggle.onclick=()=>open(!panel.classList.contains('open'));close.onclick=()=>open(false);
- message('assistant','What should we change? Point at a control or object.');
+ message('assistant',G.StudioJobs.current()?'Welcome back. What should we change?':'What should we change? Point at a control or object.');
  D.addEventListener('pointermove',pointer,{passive:true});G.addEventListener('studio:page-shown',()=>{point=null;pinned=false;pin.textContent='Pin';pin.setAttribute('aria-label','Pin target');updateTarget();});G.addEventListener('studio:page-leaving',()=>{point=null;pinned=false;pin.textContent='Pin';pin.setAttribute('aria-label','Pin target');});D.addEventListener('click',e=>{if(e.target.closest('#screens,#areas,#apps,#tabs,#chips')&&!pinned)point=null;if(panel.classList.contains('open'))setTimeout(updateTarget,0);});
  let saved=null;try{saved=G.localStorage.getItem('studioAi.panelOpen');}catch{}open(!K.viewOnly&&(saved===null?G.innerWidth>=980:saved==='1'),false);
 }
