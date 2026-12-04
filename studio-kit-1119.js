@@ -707,7 +707,7 @@ function render(now) {
   const dpr = Math.min(window.devicePixelRatio || 1, 3), k = cssScale * dpr;
   sctx.setTransform(k, 0, 0, k, 0, 0); sctx.filter = 'none';
   drawScene(sctx, now);
-  if (!K.isMobile && frame % 2 === 0) {
+  if (!K.isMobile && frame % 2 === 0 && (cur.id !== 'ragnarok-home-draft' || $('work').classList.contains('show-closeup'))) {
     const b = targetBounds(), zs = zoom.width / b.s;
     zctx.setTransform(1, 0, 0, 1, 0, 0); zctx.fillStyle = '#000'; zctx.fillRect(0, 0, zoom.width, zoom.height);
     zctx.setTransform(zs, 0, 0, zs, -b.x * zs, -b.y * zs); zctx.filter = 'none';

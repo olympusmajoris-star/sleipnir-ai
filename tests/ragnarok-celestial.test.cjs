@@ -78,3 +78,14 @@ test('one-click day preview changes only transient playback; advances, pauses an
  s.previewOrbitsStart();assert.ok(s.clockHours()<1||s.clockHours()>23);
  s.previewReturn();assert.equal(s.clockHours(),10);assert.equal(JSON.stringify(s.P),before);
 });
+
+test('the orbit test displays a mutual binary before selecting a preset, and never saves it',()=>{
+ const s=scene(),epoch=Date.UTC(2026,11,4)/3600000,W=402,H=874;const before=JSON.stringify(s.P);
+ assert.equal(s.P['binary.preset'],'independent');s.previewOrbitsStart();assert.ok(s.M.previewControl.example);
+ const a=s.celestialState(W,H,0,epoch);assert.ok(a.pair);s.advanceCelestialMotion(2);const b=s.celestialState(W,H,0,epoch);assert.notEqual(a.moons[0].x,b.moons[0].x);
+ s.previewReturn();assert.equal(JSON.stringify(s.P),before);assert.equal(s.celestialState(W,H,0,epoch).pair,null);
+});
+test('slow rendered frames do not slow the accelerated calendar or real-time axial motion',()=>{
+ const s=scene();s.P['clock.speed']=3600;s.previewDayStart();s.sc.update(.08,1000);const start=s.clockHours();
+ s.sc.update(.08,3500);assert.ok(Math.abs(s.clockHours()-start-2.5)<1e-7);
+});

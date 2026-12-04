@@ -461,8 +461,9 @@
     const x=d*(Math.cos(E)-e),y=d*Math.sqrt(1-e*e)*Math.sin(E),py=y*Math.cos(inc);
     return {x:x*Math.cos(a)-py*Math.sin(a),y:x*Math.sin(a)+py*Math.cos(a),z:y*Math.sin(inc)};
   }
+  const pairActive=()=>N('binary.preset')!=='independent'||!!M.previewControl?.example;
   function pairMoons(W,H,m1,m2,absolute,hour,day,sun){
-    if(N('binary.preset')==='independent')return null;
+    if(!pairActive())return null;
     const balance=clamp(N('binary.balance'),0,1),k='moon1.',night=timeWindow(hour,N(k+'rise'),N(k+'set'),N('cycle.twilight'));
     const q1=moonArc(W,H,k,night.t),q2=moonArc(W,H,'moon2.',night.t),mode=N('binary.pathSource');
     let cx=mode==='moon1'?q1.x:mode==='moon2'?q2.x:(q1.x+q2.x)/2,cy=mode==='moon1'?q1.y:mode==='moon2'?q2.y:(q1.y+q2.y)/2;
@@ -486,15 +487,15 @@
     if(noMotion&&!M.previewControl)return;
     if(!M.moonSpin)M.moonSpin=[0,0];
     for(let i=1;i<=2;i++){const k='moon'+i+'.';if(N(k+'spinMode')==='real')M.moonSpin[i-1]=wrap(M.moonSpin[i-1]+dt*N(k+'spinRate')*Math.PI/180*(N(k+'spinDirection')==='reverse'?-1:1),tau);}
-    if((N('binary.clock')==='real'||M.previewControl?.mode==='orbit')&&N('binary.preset')!=='independent')M.binaryAngle=wrap((M.binaryAngle||0)+dt*tau/Math.max(.25,N('binary.period'))*(N('binary.direction')==='reverse'?-1:1),tau);
+    if((N('binary.clock')==='real'||M.previewControl?.mode==='orbit')&&pairActive())M.binaryAngle=wrap((M.binaryAngle||0)+dt*tau/Math.max(.25,N('binary.period'))*(N('binary.direction')==='reverse'?-1:1),tau);
   }
   function previewDayStart(){
-    M.previewControl={mode:'day',hour:wrap(N('clock.sunrise')-Math.max(.5,N('cycle.twilight'))),speed:N('clock.speed')>0?N('clock.speed'):3600,paused:false};
+    M.previewControl={mode:'day',example:!!M.previewControl?.example,hour:wrap(N('clock.sunrise')-Math.max(.5,N('cycle.twilight'))),speed:N('clock.speed')>0?N('clock.speed'):3600,paused:false};
     M.motionFrame=null;updateSkyReadout(true);K.status?.('Accelerated day started. Use the Time acceleration slider to change speed; Return to saved time stops testing.');
   }
   function previewOrbitsStart(){
-    const rise=N('moon1.rise'),set=N('moon1.set'),span=Math.max(.1,wrap(set-rise));M.previewControl={mode:'orbit',hour:wrap(rise+span*.5),paused:true};M.motionFrame=null;updateSkyReadout(true);
-    K.status?.('Moon orbit test: sky held at night. Real-time orbit and axial spin keep moving. Choose a preset and adjust its geometry.');
+    const rise=N('moon1.rise'),set=N('moon1.set'),span=Math.max(.1,wrap(set-rise));M.previewControl={mode:'orbit',hour:wrap(rise+span*.5),paused:true,example:N('binary.preset')==='independent'};M.motionFrame=null;updateSkyReadout(true);
+    K.status?.(M.previewControl.example?'Showing a temporary balanced binary example. Pick a preset to retain it; distance, orbit speed and axis controls work live.':'Moon orbit test: sky held at night. Real-time orbit and axial spin keep moving.');
   }
   function previewPause(){
     if(!M.previewControl)M.previewControl={mode:'day',hour:clockHours(),speed:N('clock.speed')>0?N('clock.speed'):3600,paused:true};
@@ -506,7 +507,7 @@
   function updateSkyReadout(force=false){
     const el=document.getElementById?.('celestial-clock-readout');if(!el)return;
     const h=clockHours(),minutes=Math.floor(h*60)%1440,t=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'),p=M.previewControl;
-    const text=p?(p.mode==='orbit'?'Orbit test':p.paused?'Day paused':(p.speed??N('clock.speed'))+'× day preview')+' · '+t:'Sky time · '+t;
+    const text=p?(p.mode==='orbit'?(p.example?'Binary example (unsaved)':'Orbit test'):p.paused?'Day paused':(p.speed??N('clock.speed'))+'× day preview')+' · '+t:'Sky time · '+t;
     if(force||el.textContent!==text)el.textContent=text;
   }
 
@@ -2016,7 +2017,8 @@
     },
     onShow(){M.motionFrame=null;if(M.previewClock==null)M.previewClock=N('clock.hour');if(M.innerPreviewClock==null)M.innerPreviewClock=N('clock.hour');updateSkyReadout(true);M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
-    onSet(k,v){if(k==='binary.preset'&&M.active&&!K.componentInstance&&K.cur===sc&&applyOrbitPreset(v,(key,value)=>K.setVal(key,value))){M.binaryAngle=0;previewOrbitsStart();}
+    onSet(k,v){if(k==='binary.preset'&&v==='independent'&&M.previewControl)M.previewControl.example=false;
+      if(k==='binary.preset'&&M.active&&!K.componentInstance&&K.cur===sc&&applyOrbitPreset(v,(key,value)=>K.setVal(key,value))){M.binaryAngle=0;previewOrbitsStart();}
       if(k==='clock.mode')M.previewControl=null;
       if(k==='clock.speed'&&M.previewControl?.mode==='day')M.previewControl.speed=Math.max(0,N('clock.speed'));
       if(k==='clock.hour'&&M.previewControl){M.previewControl.hour=N('clock.hour');updateSkyReadout(true);}
@@ -2026,10 +2028,10 @@
       if(k==='clock.speed'&&M.active&&!K.componentInstance&&!M.previewControl&&N('clock.mode')!=='preview'&&N('clock.speed')!==3600){K.setVal('clock.mode','preview');}
       if(k==='clock.hour'&&M.active&&!K.componentInstance&&!M.previewControl&&N('clock.mode')==='live'&&N('clock.hour')!==10){K.setVal('clock.mode','fixed');}
       if(k==='light.source'||k==='light.kind'){M.clip=null;goClip(activeSource());}if(k==='light.motion'||k==='search.motion'||k==='search.mode')syncVideos();},
-    update(dt,now){const step=Math.max(0,Math.min(dt,.10)),elapsed=M.motionFrame!=null&&Number.isFinite(now)?(now-M.motionFrame)/1000:step;M.motionFrame=Number.isFinite(now)?now:null;const motionStep=elapsed>=0&&elapsed<=1?elapsed:step;advanceGas(motionStep);advancePageDebris(motionStep);advanceCelestialMotion(motionStep);
-      if(M.previewControl?.mode==='day'&&!M.previewControl.paused)M.previewControl.hour+=motionStep*Math.max(0,M.previewControl.speed??N('clock.speed'))/3600;
+    update(dt,now){const step=Math.max(0,Math.min(dt,.10)),elapsed=M.motionFrame!=null&&Number.isFinite(now)?(now-M.motionFrame)/1000:step;M.motionFrame=Number.isFinite(now)?now:null;const motionStep=elapsed>=0&&elapsed<=1?elapsed:step;advanceGas(motionStep);advancePageDebris(motionStep);const celestialStep=elapsed>=0?Math.min(elapsed,30):step;advanceCelestialMotion(celestialStep);
+      if(M.previewControl?.mode==='day'&&!M.previewControl.paused)M.previewControl.hour+=celestialStep*Math.max(0,M.previewControl.speed??N('clock.speed'))/3600;
       updateSkyReadout();
-      if(!M.previewControl&&N('clock.mode')==='preview'&&!noMotion){const elapsed=motionStep/3600;M.previewClock=(M.previewClock??N('clock.hour'))+elapsed*N('clock.speed');M.innerPreviewClock=(M.innerPreviewClock??N('clock.hour'))+elapsed*N('orbit.inner.previewRate');}M.time+=step;if(!N('dock.motionPaused')&&!noMotion)M.rockTime=(M.rockTime||0)+step*N('dock.motionSpeed');if(!N('gaze.motionPaused')&&!noMotion)M.gazeTime=(M.gazeTime||0)+step*N('gaze.motionSpeed');if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
+      if(!M.previewControl&&N('clock.mode')==='preview'&&!noMotion){const elapsed=celestialStep/3600;M.previewClock=(M.previewClock??N('clock.hour'))+elapsed*N('clock.speed');M.innerPreviewClock=(M.innerPreviewClock??N('clock.hour'))+elapsed*N('orbit.inner.previewRate');}M.time+=step;if(!N('dock.motionPaused')&&!noMotion)M.rockTime=(M.rockTime||0)+step*N('dock.motionSpeed');if(!N('gaze.motionPaused')&&!noMotion)M.gazeTime=(M.gazeTime||0)+step*N('gaze.motionSpeed');if(Math.floor(M.time)!==M.lastSync){M.lastSync=Math.floor(M.time);syncVideos();}},
     draw,
     highlight(ctx,target,sub,H1){
       if(target==='binaryOrbit'){
@@ -2099,7 +2101,7 @@
         if(d.type==='logo'||d.type==='brand'){K.setVal('home.'+d.type+'X',x);K.setVal('home.'+d.type+'Y',y);return;}
         if(d.type==='label'){K.setVal('object.'+d.id+'.labelX',clamp(d.lx+p.x-d.sx,-180,180));K.setVal('object.'+d.id+'.labelGap',clamp(d.ly+p.y-d.sy,-160,160));return;}
         if(d.type==='dock'){K.setVal('dock.'+d.key+'.x',x);K.setVal('dock.'+d.key+'.offsetY',clamp(p.y+d.dy-(K.H-N('dock.y')),-500,150));return;}
-        if(d.type==='moon'){if(N('binary.preset')!=='independent'){K.setVal('binary.centerX',clamp(d.bx+(p.x-d.sx)/K.W,-.5,.5));K.setVal('binary.centerY',clamp(d.by+(p.y-d.sy)/K.H,-.3,.3));return;}K.setVal(d.k+'x',clamp(d.cx+(p.x-d.sx)/K.W,-.2,1.2));K.setVal(d.k+'y',clamp(d.cy+(p.y-d.sy)/K.H,-.2,.9));return;}
+        if(d.type==='moon'){if(pairActive()){K.setVal('binary.centerX',clamp(d.bx+(p.x-d.sx)/K.W,-.5,.5));K.setVal('binary.centerY',clamp(d.by+(p.y-d.sy)/K.H,-.3,.3));return;}K.setVal(d.k+'x',clamp(d.cx+(p.x-d.sx)/K.W,-.2,1.2));K.setVal(d.k+'y',clamp(d.cy+(p.y-d.sy)/K.H,-.2,.9));return;}
         if(d.type==='star'){if(N('clock.solarPath'))K.setVal('clock.solarPath',false);K.setVal('light.x',x);K.setVal(brightHome()?'home.starY':'light.y',y);return;}
         if(brightHome()){K.setVal('object.'+d.id+'.x',x);K.setVal('object.'+d.id+'.y',y);}else{const q=inverse({x:p.x+d.dx,y:p.y+d.dy});K.setVal('node.'+d.id+'.x',q.x);K.setVal('node.'+d.id+'.z',q.z);}
       },
