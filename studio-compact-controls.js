@@ -18,6 +18,11 @@
   const fields=groups=>Object.fromEntries(Object.entries(groups).flatMap(([title,keys])=>keys.split(' ').map(key=>[key,title])));
   const objectModules=fields({
     'Object & placement':'on x y size rot',
+    'Icon tone & opacity':'surfaceBrightness surfaceContrast surfaceSaturation surfaceOpacity',
+    'Icon tint':'surfaceTint surfaceTintAmount',
+    'Symbol source':'symbolMode symbolText symbolPick symbolImage',
+    'Symbol placement':'symbolX symbolY symbolSize symbolAngle',
+    'Carving finish':'symbolLook symbolDepth symbolColor symbolOpacity',
     'Text & visibility':'labelText labelOn',
     'Lettering placement':'labelX labelGap labelScale labelWidth',
     'Font & weight':'labelFamily labelWeight',
@@ -98,6 +103,8 @@
     'Physical scene illumination':'cycle.dustLight cycle.nightDustVisibility cycle.objectLight cycle.objectDarkness',
     'Day gas hue':'cycle.dayGasColor cycle.dayGasHue',
     'Night gas hue':'cycle.nightGasColor cycle.nightGasHue cycle.moonTint cycle.offscreenStarLight',
+    'Inspect the offscreen return':'preview.shadowSet preview.shadowMid preview.shadowRise preview.shadowResume preview.shadowReturn',
+    'Overnight icon visibility':'cycle.iconShadowFloor',
     'Offscreen star shadows':'cycle.offscreenShadows cycle.shadowFalloff cycle.offscreenShadowSoftness cycle.offscreenShadowLength cycle.solarDepth',
 
     'Page atmosphere':'home.style home.illumination home.dustHeight home.dustCenter',

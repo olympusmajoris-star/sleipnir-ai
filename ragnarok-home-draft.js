@@ -130,24 +130,35 @@
   }
   function drawPageDebris(ctx,W,H,front){
     if(!brightHome()||!N('pageDebris.on'))return;const b=pageDebrisBounds(W,H);if(b.h<1)return;
-    ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip();for(const p of pageDebrisParticles(W,H,front))navFragment(ctx,p.art,p.x,p.y,p.size,p.angle,p.opacity);ctx.restore();
+    const particles=pageDebrisParticles(W,H,front);
+    M.g[front?'frontPageDebris':'backPageDebris']=particles;
+    ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip();for(const p of particles)navFragment(ctx,p.art,p.x,p.y,p.size,p.angle,p.opacity);ctx.restore();
   }
   function localDebris(ctx,k,positions,x,y,span,t,front){
     if(!N(k+'on'))return;
     const lo=N(k+'min'),hi=Math.max(lo,N(k+'max')),speed=N(k+'speed'),depth=N(k+'depth'),opacity=N(k+'opacity'),dir=Number(N(k+'direction')),field=N(k+'spread'),spin=N(k+'spin'),seed=k.startsWith('gaze')?80:20;
+    const group=k.startsWith('gaze')?'Hamdils Gaze':'Bottom navigation';
+    const targets=M.g.localDebris;
+    const paintFragment=(id,fx,fy,size,angle,alpha)=>{
+      navFragment(ctx,id,fx,fy,size,angle,alpha);
+      if(!targets||alpha<=.035)return;
+      const g=group==='Hamdils Gaze'&&M.g.search;
+      const ca=g?Math.cos(g.angle):1,sa=g?Math.sin(g.angle):0;
+      targets.push({x:(g?g.x:0)+fx*ca-fy*sa,y:(g?g.y:0)+fx*sa+fy*ca,size,opacity:alpha,front,group});
+    };
     y+=N(k+'y');span=Math.max(20,span);
     for(let i=0;i<Math.round(N(k+'count'));i++){
       const j=i+seed,z=navSeed(j+6);if((z>.65)!==front)continue;
       const travel=speed*(1-depth*.8+depth*z*1.7),f=((navSeed(j+91)*span+t*travel*dir)%span+span)%span;
       // Fade at the ends of the local field so fragments never pop into view.
       const edge=Math.min(1,f/Math.max(1,span*.12),(span-f)/Math.max(1,span*.12));
-      navFragment(ctx,j,x-span/2+f,y+(navSeed(j+70)-.5)*field,lo+(hi-lo)*z,t*spin*(navSeed(j+81)-.5)+j,opacity*(.35+.65*z)*edge);
+      paintFragment(j,x-span/2+f,y+(navSeed(j+70)-.5)*field,lo+(hi-lo)*z,t*spin*(navSeed(j+81)-.5)+j,opacity*(.35+.65*z)*edge);
     }
     for(const [i,p] of positions.entries()){
       const n=Math.round(N(k+'orbit')),r=N(k+'orbitRadius'),orbitSpeed=N(k+'orbitSpeed');
       for(let j=0;j<n;j++){
         const a=t*orbitSpeed+j*2.399+i*1.7,z=Math.sin(a);if((z>0)!==front)continue;
-        navFragment(ctx,j+i+seed,p.x+Math.cos(a)*r,p.y+Math.sin(a)*r*N(k+'orbitTilt'),(lo+(hi-lo)*.38)*(.8+z*.2),a*spin*.35,opacity*(.5+z*.15));
+        paintFragment(j+i+seed,p.x+Math.cos(a)*r,p.y+Math.sin(a)*r*N(k+'orbitTilt'),(lo+(hi-lo)*.38)*(.8+z*.2),a*spin*.35,opacity*(.5+z*.15));
       }
     }
   }
@@ -276,7 +287,7 @@
     }
     q.putImageData(base,0,0);tileRockCache[id]={key,canvas:c};return c;
   }
-  function cleanObject(id){
+  function categoryArtwork(id){
     const material=categoryMaterial();if(material==='debrisTiles')return tileRock(id);
     if(material==='originalTiles'||material==='glassTiles'||!remnantCrops[id]){
       const glass=material==='glassTiles',i=originalTileArt[id];if(!i?.naturalWidth||!i.naturalHeight)return null;
@@ -308,6 +319,95 @@
       const a=d.data[j];d.data[j]=Math.round(clamp((a-145)/100,0,1)*255);
     }
     q.putImageData(d,0,0);return objectClean[key]=c;
+  }
+  // Built-in commerce cutouts use the same surface for the icon and its
+  // projected shadow. Keep only the latest processed artwork per icon.
+  const iconSurfaces = new Map();
+  const iconSymbolImages = new Map();
+  let iconGallery, componentSymbolsRequested = false;
+  function iconSymbolRenderer() {
+    if (!window.StudioSymbols && K.componentInstance && !componentSymbolsRequested) {
+      componentSymbolsRequested = true;
+      const script=document.createElement('script');
+      script.src='studio-symbols.js?v=symbols-1203b';
+      document.head.append(script);
+    }
+    return window.StudioSymbols;
+  }
+  function iconArtURL(source) {
+    if (!source) return '';
+    try {
+      const url=new URL(source,location.href);
+      return ['https:','http:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
+    } catch { return ''; }
+  }
+  function chooseIconSymbol(id) {
+    const media = window.SharedStudioMedia, cfg = window.StudioTransferConfig;
+    if (!media?.create || !cfg) { K.status?.('The artwork gallery is loading. Try again in a moment.'); return; }
+    iconGallery ||= media.create({url:cfg.url, headers:extra=>({
+      apikey:cfg.key, Authorization:'Bearer '+(window.StudioJobs?.current?.()?.access_token || cfg.key), ...extra
+    })});
+    iconGallery.open({accept:'image/*', onSelect:asset=>{
+      if (K.cur !== sc || K.componentInstance || !asset?.url || asset.kind !== 'image') return;
+      const url = media.safeURL(asset.url);
+      if (!url) return;
+      K.setVal('object.'+id+'.symbolImage',url);
+      K.setVal('object.'+id+'.symbolMode','image');
+      K.commit();
+    }});
+  }
+  function symbolImageForIcon(id, src) {
+    if (!src) return null;
+    const url = iconArtURL(src);
+    if (!url) return null;
+    let entry = iconSymbolImages.get(id);
+    if (entry?.url !== url) {
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.src = url;
+      entry = {url,image};
+      iconSymbolImages.set(id,entry);
+    }
+    return entry.image.complete && entry.image.naturalWidth ? entry.image : null;
+  }
+  function cleanObject(id) {
+    const original = categoryArtwork(id);
+    if (!original) return null;
+    const key = 'object.'+id+'.';
+    const brightness=N(key+'surfaceBrightness')??1, contrast=N(key+'surfaceContrast')??1;
+    const saturation=N(key+'surfaceSaturation')??1, opacity=N(key+'surfaceOpacity')??1;
+    const tintAmount=N(key+'surfaceTintAmount')??0, tint=N(key+'surfaceTint');
+    const mode=N(key+'symbolMode')||'off';
+    if (brightness===1 && contrast===1 && saturation===1 && opacity===1 && !tintAmount && mode==='off') return original;
+
+    const symbols=mode==='off'?null:iconSymbolRenderer();
+    const source=N(key+'symbolImage')||'', image=mode==='image'?symbolImageForIcon(id,source):null;
+    const mark = mode==='off' ? null : {
+      id:'attached',kind:mode,src:source,text:N(key+'symbolText'),look:N(key+'symbolLook'),
+      relief:N(key+'symbolDepth'),color:N(key+'symbolColor'),opacity:N(key+'symbolOpacity'),
+      x:N(key+'symbolX'),y:N(key+'symbolY'),width:N(key+'symbolSize'),height:N(key+'symbolSize'),
+      rotation:N(key+'symbolAngle')
+    };
+    const settings=JSON.stringify([brightness,contrast,saturation,opacity,tintAmount,tint,mark,!!image,!!symbols]);
+    const previous=iconSurfaces.get(id);
+    if (previous?.original===original && previous.settings===settings) return previous.canvas;
+    const canvas=previous?.canvas || makeCanvas(original.width,original.height);
+    if(canvas.width!==original.width)canvas.width=original.width;
+    if(canvas.height!==original.height)canvas.height=original.height;
+    const q=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+    q.save();
+    q.clearRect(0,0,w,h);
+    q.globalAlpha=opacity;
+    q.filter='brightness('+brightness+') contrast('+contrast+') saturate('+saturation+')';
+    q.drawImage(original,0,0);
+    q.filter='none';q.globalAlpha=1;
+    // Pigment and carving stay inside the cutout, including hollow spaces.
+    q.globalCompositeOperation='source-atop';
+    if(tintAmount>0){q.globalAlpha=tintAmount;q.fillStyle=tint;q.fillRect(0,0,w,h);q.globalAlpha=1;}
+    if(mark && symbols)symbols.draw(q,[mark],w,h,()=>image);
+    q.restore();
+    iconSurfaces.set(id,{original,settings,canvas});
+    return canvas;
   }
   const dock=[['home','Asgard'],['swap','Birka'],['track','Track'],['messages','Raven']];
   const num=(d,g,s,t,key,label,value,min,max,step=.01,unit='')=>d(g,s,t,key,label,'num',value,{min,max,step,unit});
@@ -406,6 +506,8 @@
     if(brightHome()&&isStar()&&N('clock.solarPath')){
       const pos=virtualSun(W,H,clockHours());Object.assign(p,pos);
       p.day=intersectsSky(W,H,p,sunMargin(W)-4);
+      const daylight=timeWindow(clockHours(),N('clock.sunrise'),N('clock.sunset'),N('cycle.twilight')).weight;
+      Object.assign(p,starShadowState(W,H,p,daylight,daylight*N('cycle.sunPower')));
     }
     return p;
   }
@@ -457,9 +559,21 @@
     return {...p,z:W*N('cycle.solarDepth')*Math.sin(a)};
   }
   function starDistanceFalloff(W,H,sun){const d=Math.hypot(sun.x-W/2,sun.y-H/2,sun.z||0)/Math.max(1,W);return 1/(1+N('cycle.shadowFalloff')*d*d);}
+  const defaultOffscreenShadowStrength = .34;
   function starShadowState(W,H,projected,day,sunPower){
-    const residual=(1-day)*N('cycle.offscreenShadows')*starDistanceFalloff(W,H,projected);
-    return {...projected,id:'sun',power:sunPower+residual,shadow:1,shadowSoftnessScale:1+(1-day)*(N('cycle.offscreenShadowSoftness')-1),shadowLengthScale:1+(1-day)*(N('cycle.offscreenShadowLength')-1)};
+    const night = 1 - day;
+    const offscreen = N('cycle.offscreenShadows');
+    const residual = night * offscreen * starDistanceFalloff(W,H,projected);
+    const power = sunPower + residual;
+    const normalStrength = Math.sqrt(clamp(power,0,1));
+    // The far-return setting is a fraction of the daytime silhouette. Turning
+    // the shared offscreen source down also fades its floor smoothly to zero.
+    const sourceScale = Math.min(1, offscreen / defaultOffscreenShadowStrength);
+    const floor = night * sourceScale * N('cycle.iconShadowFloor');
+    const iconStrength = normalStrength + (1 - normalStrength) * floor;
+    return {...projected, id:'sun', power, shadow:1, iconStrength, night,
+      shadowSoftnessScale:1 + night * (N('cycle.offscreenShadowSoftness') - 1),
+      shadowLengthScale:1 + night * (N('cycle.offscreenShadowLength') - 1)};
   }
   function updateStarLitMoon(m,W,H,sun,absolute){
     const k=m.k;
@@ -548,6 +662,21 @@
   function previewEverythingStart(){
     previewDayStart();M.previewControl.sceneRate=Math.max(1,N('preview.sceneRate'));M.motionFrame=null;updateSkyReadout(true);syncVideos();
     K.status?.('Full-scene preview: accelerated day and every enabled moving object. Your saved speeds remain unchanged.');
+  }
+  function previewOffscreenShadows(hour){
+    previewDayStart();
+    M.previewControl.hour = wrap(hour);
+    M.previewControl.paused = true;
+    updateSkyReadout(true);
+    K.status?.('Star held at the selected time. Resume the day to watch the shadows travel.');
+  }
+  function openLinkedShadowPreview(){
+    if(M.linkedShadowChecked)return;
+    M.linkedShadowChecked=true;
+    const params=new URLSearchParams(window.location?.search||'');
+    if(params.get('nav')!=='sleipnir/home/icon-shadows'||params.get('shadowPreview')!=='midnight')return;
+    const sunset=N('clock.sunset'),sunrise=N('clock.sunrise');
+    previewOffscreenShadows(sunset+wrap(sunrise-sunset)/2);
   }
   function openCrackControls(i){M.inspectMoonSurfaces=false;K.openSectionOf(sc,'Light source','Moon '+i+' · Crack glow');updateSkyReadout(true);}
   function previewCracks(i){
@@ -784,10 +913,18 @@
     ctx.save();ctx.beginPath();ctx.arc(m.x,m.y,size*.5,0,tau);ctx.clip();
     // Real emissive bloom, then colored core. Source-over core remains visible
     // on a bright white moon, unlike screen blending which becomes invisible.
-    ctx.globalCompositeOperation='screen';ctx.globalAlpha=visibility*alpha*clamp(N(k+'crackSurfaceGlow')*.85,0,1);
-    ctx.shadowColor=N(k+'crackColor');ctx.shadowBlur=spread*(1.5+Math.sqrt(power))*1.5;
-    for(let pass=0;pass<Math.max(1,Math.ceil(power/2));pass++)ctx.drawImage(c,x,y,size,size);
-    ctx.shadowBlur=0;ctx.globalCompositeOperation='source-over';ctx.globalAlpha=visibility*alpha;
+    const spill=clamp(N(k+'crackSurfaceGlow')*.85,0,1);
+    if(spill>0){
+      ctx.save();
+      ctx.globalCompositeOperation='screen';
+      ctx.globalAlpha=visibility*alpha*spill;
+      ctx.shadowColor=N(k+'crackColor');
+      ctx.shadowBlur=spread*(1.5+Math.sqrt(power))*1.5;
+      for(let pass=0;pass<Math.max(1,Math.ceil(power/2));pass++)ctx.drawImage(c,x,y,size,size);
+      ctx.restore();
+    }
+    ctx.shadowColor='transparent';ctx.shadowBlur=0;
+    ctx.globalCompositeOperation='source-over';ctx.globalAlpha=visibility*alpha;
     if(thick>.05){for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){ctx.globalAlpha=visibility*alpha*.55;ctx.drawImage(c,x+dx*thick*.5,y+dy*thick*.5,size,size);}}
     ctx.globalAlpha=visibility*alpha;
     for(let pass=0;pass<Math.max(1,Math.ceil(power/2));pass++)ctx.drawImage(c,x,y,size,size);
@@ -1506,8 +1643,14 @@
         ctx.rotate(angle);
         const w=size,h=size;
         const shadowSource=M.lighting?.enabled?M.lighting.shadowSun:L,dx=p.x-shadowSource.x,dy=p.y-shadowSource.y,dist=Math.max(1,Math.hypot(dx,dy));
-        ctx.shadowColor='rgba(35,22,14,'+N('home.objectShadow')*clamp(shadowSource.power??1,0,1)+')';
-        ctx.shadowBlur=7*(shadowSource.shadowSoftnessScale??1);ctx.shadowOffsetX=6*dx/dist;ctx.shadowOffsetY=6*dy/dist;
+        const contactPower=shadowSource.iconStrength??clamp(shadowSource.power??1,0,1);
+        const casts=N('shadow.on')&&N('home.remnantShadows')&&N(k+'castOn');
+        ctx.shadowColor=holoRGBA('#23160e',casts?N('home.objectShadow')*contactPower:0);
+        // The shadow stays attached to the cutout even when the far end of
+        // the projection is soft. Contact and projection follow the same ray.
+        ctx.shadowBlur=7;
+        ctx.shadowOffsetX=6*dx/dist;
+        ctx.shadowOffsetY=6*dy/dist;
         shadeHomeIcon(ctx,im,p,w,angle);ctx.restore();
       }
       if(N('nodes.labels')&&N(k+'labelOn')){
@@ -1554,7 +1697,7 @@
   // This shadow lives on the background, not the foreground or the text layer.
   const gazeShadowMask=makeCanvas(256,256),gazeShadowBeam=makeCanvas(160,352);
   function drawGazeShadow(ctx,L,W,H){
-    if(!brightHome()||!isStar()||L.day===false||!N('dust.on')||!N('shadow.on')||!N('gaze.shadowOn')||!runeMode()||!N('gaze.runeOn')||!runeNav)return;
+    if(!brightHome()||!isStar()||!N('dust.on')||!N('shadow.on')||!N('gaze.shadowOn')||!runeMode()||!N('gaze.runeOn')||!runeNav)return;
     const g=searchGeometry(L,W,H),p=runeLayout();if(!g)return;
     const asset=carvedAsset(N('gaze.runeSymbol')==='sketch'?'gazeSketch':'gaze',N('gaze.runeAsset'));
     if(!treeReady()&&!asset?.ready)return;
@@ -1592,7 +1735,7 @@
     if(dist<4||!N(k+'castOn'))return null;
     // In low light retain perceptible projected silhouettes; zero solar
     // shadow power is still zero, and noon retains the authored strength.
-    const strength=Math.sqrt(clamp((L.power??1)*(L.shadow??1),0,1));
+    const strength=L.iconStrength??Math.sqrt(clamp((L.power??1)*(L.shadow??1),0,1));
     return {P,angle:Math.atan2(dy,dx)+N('gaze.shadowAngle')*Math.PI/180+N(k+'castAngle')*Math.PI/180,
       len:size*N('gaze.shadowLength')*(.8+dist/W*.45)*N(k+'castLength')*(L.shadowLengthScale??1),
       width:size*N('gaze.shadowWidth')*N(k+'castWidth'),
@@ -1601,7 +1744,7 @@
   }
   function drawRemnantShadows(ctx,L,W,H){
     // Every actual icon cutout casts a shadow, independent of artwork style.
-    if(!brightHome()||!isStar()||L.day===false||!N('dust.on')||!N('shadow.on')||!N('home.remnantShadows'))return;
+    if(!brightHome()||!isStar()||!N('shadow.on')||!N('home.remnantShadows'))return;
     for(const a of activeCategories()){
       const k='object.'+a.id+'.',projection=categoryShadowProjection(a,L,W,H);if(!projection||projection.opacity<=0)continue;
       const im=cleanObject(a.id);if(!im)continue;
@@ -1701,7 +1844,10 @@
       ctx.font=N('gaze.titleWeight')+' '+font+'px '+family;ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillStyle=M.lighting?.enabled?mixColor(N('gaze.titleColor'),'#e4edff',1-M.lighting.day):N('gaze.titleColor');ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=N('gaze.titleShadow');
       const p=runeLayout();
-      ctx.fillText(N('gaze.title'),N('gaze.titleX')+(runeMode()?p.x:0),runeMode()?p.labelY:N('gaze.titleY'));ctx.restore();return;
+      const tx=N('gaze.titleX')+(runeMode()?p.x:0),ty=runeMode()?p.labelY:N('gaze.titleY');
+      ctx.fillText(N('gaze.title'),tx,ty);
+      M.g.gazeLabel={x:tx,y:ty,w:ctx.measureText(N('gaze.title')).width,h:font*1.2};
+      ctx.restore();return;
     }
     const q=searchBuffer.getContext('2d'),bw=searchBuffer.width,bh=searchBuffer.height;
     q.clearRect(0,0,bw,bh);
@@ -1842,21 +1988,23 @@
         for(const field of ['intensity','spread','recolor','color'])S.cracks[field]=N(k+'cracks.'+field);
         paintCarved(ctx,carvedAsset(key,N(k+'asset')),S,x,yy,sz,t,N(k+'opacity'),N(k+'layer'));
       }
-      if(labels){ctx.save();ctx.font='600 '+N('dock.font')+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=N(k+'labelColor');ctx.shadowColor='#000';ctx.shadowBlur=3;ctx.fillText(N(k+'label'),x+N(k+'labelX'),yy+sz*.45+N(k+'labelGap'));ctx.restore();}
+      if(labels){ctx.save();ctx.font='600 '+N('dock.font')+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=N(k+'labelColor');ctx.shadowColor='#000';ctx.shadowBlur=3;const labelX=x+N(k+'labelX'),labelY=yy+sz*.45+N(k+'labelGap');
+        ctx.fillText(N(k+'label'),labelX,labelY);
+        p.labelBox={x:labelX,y:labelY+N('dock.font')*.55,w:ctx.measureText(N(k+'label')).width,h:N('dock.font')*1.1};ctx.restore();}
     }
     localDebris(ctx,'dock.debris.',M.g.dock,W/2,y,W+60,t,true);
     ctx.restore();
   }
   function draw(ctx,now,studio){
     const W=K.W,H=K.H,C=celestialState(W,H);M.lighting=C;
-    const sun=C.enabled?C.sun:starPosition(W,H),L=C.enabled?C.strongest:sun,sources=C.enabled?[C.shadowSun]:[L];M.g={hole:null,nodes:[],dock:[],moons:C.moons};
+    const sun=C.enabled?C.sun:starPosition(W,H),L=C.enabled?C.strongest:sun,sources=C.enabled?[C.shadowSun]:[L];M.g={hole:null,nodes:[],dock:[],moons:C.moons,localDebris:studio?[]:null};
     if(C.enabled&&brightHome())drawUnifiedAtmosphere(ctx,W,H,C,now);else{drawSky(ctx,W,H,false,now);drawPlane(ctx,W,H,L);}
     drawSpaceFade(ctx,W,H,now);
     // Project onto the final atmospheric background. The taper must not
     // paint over the moving shadows from the lower rows of commerce icons.
     for(const S of sources){drawGazeShadow(ctx,S,W,H);drawRemnantShadows(ctx,S,W,H);}
     const orbits=(!C.enabled||C.day>.002)?orbitBodies(sun,W,H):[];if(C.enabled)for(const o of orbits)o.alpha*=C.day;M.g.orbits=orbits;
-    const objects=makeObjects(M.time);
+    const objects=makeObjects(M.time);M.g.fragments=objects;
     ctx.save();if(brightHome()&&N('pageDebris.protectHeader')){ctx.beginPath();ctx.rect(0,debrisTop(H),W,H-debrisTop(H));ctx.clip();}
     for(const o of objects)if(o.z<0)for(const S of sources)shadow(ctx,o.p,S,o.size,o.alpha*.72);
     for(const o of objects)if(o.z<0)drawRock(ctx,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);ctx.restore();
@@ -1965,11 +2113,22 @@
       d('Light source',lt,'clock','cycle.nightGasColor','Night gas & dust hue','color','#637fc2');
       num(d,'Light source',lt,'clock','cycle.nightGasHue','Night hue strength',.92,0,1,.01);
       num(d,'Light source',lt,'clock','cycle.offscreenStarLight','Faint star illumination offscreen',.16,0,1,.01);
-      num(d,'Light source',lt,'clock','cycle.offscreenShadows','Offscreen star shadow strength',.34,0,1,.01);
-      num(d,'Light source',lt,'clock','cycle.shadowFalloff','Distance fade of star shadows',.85,0,4,.02);
-      num(d,'Light source',lt,'clock','cycle.offscreenShadowSoftness','Offscreen shadow softness',2.4,1,6,.05,'×');
-      num(d,'Light source',lt,'clock','cycle.offscreenShadowLength','Offscreen shadow length',1.35,.25,3,.02,'×');
-      num(d,'Light source',lt,'clock','cycle.solarDepth','Star orbital depth behind screen',.9,0,3,.02,'× page width');
+      for(const section of [lt,'Icon shadows']){
+        num(d,'Light source',section,'clock','cycle.offscreenShadows','Offscreen star shadow strength',defaultOffscreenShadowStrength,0,1,.01);
+        num(d,'Light source',section,'clock','cycle.shadowFalloff','Distance fade of star shadows',.85,0,4,.02);
+        num(d,'Light source',section,'clock','cycle.offscreenShadowSoftness','Offscreen shadow softness',2.4,1,6,.05,'×');
+        num(d,'Light source',section,'clock','cycle.offscreenShadowLength','Offscreen shadow length',1.35,.25,3,.02,'×');
+        num(d,'Light source',section,'clock','cycle.solarDepth','Star orbital depth behind screen',.9,0,3,.02,'× page width');
+      }
+      const iconShadows='Icon shadows';
+      d('Light source',iconShadows,'clock','home.remnantShadows','Category objects cast star-lit shadows','bool',true);
+      d('Light source',iconShadows,'clock','shadow.on','Projected shadows','bool',true);
+      num(d,'Light source',iconShadows,'clock','cycle.iconShadowFloor','Minimum overnight icon shadow',.57,0,1,.01,'× daylight');
+      d('Light source',iconShadows,'clock','preview.shadowSet','After sunset','action',null,{onclick:()=>previewOffscreenShadows(N('clock.sunset')+1)});
+      d('Light source',iconShadows,'clock','preview.shadowMid','Middle of the night','action',null,{onclick:()=>previewOffscreenShadows(N('clock.sunset')+wrap(N('clock.sunrise')-N('clock.sunset'))/2)});
+      d('Light source',iconShadows,'clock','preview.shadowRise','Before sunrise','action',null,{onclick:()=>previewOffscreenShadows(N('clock.sunrise')-2)});
+      d('Light source',iconShadows,'clock','preview.shadowResume','Resume shadow travel','action',null,{onclick:()=>{if(M.previewControl?.paused)previewPause();else if(!M.previewControl)previewDayStart();}});
+      d('Light source',iconShadows,'clock','preview.shadowReturn','Return to saved time','action',null,{onclick:previewReturn});
       num(d,'Light source',lt,'clock','cycle.objectLight','Directional illumination on icons and rocks',.58,0,2,.02,'×');
       num(d,'Light source',lt,'clock','cycle.objectDarkness','Night-side object darkness',.25,0,.85,.01);
       const binary='Two-moon orbit presets';
@@ -2306,6 +2465,25 @@
         num(d,'Commerce',sec,tar,k+'y','Vertical position',a.y,.02,.98);
         num(d,'Commerce',sec,tar,k+'size','Object size',a.size,38,200,1,'px');
         num(d,'Commerce',sec,tar,k+'rot','Object rotation',0,-180,180,1,'°');
+        const surface=a.label+' · Icon surface',symbol=a.label+' · Symbol & carving';
+        num(d,'Commerce',surface,tar,k+'surfaceBrightness','Icon brightness',1,0,3,.01,'×');
+        num(d,'Commerce',surface,tar,k+'surfaceContrast','Icon contrast',1,0,3,.01,'×');
+        num(d,'Commerce',surface,tar,k+'surfaceSaturation','Icon saturation',1,0,3,.01,'×');
+        d('Commerce',surface,tar,k+'surfaceTint','Icon tint color','color','#ffffff');
+        num(d,'Commerce',surface,tar,k+'surfaceTintAmount','Icon tint strength',0,0,1,.01);
+        num(d,'Commerce',surface,tar,k+'surfaceOpacity','Icon opacity',1,0,1,.01);
+        d('Commerce',symbol,tar,k+'symbolMode','Surface symbol','select','off',{opts:[['off','Off'],['text','Text or rune'],['image','Gallery image']]});
+        d('Commerce',symbol,tar,k+'symbolText','Text or rune','text','ᚱ');
+        d('Commerce',symbol,tar,k+'symbolPick','Choose symbol from gallery','action',null,{onclick:()=>chooseIconSymbol(a.id)});
+        d('Commerce',symbol,tar,k+'symbolImage','Symbol image URL','text','');
+        num(d,'Commerce',symbol,tar,k+'symbolX','Symbol horizontal position',50,0,100,.5,'%');
+        num(d,'Commerce',symbol,tar,k+'symbolY','Symbol vertical position',50,0,100,.5,'%');
+        num(d,'Commerce',symbol,tar,k+'symbolSize','Symbol size',30,1,150,1,'%');
+        num(d,'Commerce',symbol,tar,k+'symbolAngle','Symbol rotation',0,-180,180,1,'°');
+        d('Commerce',symbol,tar,k+'symbolLook','Symbol finish','select','carved',{opts:[['flat','Flat'],['carved','Carved'],['raised','Raised']]});
+        num(d,'Commerce',symbol,tar,k+'symbolDepth','Carving or relief strength',.50,0,1,.01);
+        d('Commerce',symbol,tar,k+'symbolColor','Text or rune color','color','#ead6ac');
+        num(d,'Commerce',symbol,tar,k+'symbolOpacity','Symbol opacity',1,0,1,.01);
         const lettering=a.label+' · Lettering';
         d('Commerce',lettering,tar,k+'labelText','Text under icon','text',a.label);
         d('Commerce',lettering,tar,k+'labelOn','Show this label','bool',true);
@@ -2449,7 +2627,7 @@
       if(sc.P['object.picscan.labelText']==='PicScan')sc.P['object.picscan.labelText']='Odin ID';
       if(sc.P['object.virtualshop.labelText']==='Virtual Shop')sc.P['object.virtualshop.labelText']='Live Shop';
     },
-    onShow(){M.motionFrame=null;if(M.previewClock==null)M.previewClock=N('clock.hour');if(M.innerPreviewClock==null)M.innerPreviewClock=N('clock.hour');updateSkyReadout(true);M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
+    onShow(){M.motionFrame=null;openLinkedShadowPreview();if(M.previewClock==null)M.previewClock=N('clock.hour');if(M.innerPreviewClock==null)M.innerPreviewClock=N('clock.hour');updateSkyReadout(true);M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
     onSet(k,v){if(/^moon[12]\.crack(Power|On)$/.test(k))M.crackPreview=null;
       if(k==='binary.preset'&&M.previewControl)M.previewControl.example=false;
@@ -2514,16 +2692,58 @@
       return sq(K.W/2,K.H*.42,K.W);
     },
     pick(p){
-      if(hitSearch(p))return runeMode()?['Hamdils Gaze','Carving']:['Light source','Search'];
-      if(hitBox(p,M.g.logo))return ['Camera','Brand logo'];if(hitBox(p,M.g.brand))return ['Camera','Homepage layout'];
-      const lab=findLabel(p);if(lab)return ['Commerce',lab.a.label+' · Lettering'];const dockItem=findDock(p);if(dockItem)return ['Bottom navigation',dockItem.label];
-      const a=findNode(p);if(a)return ['Commerce',a.a.label+(brightHome()?' · 3D object':'')];
-      const m=M.g.moons?.find(m=>m.visibility>.05&&Math.hypot(p.x-m.x,p.y-m.y)<m.size*.58);if(m)return ['Light source','Moon '+m.i+' · Surface & axis'];
-      const g=M.g.hole;if(g&&Math.abs(p.x-g.x)<g.w*.5&&Math.abs(p.y-g.y)<g.h*.5)return ['Light source',isStar()?'Source':'Black hole'];
-      if(p.y>K.H-N('dock.y')-N('dock.size')/2)return ['Bottom navigation','Dock'];
-      return ['Camera','Perspective'];
+      const near=(point,radius)=>Math.hypot(p.x-point.x,p.y-point.y)<=radius;
+      const particleAt=items=>items?.findLast(item=>item.opacity>.035 && near(item,Math.max(1.5,item.size*.52)));
+      if(particleAt(M.g.frontPageDebris))return ['Fragments','Page debris flow'];
+      const local=group=>particleAt(M.g.localDebris?.filter(v=>v.group===group&&v.front));
+      if(local('Bottom navigation'))return ['Bottom navigation','Passing & orbiting debris'];
+      const dockItem=findDock(p)||(M.g.dock||[]).find(v=>hitBox(p,v.labelBox));
+      if(dockItem)return ['Bottom navigation',dockItem.label];
+      const localBehind=group=>particleAt(M.g.localDebris?.filter(v=>v.group===group&&!v.front));
+      if(localBehind('Bottom navigation'))return ['Bottom navigation','Passing & orbiting debris'];
+      if(local('Hamdils Gaze'))return ['Hamdils Gaze','Debris'];
+      const gaze=M.g.search;
+      if(gaze&&M.g.gazeLabel){
+        const dx=p.x-gaze.x,dy=p.y-gaze.y,ca=Math.cos(gaze.angle),sa=Math.sin(gaze.angle);
+        if(hitBox({x:dx*ca+dy*sa,y:dy*ca-dx*sa},M.g.gazeLabel))return ['Hamdils Gaze','Lettering'];
+      }
+      if(hitSearch(p))return runeMode()?['Hamdils Gaze','Rock']:['Light source','Search'];
+      if(localBehind('Hamdils Gaze'))return ['Hamdils Gaze','Debris'];
+      const label=findLabel(p);
+      if(label)return ['Commerce',label.a.label+' · Lettering'];
+      const icon=findNode(p);
+      if(icon)return ['Commerce',icon.a.label+(brightHome()?' · 3D object':'')];
+      if(hitBox(p,M.g.logo))return ['Camera','Brand logo'];
+      if(hitBox(p,M.g.brand))return ['Camera','Homepage layout','title'];
+      if(particleAt(M.g.backPageDebris))return ['Fragments','Page debris flow'];
+      const fragmentAt=front=>M.g.fragments?.findLast(o=>(o.z>=0)===front && o.alpha>.035 && near(o.p,Math.max(1.5,o.size*.5)) &&
+        (!brightHome()||!N('pageDebris.protectHeader')||p.y>=debrisTop(K.H)));
+      const fragmentTopic=o=>['Fragments',o.kind==='large'?'Giant ruins':'Small debris'];
+      const frontFragment=fragmentAt(true);
+      if(frontFragment)return fragmentTopic(frontFragment);
+      const orbitAt=front=>M.g.orbits?.findLast(o=>(o.depth>0)===front && o.alpha>.035 && near(o.p,Math.max(1.5,o.size*.5)));
+      const orbitTopic=o=>{
+        if(o.trail)return ['Light source','Orbital debris'];
+        if(o.id==='inner')return ['Light source','Inner · minute remnant'];
+        return ['Light source','Ring chunk '+(Number(o.id.split('-')[1])+1)];
+      };
+      const frontOrbit=orbitAt(true);
+      if(frontOrbit)return orbitTopic(frontOrbit);
+      const moons=(M.g.moons||[]).filter(m=>m.visibility>.05 && near(m,m.size*.5));
+      if(moons.length){
+        const top=moons.sort((a,b)=>(b.depth||0)-(a.depth||0)||b.i-a.i)[0];
+        return ['Light source','Moon '+top.i+' · Surface & axis'];
+      }
+      const star=M.g.hole;
+      if(star&&near(star,star.w*.5))return ['Light source',isStar()?'Source':'Black hole'];
+      const backOrbit=orbitAt(false);
+      if(backOrbit)return orbitTopic(backOrbit);
+      const backFragment=fragmentAt(false);
+      if(backFragment)return fragmentTopic(backFragment);
+      return ['Environment','Deep space'];
     },
     pointer:{
+      cancel(){M.drag=null;},
       down(p){
         syncVideos();const init=(type,g,extra={})=>({type,sx:p.x,sy:p.y,dx:g.x-p.x,dy:g.y-p.y,moved:false,...extra});
         if(hitSearch(p)){M.drag=init('search',M.g.search);return;}

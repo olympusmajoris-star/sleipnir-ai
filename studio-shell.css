@@ -62,3 +62,21 @@
 #work.show-closeup #zoomBox{bottom:3px;right:3px}
 @media(min-width:821px) and (max-width:1100px){#app{grid-template-columns:166px minmax(235px,29vw) minmax(0,1fr)}#workBody.choosing{grid-template-columns:135px minmax(0,1fr)!important}#workActions button{padding:6px 8px}}
 @media(max-width:820px){#apps,#areaBar,#pages,#previewCaption{display:none}#elementBar{padding-top:8px}#stageWrap{padding:0}#work{padding:8px;overflow:hidden;display:flex}#workBody.choosing{display:grid;grid-template-columns:140px minmax(0,1fr)!important}#workBody:not(.choosing){display:block;overflow:auto}#controls{height:auto;overflow:visible}#workActions{padding-top:7px;margin-top:7px}#workActions button{padding:6px 10px}#choiceHint h2{font-size:13px}#choiceHint p{font-size:11px}}
+
+#primaryPins{display:contents}
+#homePreviewBtns[hidden]{display:none}
+#app[data-home-workspace="true"] #homePreviewBtns{display:contents}
+#app[data-home-workspace="true"] #homePreviewBtns button{border-color:#387f6d}
+#app[data-home-workspace="true"] #workHead #workTitle{flex:1 1 145px;width:auto}
+#app[data-home-workspace="true"] #tabs{flex-wrap:wrap;overflow:visible}
+#app[data-home-workspace="true"] #tabs button{padding:6px 9px}
+#app[data-home-workspace="true"] #elementBar{max-height:26vh;overflow:auto}
+#app[data-home-workspace="true"] #bar #pinBtns{display:contents}
+#app[data-home-workspace="true"] #bar button{white-space:normal}
+@media(max-width:820px){#app[data-home-workspace="true"] #elementBar{max-height:16vh}#app[data-home-workspace="true"] #tabs{flex-wrap:nowrap;overflow-x:auto}}
+#pickSlot{display:contents}
+#workBody.home-adjusting.choosing{grid-template-columns:minmax(0,1fr)!important}
+#workBody.home-adjusting.choosing #chips{display:none}
+#workBody.home-adjusting.home-popup-open #chips{position:absolute;display:flex;top:0;left:0;z-index:5;width:min(290px,96%);max-height:100%;box-shadow:0 8px 24px #0008;background:#15232f}
+#workBody.home-adjusting.home-popup-open #choiceHint{visibility:hidden}
+#workBody.home-adjusting #chips .topic-close{margin-left:auto;padding:3px 7px;font-size:11px}

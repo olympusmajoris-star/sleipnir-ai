@@ -15,7 +15,7 @@ const startup = source.slice(source.indexOf('  let want = (location.hash'), sour
 function element(tag = 'div') {
   const classes = new Set();
   const node = {
-    tag, children: [], dataset: {}, attributes: {}, textContent: '',
+    tag, children: [], style: {}, dataset: {}, attributes: {}, textContent: '',
     classList: {
       add: name => classes.add(name),
       toggle(name, value) { if (value) classes.add(name); else classes.delete(name); },
@@ -42,6 +42,19 @@ function screen(id, groups) {
     docId: 'saved-' + id, SPEC, P: Object.freeze({savedValue: 'unchanged'}),
     ui: {group: SPEC[0].group, section: SPEC[0].section, last: {}}, toolbar: []
   };
+}
+
+function actualHomeScreen() {
+  let actual;
+  const context={Image:class {},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,
+    performance:{now:()=>0},fetch:async()=>({ok:false}),
+    document:{createElement:()=>({getContext:()=>({}),style:{},setAttribute(){}})},
+    window:{matchMedia:()=>({matches:false}),StudioKit:{clamp:(n,min,max)=>Math.max(min,Math.min(n,max)),screen(def){
+      const SPEC=[];def.spec((group,section,target,k,label,type,value,opts)=>SPEC.push({group,section,target,k,label,type,def:value,...opts}));
+      actual={...screen(def.id,{'Light source':['Day & night preview']}),SPEC,toolbar:def.toolbar};return actual;
+    }}}
+  };
+  runInContext(readFileSync(join(__dirname,'../ragnarok-home-draft.js'),'utf8'),createContext(context));return actual;
 }
 
 function harness(url = 'https://studio.example/sleipnir-studio-1120.html') {
@@ -85,7 +98,7 @@ function harness(url = 'https://studio.example/sleipnir-studio-1120.html') {
     }])),
     localGet: key => values.get(key),
     localSet: (key, value) => { assert.ok(key.startsWith('navigation.'), 'navigation must not write a saved design'); values.set(key, structuredClone(value)); writes.push(key); },
-    cur: screens['ragnarok-home-draft'], area:null, hover:null, hoverUntil:0, pickMode:false,
+    cur: screens['ragnarok-home-draft'], area:null, hover:null, hoverUntil:0, pickMode:false, activeTarget:()=>null, sectionTarget:()=>null,
     groups: () => [...new Set(context.cur.SPEC.map(spec => spec.group))],
     areaOf: id => id === 'sky' || id === 'dial' ? 'Asgard' : 'Home',
     SHARED_PART: 'Rocks & background', isShared: group => group === 'Background' || group === 'Rock row' || / rock$/.test(group),
@@ -100,7 +113,7 @@ function harness(url = 'https://studio.example/sleipnir-studio-1120.html') {
   });
   runInContext("'use strict';\n" + routing + '\n' + show + '\n' +
     'async function startNavigation(first) {\n' + startup + '\n}\n' +
-    'globalThis.shellTest = {chooseNavigation, chooseComponent, alignNavigation, navigationFromURL, openSection, parts, startNavigation, selection:()=>navSelection};', context);
+    'globalThis.shellTest = {chooseNavigation, chooseComponent, alignNavigation, navigationFromURL, openSection, inspectHomeHit, parts, startNavigation, selection:()=>navSelection};', context);
   const actualShow = K.show;
   K.show = async (id, options) => { calls.push({type:'show', id, options:structuredClone(options)}); return actualShow(id, options); };
   return {context, api:context.shellTest, K, elements, events, calls, history, writes, location,
@@ -212,4 +225,95 @@ test('legacy Home bookmarks open the current draft while explicit originals and 
     await capture.api.startNavigation('ragnarok-home-draft');
     assert.equal(capture.K.cur.id, 'home', flag);
   }
+});
+
+test('the selected orbit has five exact subject tabs, a dismissible #4 chooser and exclusive #5 fields', async()=>{
+  const h=harness();h.K.screens['ragnarok-home-draft']=actualHomeScreen();
+  await choose(h,'sleipnir','home','moon-orbits');
+  const tabLabels=()=>h.elements.get('tabs').children.map(b=>b.textContent);
+  assert.deepEqual(tabLabels(),['Presets','Distance & shape','Speed & direction','Sky path','Preview']);
+  assert.equal(h.elements.get('homePreviewBtns').children.length,0,'global actions live inside the tools menu');
+  const speed=()=>h.elements.get('tabs').children.find(b=>b.textContent==='Speed & direction').click();
+  const choices=()=>h.elements.get('chips').children.filter(b=>b.tag==='button');
+  speed();assert.equal(h.K.cur.ui.homePopup,true);
+  assert.deepEqual(choices().map(x=>x.textContent),['Revolution speed','Direction and starting point']);
+  choices()[0].click();assert.equal(h.K.cur.ui.homePopup,false);assert.equal(h.K.cur.ui.choosing,false);
+  assert.deepEqual(structuredClone(h.K.cur.ui.node.pairs[0][2]),['binary.clock','binary.period','binary.periodHours']);
+  const url=new URL(h.location.href);assert.equal(url.searchParams.get('subject'),'speed-direction');assert.equal(url.searchParams.get('adjust'),'Revolution speed');
+  const fresh=harness(url.href);fresh.K.screens['ragnarok-home-draft']=actualHomeScreen();await fresh.api.startNavigation('ragnarok-home-draft');
+  assert.equal(fresh.K.cur.ui.choosing,false);assert.deepEqual(structuredClone(fresh.K.cur.ui.node.pairs[0][2]),['binary.clock','binary.period','binary.periodHours']);
+  speed();h.elements.get('chips').children[0].children.at(-1).click();assert.equal(h.K.cur.ui.choosing,false);assert.equal(h.K.cur.ui.homeAdjustment,'Revolution speed');
+  assert.ok(h.writes.every(key=>key.startsWith('navigation.')));
+});
+test('focused Moon, gas and icon shadow pages show related parts and retain every original field',async()=>{
+  const h=harness(),home=actualHomeScreen();h.K.screens['ragnarok-home-draft']=home;
+  for(const id of ['moon-1','moon-2','gas-motion','icon-shadows','moon-orbits']){
+    await choose(h,'sleipnir','home',id);
+    const page=navigation.getPage('sleipnir','home',id);
+    const subjects=navigation.homeSubjects(page,home.SPEC);
+    const keys=new Set(subjects.flatMap(s=>s.pairs.flatMap(p=>p[4].flatMap(original=>original[2]))));
+    for(const row of home.SPEC.filter(row=>page.sections?.[row.group]?.includes(row.section)))assert.ok(keys.has(row.k),id+' missing '+row.k);
+    const labels=h.elements.get('tabs').children.map(b=>b.textContent);
+    assert.ok(!labels.includes('Choose background'));
+    if(id.startsWith('moon-') && id!=='moon-orbits')assert.deepEqual(labels,['Surface','Spin & axis','Sky path','Star-lit crescent','Moonlight','Crack glow']);
+    if(id==='icon-shadows')assert.deepEqual(labels,['Overnight strength','Distance & shape','Preview']);
+  }
+});
+
+test('direct Home picks replace the open orbit inspector and restore the exact picked object',async()=>{
+  const h=harness(),home=actualHomeScreen();h.K.screens[home.id]=home;
+  await choose(h,'sleipnir','home','moon-orbits');
+  const tabs=()=>h.elements.get('tabs').children.map(b=>b.textContent);
+  function clickHit(group,section){
+    assert.ok(h.api.inspectHomeHit([group,section]),group+' '+section);
+    assert.equal(h.K.cur.ui.homePopup,false);
+    assert.equal(h.K.cur.ui.choosing,false);
+    assert.ok(!tabs().includes('Presets'),'previous orbit tabs cleared');
+    return h.K.inspectViewContext();
+  }
+  let ctx=clickHit('Commerce','Grocery · 3D object');
+  assert.equal(h.selection().page,'commerce');assert.equal(ctx.objectLabel,'Grocery');
+  assert.ok(tabs().includes('Shadow') && tabs().includes('Lettering') && tabs().includes('Surface'));
+  assert.ok(ctx.fields.every(s=>s.k.startsWith('object.grocery.')));assert.equal(ctx.target,'node:grocery');
+  ctx=clickHit('Commerce','Grocery · Lettering');
+  assert.equal(h.selection().page,'icon-lettering');assert.ok(!tabs().includes('Shadow'));
+  assert.ok(ctx.fields.every(s=>s.k.startsWith('object.grocery.label')));
+  assert.equal(ctx.objectLabel,'Grocery lettering');
+  const reload=harness(h.location.href);reload.K.screens[home.id]=actualHomeScreen();await reload.api.startNavigation(home.id);
+  assert.deepEqual(structuredClone(reload.K.cur.ui.homePick.hit),['Commerce','Grocery · Lettering']);
+  assert.equal(reload.K.inspectViewContext().target,'node:grocery');
+  ctx=clickHit('Environment','Deep space');
+  assert.equal(h.selection().page,'environment');assert.ok(tabs().includes('Gas & dust'));assert.equal(ctx.objectLabel,'Background');
+  ctx=clickHit('Environment','Gas & dust motion');
+  assert.equal(h.selection().page,'gas-motion');assert.equal(ctx.objectLabel,'Gas & dust');
+  assert.ok(tabs().includes('Motion') && !tabs().includes('Lettering'));
+  ctx=clickHit('Light source','Moon 2 · Surface & axis');
+  assert.equal(h.selection().page,'moon-2');assert.equal(ctx.objectLabel,'Moon 2');
+  assert.ok(tabs().includes('Crack glow') && !tabs().includes('Motion'));
+  assert.ok(ctx.fields.length && ctx.fields.every(s=>s.k.startsWith('moon2.')));
+  assert.ok(h.writes.every(key=>key.startsWith('navigation.')));
+});
+
+test('ordinary pointer taps inspect the current Home object, dragging and clean preview retain page gestures',async()=>{
+  const h=harness(),home=actualHomeScreen();h.K.screens[home.id]=home;
+  await choose(h,'sleipnir','home','moon-orbits');
+  const events={},gestures=[];
+  const stage={setPointerCapture(){},addEventListener(name,cb){events[name]=cb;}};
+  let hit=['Commerce','Grocery · 3D object'];
+  home.pick=()=>hit;
+  home.pointer=Object.fromEntries(['down','move','up','cancel'].map(name=>[name,()=>gestures.push(name)]));
+  Object.assign(h.context,{stage,showHL:true,toLocal:e=>({x:e.clientX,y:e.clientY})});
+  runInContext(source.slice(source.indexOf('  let homeTap=null;'),source.indexOf("  window.addEventListener('deviceorientation'")),h.context);
+  const send=(name,x,y)=>events['pointer'+name]({pointerId:4,clientX:x,clientY:y,preventDefault(){}});
+  send('down',110,350);send('up',110,350);
+  assert.deepEqual(gestures,['down','cancel']);
+  assert.equal(h.K.inspectViewContext().objectLabel,'Grocery');
+  hit=['Light source','Moon 2 · Surface & axis'];
+  send('down',125,60);send('move',135,80);send('up',135,80);
+  assert.deepEqual(gestures.slice(-3),['down','move','up']);
+  assert.equal(h.K.inspectViewContext().objectLabel,'Grocery','drag does not change object selection');
+  send('down',125,60);send('up',125,60);assert.equal(h.K.inspectViewContext().objectLabel,'Moon 2');
+  h.context.showHL=false;hit=['Environment','Deep space'];
+  send('down',350,580);send('up',350,580);
+  assert.deepEqual(gestures.slice(-2),['down','up']);assert.equal(h.K.inspectViewContext().objectLabel,'Moon 2');
 });

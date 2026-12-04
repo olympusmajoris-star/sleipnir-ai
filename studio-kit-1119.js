@@ -88,7 +88,7 @@ select,input[type=text],input[type=number]{background:#0c1219;border:1px solid v
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%) translateY(20px);max-width:86vw;background:rgba(10,14,19,.92);color:#e8eef5;border:1px solid #2a3a4a;border-radius:14px;padding:10px 14px;font:500 13px/1.35 Roboto,system-ui,sans-serif;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20}#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}html.viewonly #mobBtns,html.viewonly #side{display:none!important}#mobBtns{display:none}#phoneLink{font-size:12px;color:var(--mut)}#phoneLink a{color:#9fe}
 #cameraTools{margin:0 10px 6px;border:1px solid var(--line);border-radius:8px;padding:6px 10px}#cameraTools[hidden]{display:none}#cameraTools summary{cursor:pointer;color:#b9e5dc}#cameraSourceRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px}#selCamera{max-width:260px}#cameraInfo{font-size:12px;color:var(--mut);padding-top:6px}#cameraPreview[hidden]{display:none}#cameraPreview{padding-top:8px}#cam{display:block;max-width:100%;width:260px;height:146px;object-fit:contain;background:#000}#cameraPreview p{margin:4px 0;color:var(--mut);font-size:12px}
 @media (max-width:820px){#app{display:block}#areas,#pages{display:none}#workBody{display:block}#workBody.choosing #chips{display:flex}#bar{top:40px}#stageWrap{position:fixed;inset:0;padding:0;border:0}#stage{border-radius:0;box-shadow:none}#iphone{padding:0;border-radius:0;box-shadow:none;background:none}#iphone i{display:none}#side{position:fixed;left:0;right:0;bottom:0;height:52vh;background:rgba(10,14,19,.97);border-top:1px solid var(--line);border-radius:16px 16px 0 0;transform:translateY(105%);transition:transform .25s;z-index:5}#side.open{transform:none}#work{display:block;flex:1 0 180px;min-height:180px;padding:8px;overflow:auto}#zoomBox{display:none}#controls{height:auto;overflow:visible;padding-right:0}.row{grid-template-columns:118px minmax(0,1fr) 28px}#bar .desk{display:none}#mobBtns{display:flex;gap:8px;position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 10px);z-index:6}#mobBtns button{background:rgba(10,14,19,.75);backdrop-filter:blur(6px)}}`;
-const HTML = `<div id="app"><nav id="apps" aria-label="Choose app"></nav><header id="areaBar"><div class="nav-caption"><span class="step">1</span> Main components</div><nav id="areas" aria-label="Main components"></nav></header><aside id="pages"><div class="nav-caption"><span class="step">2</span> Pages &amp; sections</div><b id="pageHeading"></b><nav id="screens" aria-label="Pages and sections"></nav></aside><div id="stageWrap"><div id="previewCaption"></div><div id="iphone"><canvas id="stage"></canvas><i class="ip-island"></i><i class="ip-btn ip-action"></i><i class="ip-btn ip-volup"></i><i class="ip-btn ip-voldn"></i><i class="ip-btn ip-power"></i><i class="ip-btn ip-cam"></i></div></div><div id="side"><div id="elementBar"><div class="nav-caption"><span class="step">3</span> Elements</div><nav id="tabs" aria-label="Page elements"></nav></div><div id="work"><div id="workHead"><button id="bBack" title="Back to adjustment topics">← Back</button><b id="workTitle"></b><button id="bPick" title="Click a part on the phone to open its controls">Pick part</button><span id="pinBtns"></span><button id="bTools" title="Page tools, phone size, camera, store editor, transitions">Tools ▾</button></div><div id="status">Loading…</div><div id="bar" hidden><div class="tt">PAGE TOOLS</div><div id="crumb"></div><span id="screenBtns"></span><select id="selPhone" class="desk" title="Phone screen size"></select><details id="cameraTools" hidden><summary>Camera source &amp; original feed</summary><div id="cameraSourceRow"><label for="selCamera">Camera</label><select id="selCamera"><option value="">Automatic camera</option></select><button id="bCameraReconnect">Reconnect</button><button id="bCameraPreview">Show original feed</button></div><div id="cameraInfo" role="status"></div><div id="cameraPreview" hidden><video id="cam" playsinline muted autoplay></video><p>This is the camera before any Studio effects. If the white symbol appears here, check the selected camera or its privacy shutter.</p></div></details></div><div id="workBody" class="choosing"><div id="chips" role="navigation" aria-label="Adjustment topics"></div><div id="choiceHint"><span class="step">5</span><h2>Control workspace</h2><p>Choose one adjustment on the left.<br>Its control boxes will fill this space.</p></div><div id="controls" tabindex="0" role="region" aria-label="Control modules"></div><div id="zoomBox"><div id="zoomWrap"><canvas id="zoom"></canvas><div id="zoomLab"></div></div><div id="legend"><i></i> dashed gold edge = what the control you're on changes</div><div id="zoomHelp">Close-up of the part you're editing, live.</div><div id="phoneLink"></div></div></div><footer id="workActions"><button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bHl" title="See the page clean, without the gold edges">Preview</button><button id="bZoom" title="Show or hide the close-up">Close-up</button><button id="bSave" title="Save to the shared studio, then pick the next thing">Save</button></footer></div></div></div><div id="mobBtns"><button id="mPick">Pick part</button><button id="mCtl">Controls</button></div><dialog id="extDlg"><header><b id="extTitle"></b><button id="extClose">Close</button></header><iframe id="extFrame" title="Editor"></iframe></dialog>`;
+const HTML = `<div id="app"><nav id="apps" aria-label="Choose app"></nav><header id="areaBar"><div class="nav-caption"><span class="step">1</span> Main components</div><nav id="areas" aria-label="Main components"></nav></header><aside id="pages"><div class="nav-caption"><span class="step">2</span> Pages &amp; sections</div><b id="pageHeading"></b><nav id="screens" aria-label="Pages and sections"></nav></aside><div id="stageWrap"><div id="previewCaption"></div><div id="iphone"><canvas id="stage"></canvas><i class="ip-island"></i><i class="ip-btn ip-action"></i><i class="ip-btn ip-volup"></i><i class="ip-btn ip-voldn"></i><i class="ip-btn ip-power"></i><i class="ip-btn ip-cam"></i></div></div><div id="side"><div id="elementBar"><div class="nav-caption"><span class="step">3</span> <span id="elementHeading">Elements</span></div><nav id="tabs" aria-label="Page elements"></nav></div><div id="work"><div id="workHead"><button id="bBack" title="Back to adjustment topics">← Back</button><b id="workTitle"></b><span id="pickSlot"><button id="bPick" title="Click a part on the phone to open its controls">Pick part</button></span><span id="homePreviewBtns" hidden></span><span id="primaryPins"><span id="pinBtns"></span></span><button id="bTools" title="Page tools, phone size, camera, store editor, transitions">Tools ▾</button></div><div id="status">Loading…</div><div id="bar" hidden><div class="tt">PAGE TOOLS</div><div id="crumb"></div><span id="screenBtns"></span><select id="selPhone" class="desk" title="Phone screen size"></select><details id="cameraTools" hidden><summary>Camera source &amp; original feed</summary><div id="cameraSourceRow"><label for="selCamera">Camera</label><select id="selCamera"><option value="">Automatic camera</option></select><button id="bCameraReconnect">Reconnect</button><button id="bCameraPreview">Show original feed</button></div><div id="cameraInfo" role="status"></div><div id="cameraPreview" hidden><video id="cam" playsinline muted autoplay></video><p>This is the camera before any Studio effects. If the white symbol appears here, check the selected camera or its privacy shutter.</p></div></details></div><div id="workBody" class="choosing"><div id="chips" role="navigation" aria-label="Adjustment topics"></div><div id="choiceHint"><span class="step">5</span><h2>Control workspace</h2><p id="choiceHintText">Choose an adjustment.</p></div><div id="controls" tabindex="0" role="region" aria-label="Control modules"></div><div id="zoomBox"><div id="zoomWrap"><canvas id="zoom"></canvas><div id="zoomLab"></div></div><div id="legend"><i></i> dashed gold edge = what the control you're on changes</div><div id="zoomHelp">Close-up of the part you're editing, live.</div><div id="phoneLink"></div></div></div><footer id="workActions"><button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bHl" title="See the page clean, without the gold edges">Preview</button><button id="bZoom" title="Show or hide the close-up">Close-up</button><button id="bSave" title="Save to the shared studio, then pick the next thing">Save</button></footer></div></div></div><div id="mobBtns"><button id="mPick">Pick part</button><button id="mCtl">Controls</button></div><dialog id="extDlg"><header><b id="extTitle"></b><button id="extClose">Close</button></header><iframe id="extFrame" title="Editor"></iframe></dialog>`;
 
 const K = { TAU, D2R, clamp, ease, smooth, wrap, rgb, rgba, mix, hsv, WHITE, scaleOf, blur, arc, shadowBlurFor, makeSpec, bgSpec, W: 390, H: 844, isMobile: false, screens: {}, order: [] };
 let cur = null; // current screen
@@ -284,6 +284,16 @@ function writeNavigationURL(replace = true) {
   if (!navSelection || !cur) return;
   const u = new URL(location.href);
   u.searchParams.set('nav', [navSelection.app, navSelection.component, navSelection.page].join('/'));
+  if (homeSubjects().length && cur.ui.homeSubject) {
+    u.searchParams.set('subject',cur.ui.homeSubject);
+    if (!cur.ui.choosing && cur.ui.section) u.searchParams.set('adjust',cur.ui.homeAdjustment || cur.ui.section);
+    else u.searchParams.delete('adjust');
+  } else {
+    u.searchParams.delete('subject');
+    u.searchParams.delete('adjust');
+  }
+  if(cur.ui.homePick && cur.id==='ragnarok-home-draft')u.searchParams.set('focus',JSON.stringify(cur.ui.homePick.hit));
+  else u.searchParams.delete('focus');
   u.hash = cur.id;
   try { history[replace ? 'replaceState' : 'pushState'](null, '', u.href); } catch (e) {}
 }
@@ -335,10 +345,11 @@ async function chooseNavigation(next, options = {}) {
   const request = ++navigationRequest, selection = { app: next.app, component: next.component, page: next.page };
   if (page.screen && !K.screens[page.screen]) { navigateToEntry(next, page.screen); return; }
   navSelection = selection; rememberNavigation();
+  if(cur?.ui){cur.ui.homePick=null;cur.ui.homeLastOpenTopic=null;}
   if (page.screen) {
     const sc = K.screens[page.screen], allowed = N.visibleGroups(page, [...new Set(sc.SPEC.map(s => s.group))]);
     const preferred = page.defaultGroup || (allowed.includes(sc.ui.part) ? sc.ui.part : allowed[0]);
-    await K.show(page.screen, { navigation: navSelection, navigationPick: true, group: preferred, fromPop: options.fromPop });
+    await K.show(page.screen, { navigation: navSelection, navigationPick: true, group: preferred, fromPop: options.fromPop, restoreHomeURL: options.restoreHomeURL || options.fromPop });
   } else { buildScreens(); if (!options.fromPop) writeNavigationURL(!options.push); }
   if (request !== navigationRequest || JSON.stringify(navSelection) !== JSON.stringify(selection) || (page.screen && cur.id !== page.screen)) return;
   // Cabin, scenes and post workspaces own their nested history routes.
@@ -383,8 +394,109 @@ function ensureNavigationGroup(group) {
   if (inferred) { navSelection = inferred; rememberNavigation(); buildScreens(); writeNavigationURL(); }
 }
 function sectionsOf(g) { return [...new Set(cur.SPEC.filter(s => s.group === g).map(s => s.section))]; }
+// Home navigation stores the selected subject and adjustment independently
+// of the saved artwork. Each adjustment still opens its original renderer keys.
+const homeSubjectCache=new WeakMap();
+function homeSubjects() {
+  const page=selectedPage(),model=navModel();
+  if(cur?.id!=='ragnarok-home-draft'||navSelection?.component!=='home'||!page||!model?.homeSubjects)return [];
+  if(cur.ui.homePick?.page===page.id)return cur.ui.homePick.subjects;
+  const cached=homeSubjectCache.get(page);
+  if(cached?.specs===cur.SPEC && cached.count===cur.SPEC.length)return cached.subjects;
+  const subjects=model.homeSubjects(page,cur.SPEC);
+  homeSubjectCache.set(page,{specs:cur.SPEC,count:cur.SPEC.length,subjects});
+  return subjects;
+}
+function currentHomeSubject(subjects=homeSubjects()) {
+  return subjects.find(s=>s.id===cur.ui.homeSubject) || navModel()?.defaultHomeSubject?.(selectedPage(),subjects);
+}
+function homeTopicKey(){
+  return 'navigation.homeTopic.'+navSelection.page+(cur.ui.homePick ? '.'+JSON.stringify(cur.ui.homePick.hit) : '');
+}
+function rememberHomeTopic() {
+  if (!homeSubjects().length || !cur.ui.homeSubject) return;
+  localSet(homeTopicKey(), {
+    subject:cur.ui.homeSubject,adjust:cur.ui.choosing ? null : cur.ui.homeAdjustment || cur.ui.section
+  });
+}
+function chooseHomeSubject(subject,adjust=null,updateURL=true,openPopup=true) {
+  if (!subject?.pairs.length) return;
+  cur.ui.homeSubject=subject.id;
+  const pair=subject.pairs.find(p=>(p[3]||p[1])===adjust) || null;
+  const [group,section]=pair || subject.pairs[0];
+  cur.ui.part=cur.ui.group=group;cur.ui.section=section;cur.ui.choosing=!pair;
+  cur.ui.homeAdjustment=pair ? (pair[3] || section) : null;
+  cur.ui.homePopup=!pair && openPopup;
+  if(pair)cur.ui.homeLastOpenTopic={page:navSelection.page,subject:subject.id,adjust:cur.ui.homeAdjustment};
+  cur.ui.node=pair ? {label:subject.label+' › '+(pair[3] || homeAdjustmentLabel(subject,section)),pairs:pair[4] || [pair]} : null;
+  if (pair) cur.ui.last[group]=section;
+  hover=null;buildTabs();buildChips();buildControls();rememberHomeTopic();
+  if (updateURL) writeNavigationURL();
+  if(cur.ui.homePopup && updateURL) $('chips').querySelector?.('button.tn')?.focus?.();
+}
+function dismissHomePopup() {
+  if(!cur?.ui?.homePopup || !homeSubjects().length)return;
+  const previous=cur.ui.homeLastOpenTopic;
+  const subject=previous?.page===navSelection.page && homeSubjects().find(entry=>entry.id===previous.subject);
+  if(subject)chooseHomeSubject(subject,previous.adjust);
+  else{cur.ui.homePopup=false;buildChips();writeNavigationURL();}
+  $('tabs').querySelector?.('[aria-current="true"]')?.focus?.();
+}
+function restoreHomeTopic(fromURL) {
+  if(fromURL){
+    const focus=new URL(location.href).searchParams.get('focus');
+    if(focus)try{
+      const candidate=navModel()?.pickedHomeContext?.(JSON.parse(focus),cur.SPEC);
+      if(candidate && candidate.page===navSelection?.page)cur.ui.homePick=candidate;
+    }catch{}
+  }
+  const subjects=homeSubjects();if(!subjects.length)return false;
+  const remembered=localGet(homeTopicKey()) || {};
+  const params=new URL(location.href).searchParams;
+  const linked=fromURL && params.has('subject');
+  const id=linked ? params.get('subject') : remembered.subject;
+  const preferred=subjects.find(s=>s.id===id) || navModel().defaultHomeSubject(selectedPage(),subjects);
+  chooseHomeSubject(preferred,linked ? params.get('adjust') : remembered.adjust,false,true);
+  return true;
+}
+function homeAdjustmentLabel(subject,section) {
+  const prefix=subject.label+' · ';
+  return section.startsWith(prefix) ? section.slice(prefix.length) : section;
+}
+function inspectHomeHit(hit) {
+  const focus=navModel()?.pickedHomeContext?.(hit,cur.SPEC);
+  if(!focus || !navModel().getPage('sleipnir','home',focus.page))return false;
+  navSelection={app:'sleipnir',component:'home',page:focus.page};
+  cur.ui.homePick=focus;cur.ui.homeLastOpenTopic=null;cur.ui.node=null;
+  const preview=$('homePreviewBtns'),pins=$('pinBtns');
+  for(const child of Array.from(preview.children))pins.appendChild(child);
+  preview.hidden=true;
+  rememberNavigation();buildScreens();
+  const matches=pair=>pair[0]===hit[0] && pair[1]===hit[1];
+  const subject=focus.subjects.find(entry=>entry.pairs.some(matches)) || focus.subjects[0];
+  const pair=subject.pairs.find(matches) || subject.pairs[0];
+  chooseHomeSubject(subject,pair[3] || pair[1]);
+  if(K.isMobile)$('side').classList.add('open');
+  return true;
+}
+function backToAdjustments() {
+  const subject=currentHomeSubject();
+  if (subject && homeSubjects().length) chooseHomeSubject(subject);
+  else pickPart(cur.ui.part || partOf(cur.ui.group));
+}
 function buildTabs() {
   const el = $('tabs'); el.innerHTML = '';
+  const subjects=homeSubjects();
+  $('elementHeading').textContent=cur.ui.homePick?.label || (subjects.length?'Subjects':'Elements');
+  el.setAttribute('aria-label',subjects.length?'Page subjects':'Page elements');
+  if (subjects.length) {
+    const current=currentHomeSubject(subjects);
+    for (const subject of subjects) {
+      const b=navigationButton(subject.label,subject.id===current?.id,()=>chooseHomeSubject(subject));
+      b.dataset.studioSubject=subject.id;el.appendChild(b);
+    }
+    return;
+  }
   const background = navigationButton(cur.id==='ragnarok-home-draft'?'Choose background':'Backgrounds', false, () => openElementTool('backgrounds')); background.dataset.elementEntry = 'backgrounds'; el.append(background);
   parts().forEach(g => { const b = navigationButton(navModel()?.labelForGroup(g) || g, g === cur.ui.part, () => pickPart(g)); b.dataset.controlGroup = g; el.appendChild(b); });
 }
@@ -409,8 +521,33 @@ function treeNode(host, label, pairs, kids, cls) {
 }
 function buildChips() {
   const el = $('chips'); el.innerHTML = '';
+  const focusedWorkspace=homeSubjects().length>0;
+  $('choiceHintText').textContent=focusedWorkspace?'Choose a subject above, then an adjustment.':'Choose an adjustment on the left.';
+  $('workBody').classList.toggle('home-adjusting',focusedWorkspace);
+  $('workBody').classList.toggle('home-popup-open',focusedWorkspace && !!cur.ui.homePopup && cur.ui.choosing);
+  el.setAttribute('role',focusedWorkspace?'dialog':'navigation');
   const part = cur.ui.part || partOf(cur.ui.group);
   const caption = document.createElement('div'); caption.className = 'nav-caption'; caption.innerHTML = '<span class="step">4</span> Adjust'; el.append(caption);
+  const subject=currentHomeSubject();
+  if (subject && homeSubjects().length) {
+    const dismiss=document.createElement('button');dismiss.type='button';dismiss.className='topic-close';dismiss.textContent='Close';
+    dismiss.title='Close adjustment choices';dismiss.onclick=dismissHomePopup;caption.appendChild(dismiss);
+    el.setAttribute('aria-label',subject.label+' adjustments');
+    for (const pair of subject.pairs) {
+      const first=cur.SPEC.find(s=>s.group===pair[0] && s.section===pair[1]);
+      if (first?.hideIf?.(cur.P)) continue;
+      const label=pair[3] || homeAdjustmentLabel(subject,pair[1]);
+      const chip=navigationButton(label,false,()=>chooseHomeSubject(subject,pair[3] || pair[1]));
+      chip.className='tn leaf';el.appendChild(chip);
+    }
+    $('workBody').classList.toggle('choosing',!!cur.ui.choosing);
+    $('bBack').hidden=cur.ui.choosing;
+    $('bBack').disabled=!!cur.ui.choosing;
+    $('workTitle').textContent=cur.ui.choosing ? subject.label : '5 · '+(cur.ui.node?.label || subject.label);
+    if(cur.ui.choosing)$('zoomLab').textContent=cur.title+' › '+subject.label;
+    return;
+  }
+  el.setAttribute('aria-label','Adjustment topics');
   const allowed = selectedPage()?.sections?.[part];
   const secs = sectionsOf(part).filter(sec => { const f = cur.SPEC.find(s => s.group === part && s.section === sec); return (!allowed || allowed.includes(sec)) && !(f.hideIf && f.hideIf(cur.P)); });
   for (const sec of secs) treeNode(el, sec, [[part, sec]], null, 'leaf');
@@ -421,6 +558,20 @@ function buildChips() {
 }
 function openNode(label, pairs) {
   if (!pairs.length) return;
+  if (pairs.length===1 && homeSubjects().length) {
+    const [group,section]=pairs[0];
+    const includes=entry=>entry.pairs.some(p=>p[0]===group && p[1]===section);
+    let subject=[currentHomeSubject(),...homeSubjects()].find(s=>s && includes(s));
+    if (!subject) {
+      cur.ui.homePick=null;
+      const component=navModel().getComponent(navSelection.app,navSelection.component);
+      const page=component.pages.find(p=>p.screen===cur.id && !p.action && p.groups?.includes(group) &&
+        (!p.sections?.[group] || p.sections[group].includes(section)) && navModel().homeSubjects(p,cur.SPEC).some(includes));
+      if(page){navSelection={...navSelection,page:page.id};rememberNavigation();buildScreens();subject=homeSubjects().find(includes);}
+    }
+    if(subject){const match=subject.pairs.find(p=>p[0]===group && p[1]===section);
+      chooseHomeSubject(subject,match[3] || section);if(pickMode&&K.isMobile)$('side').classList.add('open');return;}
+  }
   ensureNavigationGroup(pairs[0][0]);
   if (pairs.length === 1 && label === pairs[0][1]) label = pairs[0][0] + ' › ' + label;
   cur.ui.node = { label, pairs }; cur.ui.choosing = false;
@@ -434,19 +585,33 @@ function openSection(g, sec) {
   const s = secs.includes(sec) ? sec : secs[0];
   // A refresh of what is already showing (other modules re-open the current section after loading) keeps the view as it is.
   const n = cur.ui.node, same = g === cur.ui.group && s === cur.ui.section;
-  if (same && (cur.ui.choosing || (n && n.pairs[0][0] === g && n.pairs[0][1] === s))) { buildTabs(); buildChips(); if (!cur.ui.choosing) buildControls(); return; }
+  if (same && ((!homeSubjects().length && cur.ui.choosing) || (!cur.ui.choosing && n && n.pairs[0][0] === g && n.pairs[0][1] === s))) { buildTabs(); buildChips(); if (!cur.ui.choosing) buildControls(); return; }
   openNode(g + ' › ' + s, [[g, s]]);
 }
 K.openSection = openSection;
+function notifyInspector(){window.dispatchEvent(new CustomEvent('studio:inspect-context'));}
+K.inspectViewContext=function(){
+  if(!cur?.ui)return null;
+  const ui=cur.ui,subject=currentHomeSubject(),fallback=[[ui.group,ui.section]];
+  const entries=ui.choosing ? (subject?.pairs || fallback) : (ui.node?.pairs || fallback);
+  const pairs=entries.flatMap(pair=>pair[4] || [pair]);
+  const fields=cur.SPEC.filter(row=>pairs.some(([g,section,keys])=>g===row.group && section===row.section && (!keys || keys.includes(row.k))));
+  const target=activeTarget() || fields[0]?.target || sectionTarget();
+  const bounds=target && cur.bounds ? (cur.id==='ragnarok-home-draft'?cur.bounds(target):cur.bounds(...target.split(':'))) : null;
+  return {screen:cur,objectLabel:ui.homePick?.label || selectedPage()?.label || cur.title,
+    subjectLabel:subject?.label || ui.part || ui.group,adjustmentLabel:ui.choosing?'':ui.homeAdjustment || ui.node?.label || ui.section,
+    pairs,fields,target,bounds};
+};
 function buildControls() {
   for (const k in rowRefs) delete rowRefs[k];
   const el = $('controls'); el.innerHTML = '';
+  if(cur.ui.choosing && homeSubjects().length){notifyInspector();return;}
   const pairs = (cur.ui.node && cur.ui.node.pairs) || [[cur.ui.group, cur.ui.section]];
-  pairs.forEach(([g, sec]) => {
-    const specs = cur.SPEC.filter(s => s.group === g && s.section === sec); if (!specs.length) return;
+  pairs.forEach(([g, sec, keys, topic]) => {
+    const specs = cur.SPEC.filter(s => s.group === g && s.section === sec && (!keys || keys.includes(s.k))); if (!specs.length) return;
     const box = document.createElement('div'); box.className = 'box'; box.dataset.studioSection = sec;
-    const head = document.createElement('div'); head.className = 'boxHead'; const hb = document.createElement('b'); hb.textContent = g + ' › ' + sec; head.appendChild(hb);
-    const rs = document.createElement('button'); rs.textContent = 'Reset section'; rs.title = 'Back to the Dart originals for this section';
+    const head = document.createElement('div'); head.className = 'boxHead'; const hb = document.createElement('b'); hb.textContent = topic || g + ' › ' + sec; head.appendChild(hb);
+    const rs = document.createElement('button'); rs.textContent = keys ? 'Reset adjustment' : 'Reset section'; rs.title = keys ? 'Restore the defaults for this adjustment' : 'Back to the Dart originals for this section';
     rs.onclick = () => { specs.forEach(s => setVal(s.k, s.def, false)); commit(); buildControls(); };
     head.appendChild(rs); box.appendChild(head);
     const tgt = specs[0].target; box.onpointerenter = () => { hover = tgt; hoverUntil = Infinity; }; box.onpointerleave = () => { hoverUntil = performance.now(); };
@@ -455,6 +620,7 @@ function buildControls() {
   });
   $('zoomLab').textContent = cur.title + ' › ' + (cur.ui.node ? cur.ui.node.label : cur.ui.group + ' › ' + cur.ui.section);
   if (!cur.ui.choosing) $('workTitle').textContent = '5 · ' + (cur.ui.node ? cur.ui.node.label : cur.ui.group + ' › ' + cur.ui.section);
+  notifyInspector();
 }
 function makeRow(s) {
   const P = cur.P;
@@ -539,7 +705,11 @@ K.commit = () => commit();
 K.SB = SB;
 K.rebuild = () => { if (cur) { buildTabs(); buildChips(); buildControls(); } };
 K.pickPart = g => { if (cur) pickPart(g); };
-K.openSectionOf = (sc, g, sec) => { if (cur === sc) openSection(g, sec); };
+K.openSectionOf = (sc, g, sec) => {
+  if(cur!==sc)return;
+  if(sc.id==='ragnarok-home-draft' && !K.viewOnly && !K.componentInstance && (showHL || pickMode) && inspectHomeHit([g,sec]))return;
+  openSection(g,sec);
+};
 function localGet(k) { try { return JSON.parse(localStorage.getItem('studioKit1119.' + k)); } catch (e) { return null; } }
 function localSet(k, v) { try { localStorage.setItem('studioKit1119.' + k, JSON.stringify(v)); } catch (e) {} }
 async function save(sc, auto) {
@@ -578,17 +748,28 @@ K.show = async function (id, opts) {
   if (!sc.loaded) await load(sc);
   if (cur !== sc) return;
   $('crumb').innerHTML = sc.crumb;
-  const btns = $('screenBtns'), pins = $('pinBtns'); btns.innerHTML = ''; pins.innerHTML = '';
+  const btns=$('screenBtns'),pins=$('pinBtns'),preview=$('homePreviewBtns');
+  const compact=sc.id==='ragnarok-home-draft';
+  const pageId=opts.navigation?.page || selectedPage()?.id;
+  const restoreFocus=opts.restoreHomeURL && new URL(location.href).searchParams.has('focus');
+  const showClock=compact && !restoreFocus && !cur.ui.homePick && ['whole-page','day-night','light-source'].includes(pageId);
+  (compact ? $('bar') : $('pickSlot')).appendChild($('bPick'));
+  $('app').dataset.homeWorkspace=String(compact);
+  (compact ? $('bar') : $('primaryPins')).appendChild(pins);
+  btns.innerHTML='';pins.innerHTML='';preview.replaceChildren();preview.hidden=!showClock;
   (sc.toolbar || []).forEach(t => {
-    if(t.readout){const r=document.createElement('span');r.id=t.id;r.textContent=t.label;r.className='sky-clock-readout';r.setAttribute('role','status');r.style.cssText='display:inline-block;padding:3px 7px;color:#b7ded5;font-variant-numeric:tabular-nums;font-size:11px;white-space:nowrap';pins.appendChild(r);return;}
-    const b = document.createElement('button'); b.textContent = t.label; b.title = t.title || ''; b.onclick = t.onclick;
+    if(t.readout){const r=document.createElement('span');r.id=t.id;r.textContent=t.label;r.className='sky-clock-readout';r.setAttribute('role','status');r.style.cssText='display:inline-block;padding:3px 7px;color:#b7ded5;font-variant-numeric:tabular-nums;font-size:11px;white-space:nowrap';(showClock ? preview : pins).appendChild(r);return;}
+    const b = document.createElement('button'); b.textContent = t.label; b.dataset.screenAction=t.label; b.title = t.title || ''; b.onclick = t.onclick;
     if(t.label==='Speed up day'||t.label==='Test moon orbits')b.classList.add('on');
-    (t.pin || t.label === 'People' ? pins : btns).appendChild(b);
+    const slot=showClock && t.label==='Speed up everything' ? preview : (t.pin || t.label==='People' ? pins : btns);
+    slot.appendChild(b);
   });
   area = areaOf(sc.id); alignNavigation(sc, opts); buildScreens();
-  if (opts.navigationPick) pickPart(opts.group || parts()[0]);
+  if (opts.navigationPick && restoreHomeTopic(opts.restoreHomeURL)) { /* Home subject selected above. */ }
+  else if (opts.navigationPick) pickPart(opts.group || parts()[0]);
   else if (opts.group) openSection(opts.group, opts.section);
   else if (sc.ui.node && !sc.ui.choosing && parts().includes(sc.ui.node.pairs[0][0])) openNode(sc.ui.node.label, sc.ui.node.pairs);
+  else if (restoreHomeTopic(false)) { /* Restore section after a plain Home link. */ }
   else pickPart(parts().includes(sc.ui.part) ? sc.ui.part : parts().includes(sc.ui.group) ? sc.ui.group : parts()[0]);
   updUndo(); ensureCamera();
   if (sc.onShow) sc.onShow();
@@ -781,10 +962,10 @@ K.start = async function ({ title, first }) {
   document.title = title;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap'; document.head.appendChild(fl);
-  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=moon-motion-1204'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
-  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=moon-side-exposure-1204';document.head.append(knobs);
+  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=home-subjects-1204'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
+  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=home-subjects-1204';document.head.append(knobs);
   const panels=document.createElement('link');panels.rel='stylesheet';panels.href='studio-control-panels.css?v=modules-1203b';document.head.append(panels);
-  const shell=document.createElement('link');shell.rel='stylesheet';shell.href='studio-shell.css?v=layout-1203c';shell.onload=()=>{if(stage)layout();};document.head.append(shell);
+  const shell=document.createElement('link');shell.rel='stylesheet';shell.href='studio-shell.css?v=home-subjects-1204';shell.onload=()=>{if(stage)layout();};document.head.append(shell);
   document.body.insertAdjacentHTML('afterbegin', HTML);
   stage = $('stage'); sctx = stage.getContext('2d'); zoom = $('zoom'); zctx = zoom.getContext('2d'); cam = $('cam');
   PHONES.forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; $('selPhone').appendChild(o); });
@@ -797,8 +978,14 @@ K.start = async function ({ title, first }) {
   $('bPick').onclick = () => setPick(!pickMode); $('mPick').onclick = () => setPick(!pickMode);
   $('bHl').classList.remove('on'); $('bHl').onclick = () => { showHL = !showHL; $('bHl').classList.toggle('on', !showHL); };
   $('bZoom').onclick = () => { $('work').classList.toggle('show-closeup'); layout(); };
-  $('bSave').onclick = async () => { await save(cur, false); if (!cur.ui.choosing) pickPart(cur.ui.part || partOf(cur.ui.group)); };
-  $('bBack').onclick = () => pickPart(cur.ui.part || partOf(cur.ui.group));
+  $('bSave').onclick = async () => { await save(cur, false); if (!cur.ui.choosing && !homeSubjects().length) pickPart(cur.ui.part || partOf(cur.ui.group)); };
+  $('bBack').onclick = backToAdjustments;
+  document.addEventListener('keydown', e => {
+    if(e.key==='Escape' && cur?.ui?.homePopup && homeSubjects().length){e.preventDefault();dismissHomePopup();}
+  });
+  document.addEventListener('pointerdown', e => {
+    if(cur?.ui?.homePopup && homeSubjects().length && !e.target.closest('#chips,#tabs,#screens,#areas,#apps,#studio-view-tools,#studio-view-drawer'))dismissHomePopup();
+  });
   $('bTools').onclick = e => { e.stopPropagation(); $('bar').hidden = !$('bar').hidden; $('bTools').classList.toggle('on', !$('bar').hidden); };
   document.addEventListener('pointerdown', e => { if (!$('bar').hidden && !e.target.closest('#bar,#bTools')) { $('bar').hidden = true; $('bTools').classList.remove('on'); } });
   $('extClose').onclick = () => $('extDlg').close(); $('extDlg').addEventListener('close', () => { K.previewCovered = false; $('extFrame').removeAttribute('src'); });
@@ -812,10 +999,33 @@ K.start = async function ({ title, first }) {
   if (navigator.mediaDevices?.addEventListener) navigator.mediaDevices.addEventListener('devicechange', refreshCameraDevices);
   const phoneUrl = new URL(location.href); phoneUrl.searchParams.delete('edit'); phoneUrl.hash = '';
   $('phoneLink').innerHTML = 'On the phone, open:<br>'; const phoneAnchor = document.createElement('a'); phoneAnchor.href = phoneUrl.href; phoneAnchor.textContent = phoneUrl.href; $('phoneLink').appendChild(phoneAnchor);
-  stage.addEventListener('pointerdown', ev => { const p = toLocal(ev); if (pickMode) { const r = cur.pick(p); if (r) openSection(r[0], r[1]); ev.preventDefault(); return; } try { stage.setPointerCapture(ev.pointerId); } catch (e) {} cur.pointer && cur.pointer.down(p, ev); });
-  stage.addEventListener('pointermove', ev => { const p = toLocal(ev); if (!K.isMobile && cur.P['bg.mode'] === 'tilt') { tilt.tx = clamp((p.x / K.W - .5) * 2, -1, 1); tilt.ty = clamp((p.y / K.H - .5) * 2, -1, 1); } cur.pointer && cur.pointer.move(p, ev); });
-  stage.addEventListener('pointerup', ev => cur.pointer && cur.pointer.up(toLocal(ev), ev));
-  stage.addEventListener('pointercancel', ev => cur.pointer && cur.pointer.cancel && cur.pointer.cancel(toLocal(ev), ev));
+  let homeTap=null;
+  const editingHome=()=>cur?.id==='ragnarok-home-draft' && !K.viewOnly && !K.componentInstance && (showHL || pickMode);
+  stage.addEventListener('pointerdown', ev => {
+    const p=toLocal(ev);homeTap=null;
+    if(editingHome()){
+      const hit=cur.pick?.(p);
+      if(hit)homeTap={screen:cur,id:ev.pointerId,p,hit};
+    }else if(pickMode){const hit=cur.pick(p);if(hit)openSection(hit[0],hit[1]);ev.preventDefault();return;}
+    try{stage.setPointerCapture(ev.pointerId);}catch{}
+    if(!pickMode)cur.pointer?.down(p,ev);
+  });
+  stage.addEventListener('pointermove', ev => {
+    const p=toLocal(ev);
+    if(homeTap && Math.hypot(p.x-homeTap.p.x,p.y-homeTap.p.y)>=4)homeTap=null;
+    if(!K.isMobile && cur.P['bg.mode']==='tilt'){
+      tilt.tx=clamp((p.x/K.W-.5)*2,-1,1);tilt.ty=clamp((p.y/K.H-.5)*2,-1,1);
+    }
+    if(!pickMode)cur.pointer?.move(p,ev);
+  });
+  stage.addEventListener('pointerup', ev => {
+    const tap=homeTap;homeTap=null;
+    if(tap?.screen===cur && tap.id===ev.pointerId && editingHome()){
+      cur.pointer?.cancel?.();if(inspectHomeHit(tap.hit))return;
+    }
+    if(!pickMode)cur.pointer?.up(toLocal(ev),ev);
+  });
+  stage.addEventListener('pointercancel',ev=>{homeTap=null;cur?.pointer?.cancel?.(toLocal(ev),ev);});
   window.addEventListener('deviceorientation', e => { if (e.gamma == null) return; tilt.tx = clamp(e.gamma / 30, -1, 1); tilt.ty = clamp((e.beta - 45) / 30, -1, 1); });
   layout();
   try { await document.fonts.load('500 23px Roboto'); await document.fonts.load('400 14px Roboto'); await document.fonts.load('700 16px Roboto'); } catch (e) {}
@@ -827,8 +1037,8 @@ K.start = async function ({ title, first }) {
   // Old main-Studio bookmarks should return to the Home being designed.
   // Embedded native captures and the explicit Original Home entry keep #home.
   if (ordinaryMainEditor && want === 'home' && !requestedNavigation && K.screens['ragnarok-home-draft']) want = 'ragnarok-home-draft';
-  if (requestedPage?.screen && K.screens[requestedPage.screen]) await chooseNavigation(requestedNavigation);
-  else { await K.show(K.screens[want] ? want : first || K.order[0]); if (requestedPage) await chooseNavigation(requestedNavigation); }
+  if (requestedPage?.screen && K.screens[requestedPage.screen]) await chooseNavigation(requestedNavigation,{restoreHomeURL:true});
+  else { await K.show(K.screens[want] ? want : first || K.order[0]); if (requestedPage) await chooseNavigation(requestedNavigation,{restoreHomeURL:true}); }
   last = performance.now();
   requestAnimationFrame(loop);
   if(!window.StudioElementsEntryLoaded){window.StudioElementsEntryLoaded=true;const elementScript=document.createElement('script');elementScript.src='studio-elements-entry.js?v=gas-motion-1203';document.head.append(elementScript);}
