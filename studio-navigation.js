@@ -304,7 +304,8 @@
       ['Shape','Dust plane','dust.on dust.width dust.depth'],
       ['Shape','Arm stretch','arms.stretchX arms.stretchY'],
       ['Color','Day hue','cycle.dayGasColor cycle.dayGasHue'],
-      ['Color','Night hue','cycle.nightGasColor cycle.nightGasHue cycle.moonTint']
+      ['Color','Night hue','cycle.nightGasColor cycle.nightGasHue cycle.moonTint'],
+      ['Color','Night brightness','cycle.nightGasBrightness']
     ]
   };
   function focusedHomeSubjects(page,specs,definitions) {
