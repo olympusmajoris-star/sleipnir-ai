@@ -725,6 +725,7 @@ function loop(now) {
 K.renderNow = () => render(performance.now());
 K.freeze = on => { frozen = on; };
 K.showHighlights = on => { showHL = on; };
+K.highlightsVisible = () => showHL;
 K.setHover = t => { hover = t; hoverUntil = t ? Infinity : 0; };
 K.currentTarget = () => activeTarget() || sectionTarget() || '';
 K.save = () => save(cur, false);
@@ -781,7 +782,7 @@ K.start = async function ({ title, first }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap'; document.head.appendChild(fl);
   const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=moon-motion-1204'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
-  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=moon-motion-1204';document.head.append(knobs);
+  const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=lunar-surface-1204';document.head.append(knobs);
   const panels=document.createElement('link');panels.rel='stylesheet';panels.href='studio-control-panels.css?v=modules-1203b';document.head.append(panels);
   const shell=document.createElement('link');shell.rel='stylesheet';shell.href='studio-shell.css?v=layout-1203c';shell.onload=()=>{if(stage)layout();};document.head.append(shell);
   document.body.insertAdjacentHTML('afterbegin', HTML);

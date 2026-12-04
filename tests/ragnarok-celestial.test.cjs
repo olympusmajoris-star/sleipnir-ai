@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function scene(reduced=false){
   let screen;const context={Image:class{constructor(){this.naturalWidth=0;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:()=>({}),style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:reduced}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
   const source=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
-  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,sc};'),context);
+  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,lunarIncidence,moonMap,renderMoon,moonSurfaceInspection,sc};'),context);
   return {P:screen.P,...context.window.skyTest};
 }
 test('day and night have continuous sunrise and sunset transitions and night wraps midnight',()=>{
@@ -88,4 +88,27 @@ test('the orbit test displays a mutual binary before selecting a preset, and nev
 test('slow rendered frames do not slow the accelerated calendar or real-time axial motion',()=>{
  const s=scene();s.P['clock.speed']=3600;s.previewDayStart();s.sc.update(.08,1000);const start=s.clockHours();
  s.sc.update(.08,3500);assert.ok(Math.abs(s.clockHours()-start-2.5)<1e-7);
+});
+
+test('quarter-phase terminator is curved and terrain-aware rather than a straight plane',()=>{
+ const s=scene(),b=.19,r=.10;
+ const center=s.lunarIncidence(0,0,1,1,0,0,b,r,.5),edge=s.lunarIncidence(0,.8,.6,1,0,0,b,r,.5);
+ assert.ok(center>edge+.08);assert.ok(edge>0);
+ assert.notEqual(s.lunarIncidence(0,.4,Math.sqrt(.84),1,0,0,b,r,.1),s.lunarIncidence(0,.4,Math.sqrt(.84),1,0,0,b,r,.9));
+});
+test('surface controls retain original texture selections and separate inspection from saved lighting',()=>{
+ const s=scene();const before=JSON.stringify(s.P);
+ s.sc.ui={section:'Moon 1 · Surface & axis'};
+ assert.equal(s.moonSurfaceInspection(),true);s.previewDayStart();assert.equal(s.moonSurfaceInspection(),false);
+ s.previewReturn();assert.equal(JSON.stringify(s.P),before);
+});
+test('a blocked canvas readback is detected and cannot become a black moon texture',()=>{
+ let screen,draws=0;
+ const q={drawImage(){draws++},getImageData(){return {data:new Uint8ClampedArray(256*256*4)}},clearRect(){},save(){},translate(){},beginPath(){},arc(){},clip(){},rotate(){},restore(){},fillRect(){},moveTo(){},lineTo(){},closePath(){},fill(){}};
+ const ctx={Image:class{constructor(){this.naturalWidth=256;this.naturalHeight=256;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:t=>t==='webgl'?null:q,style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:false}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
+ const src=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
+ vm.runInNewContext(src.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.test={moonMap,renderMoon,celestialState};'),ctx);
+ const t=ctx.window.test;
+ assert.equal(t.moonMap('europa').unreadable,true);let n=draws;
+ const m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];assert.ok(t.renderMoon(m,true));assert.ok(draws>n+10,'fallback projects the actual source photo instead of blank pixels');
 });

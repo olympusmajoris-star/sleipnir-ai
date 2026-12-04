@@ -490,7 +490,7 @@
     if((N('binary.clock')==='real'||M.previewControl?.mode==='orbit')&&pairActive())M.binaryAngle=wrap((M.binaryAngle||0)+dt*tau/Math.max(.25,N('binary.period'))*(N('binary.direction')==='reverse'?-1:1),tau);
   }
   function previewDayStart(){
-    M.previewControl={mode:'day',example:!!M.previewControl?.example,hour:wrap(N('clock.sunrise')-Math.max(.5,N('cycle.twilight'))),speed:N('clock.speed')>0?N('clock.speed'):3600,paused:false};
+    M.inspectMoonSurfaces=false;M.previewControl={mode:'day',example:!!M.previewControl?.example,hour:wrap(N('clock.sunrise')-Math.max(.5,N('cycle.twilight'))),speed:N('clock.speed')>0?N('clock.speed'):3600,paused:false};
     M.motionFrame=null;updateSkyReadout(true);K.status?.('Accelerated day started. Use the Time acceleration slider to change speed; Return to saved time stops testing.');
   }
   function previewOrbitsStart(){
@@ -508,7 +508,7 @@
     const el=document.getElementById?.('celestial-clock-readout');if(!el)return;
     const h=clockHours(),minutes=Math.floor(h*60)%1440,t=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'),p=M.previewControl;
     const text=p?(p.mode==='orbit'?(p.example?'Binary example (unsaved)':'Orbit test'):p.paused?'Day paused':(p.speed??N('clock.speed'))+'× day preview')+' · '+t:'Sky time · '+t;
-    if(force||el.textContent!==text)el.textContent=text;
+    const shown=text+(moonSurfaceInspection()?' · Surface inspection':'');if(force||el.textContent!==shown)el.textContent=shown;
   }
 
   function moonState(W,H,i,hour,absolute,sun,day){
@@ -544,12 +544,117 @@
     return {enabled,day,sun:sunLight,moons,lights,strongest,hour,pair};
   }
   function lightAt(L,x,y){const dx=x-L.x,dy=y-L.y,r=Math.max(1,L.reach);return (L.power||0)*Math.exp(-1.7*(dx*dx+dy*dy)/(r*r));}
+  // Direct image textures avoid canvas image readback, which can be blocked by
+  // privacy settings in some browsers. This renderer and its canvas fallback
+  // both keep the original surface mounted on the spinning sphere.
+  const moonGL=[null,null],moonGLFailed=[false,false],moonGLCanvases=[makeCanvas(160,160),makeCanvas(160,160)];
+  function moonSource(id){return moonTextures[id]||(moonTextures[id]=img('home/moons/'+id+'.webp'));}
+  function lunarIncidence(X,Y,Z,sx,sy,sz,bend,roughness,terrain){
+    const xy=Math.hypot(sx,sy);
+    // The terminator follows a spherical surface, with a small non-planar
+    // penumbra across the quarter phase and relief-driven variation.
+    return X*sx+Y*sy+Z*sz+xy*(bend*Z*Z+.055*Z*Z*Z*Z+roughness*(terrain-.5)*Z);
+  }
+  function moonSurfaceInspection(){
+    const section=sc?.ui?.section||'';
+    return M.previewControl?.mode!=='day'&&(M.inspectMoonSurfaces??section.includes('Surface & axis'))&&K.highlightsVisible?.()!==false;
+  }
+  function toggleMoonInspection(){
+    M.inspectMoonSurfaces=!moonSurfaceInspection();
+    if(M.inspectMoonSurfaces&&M.previewControl?.mode==='day'){M.previewControl.mode='orbit';M.previewControl.paused=true;}
+    updateSkyReadout(true);
+    K.status?.(M.inspectMoonSurfaces?'Surface inspection on: both lunar textures are lit for editing only. Press again or Preview to see the actual star-lit crescent.':'Surface inspection off: your actual lunar phases and moonlight are restored.');
+  }
+  function setupMoonGL(i){
+    if(moonGL[i]||moonGLFailed[i])return moonGL[i];
+    try{
+      const canvas=moonGLCanvases[i],gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:false,antialias:false,preserveDrawingBuffer:true});if(!gl)throw Error('No WebGL');
+      const shader=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
+      const vs=shader(gl.VERTEX_SHADER,'attribute vec2 position;varying vec2 uv;void main(){uv=position*.5+.5;gl_Position=vec4(position,0.,1.);}');
+      const fs=shader(gl.FRAGMENT_SHADER,`precision highp float;
+        varying vec2 uv;uniform sampler2D photo;uniform vec3 lightDir,tint,crackColor;uniform vec4 axis,appearance,phaseControls,crackControls;uniform float spin,crackPower,crackKind,inspect,outputSize;
+        float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
+        float chroma(vec3 c){return crackKind>1.5?c.b-c.r:crackKind>.5?c.r-c.b:0.;}
+        float score(vec2 p){vec3 c=texture2D(photo,p).rgb;float d=2./256.;
+          vec3 a=texture2D(photo,p+vec2(d,0.)).rgb,b=texture2D(photo,p-vec2(d,0.)).rgb,
+            e=texture2D(photo,p+vec2(0.,d)).rgb,f=texture2D(photo,p-vec2(0.,d)).rgb;
+          vec3 mean=(a+b+e+f)*.25;
+          return clamp(max(0.,lum(mean)-lum(c))*4.+max(0.,chroma(c)-chroma(mean))*1.2,0.,1.);
+        }
+        void main(){vec2 s=vec2(uv.x*2.-1.,1.-uv.y*2.);float rr=dot(s,s);if(rr>1.){gl_FragColor=vec4(0.);return;}
+          float z=sqrt(max(0.,1.-rr)),east=axis.x*s.x+axis.y*s.y,north=axis.y*axis.z*s.x-axis.x*axis.z*s.y+axis.w*z,front=-axis.y*axis.w*s.x+axis.x*axis.w*s.y+axis.z*z;
+          float lon=atan(east,front)-spin,lat=clamp(north,-1.,1.);
+          vec2 p=vec2(.5+sin(lon)*sqrt(max(0.,1.-lat*lat))*.48,.5+lat*.48);
+          vec3 c=texture2D(photo,p).rgb;
+          float xy=length(lightDir.xy),inc=dot(vec3(s,z),lightDir)+xy*(phaseControls.z*z*z+.055*z*z*z*z+phaseControls.w*(lum(c)-.5)*z);
+          float lit=smoothstep(-phaseControls.x,phaseControls.x,inc),illum=phaseControls.y+(1.-phaseControls.y)*lit*(.30+.70*sqrt(max(0.,inc)));
+          illum=mix(illum,.72+.28*z,inspect);
+          vec3 col=clamp((c-.5)*appearance.y+.5,0.,1.)*mix(vec3(1.),tint*1.4,appearance.z);
+          float em=0.;
+          if(crackPower>.001){float w=crackControls.x/256.,r=crackControls.y/256.,th=crackControls.z,core=score(p),halo=0.;
+            if(w>.0001)core=max(core,max(max(score(p+vec2(w,0.)),score(p-vec2(w,0.))),max(score(p+vec2(0.,w)),score(p-vec2(0.,w)))));
+            if(r>.0001)halo=(score(p+vec2(r,0.))+score(p-vec2(r,0.))+score(p+vec2(0.,r))+score(p-vec2(0.,r)))*.25;
+            em=crackPower*(smoothstep(th,min(.999,th+.22),core)+.20*smoothstep(th*.85,min(.999,th+.22),halo));
+          }
+          gl_FragColor=vec4(clamp(col*appearance.x*illum+crackColor*em,0.,1.),clamp((1.-rr)*outputSize*.7,0.,1.));
+        }`);
+      const prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+      gl.useProgram(prog);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(prog,'position');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+      const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);for(const v of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,v,gl.CLAMP_TO_EDGE);for(const v of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,v,gl.LINEAR);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+      const u=Object.fromEntries(['photo','lightDir','tint','crackColor','axis','appearance','phaseControls','crackControls','spin','crackPower','crackKind','inspect','outputSize'].map(k=>[k,gl.getUniformLocation(prog,k)]));gl.uniform1i(u.photo,0);
+      return moonGL[i]={gl,prog,tex,u,key:'',texture:null,canvas};
+    }catch(e){moonGLFailed[i]=true;return null;}
+  }
+  function renderMoonGL(m,texture,image,key,inspect){
+    const i=m.i-1,g=setupMoonGL(i);if(!g)return null;
+    const {gl,prog,tex,u,canvas}=g,k=m.k;
+    if(gl.isContextLost())return null;
+    try{
+      if(g.key===key)return canvas;
+      gl.useProgram(prog);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
+      if(g.texture!==texture){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);g.texture=texture;}
+      const a=N(k+'axisTilt')*Math.PI/180,b=N(k+'axisLean')*Math.PI/180,z=2*m.phase-1,xy=Math.sqrt(Math.max(0,1-z*z));
+      gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform4f(u.axis,Math.cos(a),Math.sin(a),Math.cos(b),Math.sin(b));gl.uniform3f(u.lightDir,Math.cos(m.angle)*xy,Math.sin(m.angle)*xy,z);
+      gl.uniform3fv(u.tint,rgbOf(N(k+'surfaceColor')));gl.uniform3fv(u.crackColor,rgbOf(N(k+'crackColor')));
+      gl.uniform4f(u.appearance,Math.max(inspect?.4:0,N(k+'surfaceBrightness')),N(k+'detail'),N(k+'surfaceTint'),0);
+      gl.uniform4f(u.phaseControls,Math.max(.10,N(k+'phaseSoftness')),N(k+'earthshine'),N(k+'phaseCurvature'),N(k+'phaseRelief'));
+      gl.uniform4f(u.crackControls,N(k+'crackThickness'),N(k+'crackSpread'),N(k+'crackThreshold'),0);
+      gl.uniform1f(u.spin,m.spin);gl.uniform1f(u.crackPower,m.crackPower);gl.uniform1f(u.crackKind,texture==='europa'?1:texture==='enceladus'?2:0);gl.uniform1f(u.inspect,inspect?1:0);gl.uniform1f(u.outputSize,canvas.width);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);g.key=key;return canvas;
+    }catch(e){moonGLFailed[i]=true;return null;}
+  }
+  // If WebGL and image readback are both blocked, still display the real moon
+  // photo with an animated spherical strip projection and a curved soft shade.
+  function renderMoonDirect(m,image,inspect){
+    const c=moonRenders[m.i-1],q=c.getContext('2d'),n=c.width,k=m.k,r=n/2;
+    q.clearRect(0,0,n,n);q.save();q.translate(r,r);q.beginPath();q.arc(0,0,r-.2,0,tau);q.clip();
+    q.save();q.rotate(N(k+'axisTilt')*Math.PI/180);q.filter='brightness('+Math.max(inspect?.4:0,N(k+'surfaceBrightness'))+') contrast('+N(k+'detail')+')';
+    const iw=image.naturalWidth,ih=image.naturalHeight;
+    for(let j=0;j<n;j+=2){const x=clamp((j+1-r)/r,-.999,.999),u=Math.sin(Math.asin(x)-m.spin),sw=Math.max(2,iw*.017),sx=clamp(iw*(.5+u*.46)-sw/2,0,iw-sw),srcH=ih*.94*Math.sqrt(1-u*u),dstH=n*Math.sqrt(1-x*x);
+      q.drawImage(image,sx,Math.max(0,(ih-srcH)/2),sw,Math.max(1,srcH),j-r-1,-dstH/2,3,dstH);}
+    q.restore();
+    // Draw the dark-side as a curved silhouette, feathered edges across the
+    // terminator; never use a straight wipe. Isolate the source image.
+    q.globalCompositeOperation='source-atop';q.fillStyle=holoRGBA(N(k+'surfaceColor'),N(k+'surfaceTint')*.22);q.fillRect(-r,-r,n,n);
+    if(!inspect){q.save();q.rotate(m.angle);const shade=1-N(k+'earthshine'),bend=N(k+'phaseCurvature')*.35,edge=(1-2*m.phase);
+      const line=y=>r*(edge*Math.sqrt(Math.max(0,1-y*y))-bend*(1-y*y)-.055*Math.pow(1-y*y,2));
+      q.filter='blur('+Math.max(1,n*N(k+'phaseSoftness')*.16)+'px)';q.fillStyle='rgba(0,0,0,'+shade+')';q.beginPath();q.moveTo(-r*2,-r);q.lineTo(line(-1),-r);
+      for(let p=0;p<=40;p++){const y=p/20-1;q.lineTo(line(y),y*r);}q.lineTo(-r*2,r);q.closePath();q.fill();q.restore();}
+    q.restore();q.globalCompositeOperation='source-over';return c;
+  }
+
   function moonMap(id){
     if(moonMaps[id])return moonMaps[id];
-    const image=moonTextures[id]||(moonTextures[id]=img('home/moons/'+id+'.webp'));
+    const image=moonSource(id);
     if(!image.naturalWidth)return null;
     const c=makeCanvas(256,256),q=c.getContext('2d',{willReadFrequently:true});q.drawImage(image,0,0,256,256);
-    const data=q.getImageData(0,0,256,256).data,luma=new Float32Array(65536),cracks=new Float32Array(65536);
+    let data;try{data=q.getImageData(0,0,256,256).data;}catch(e){return moonMaps[id]={unreadable:true};}
+    // A valid central region is never a black transparent placeholder.
+    let energy=0,count=0;for(let y=76;y<180;y+=4)for(let x=76;x<180;x+=4){const j=(y*256+x)*4;energy+=(data[j]+data[j+1]+data[j+2])/3;count++;}
+    if(energy/count<3)return moonMaps[id]={unreadable:true};
+    const luma=new Float32Array(65536),cracks=new Float32Array(65536);
     for(let j=0;j<luma.length;j++)luma[j]=(data[4*j]*.299+data[4*j+1]*.587+data[4*j+2]*.114)/255;
     // Detect the real fractures in the rendered artwork; the emissive map is
     // attached to the same spherical surface and rotates with it.
@@ -561,20 +666,24 @@
     }
     return moonMaps[id]={data,cracks};
   }
-  function renderMoon(m){
-    const k=m.k,texture=N(k+'surface'),map=moonMap(texture);if(!map)return null;
+  function renderMoon(m,inspect=false){
+    const k=m.k,texture=N(k+'surface'),image=moonSource(texture);if(!image.naturalWidth)return null;
     const c=moonRenders[m.i-1],n=c.width,q=c.getContext('2d'),axis=N(k+'axisTilt')*Math.PI/180,lean=N(k+'axisLean')*Math.PI/180;
-    const key=[texture,Math.round(m.spin*160),Math.round(m.phase*100),Math.round(m.angle*160),Math.round(m.pulse*100),...['axisTilt','axisLean','surfaceColor','surfaceTint','detail','surfaceBrightness','phaseSoftness','earthshine','crackOn','crackColor','crackPower','crackThickness','crackSpread','crackThreshold','crackPulse','crackPulseSpeed'].map(a=>N(k+a))].join('|');
+    const key=[texture,Math.round(m.spin*160),Math.round(m.phase*100),Math.round(m.angle*160),Math.round(m.pulse*100),...['axisTilt','axisLean','surfaceColor','surfaceTint','detail','surfaceBrightness','phaseSoftness','phaseCurvature','phaseRelief','earthshine','crackOn','crackColor','crackPower','crackThickness','crackSpread','crackThreshold','crackPulse','crackPulseSpeed'].map(a=>N(k+a)) ,inspect].join('|');
+    const gpu=renderMoonGL(m,texture,image,key,inspect);if(gpu)return gpu;
+    const map=moonMap(texture);
+    if(!map||map.unreadable)return renderMoonDirect(m,image,inspect);
     if(moonKeys[m.i-1]===key)return c;
     moonKeys[m.i-1]=key;
-    const im=q.createImageData(n,n),out=im.data,{data,cracks}=map,co=Math.cos,si=Math.sin,ca=co(axis),sa=si(axis),cb=co(lean),sb=si(lean),tint=rgbOf(N(k+'surfaceColor')),tintAmount=N(k+'surfaceTint'),detail=N(k+'detail'),brightness=N(k+'surfaceBrightness'),earth=N(k+'earthshine'),soft=Math.max(.015,N(k+'phaseSoftness')),crackColor=rgbOf(N(k+'crackColor')),width=Math.round(N(k+'crackThickness')),spread=Math.round(N(k+'crackSpread')),threshold=N(k+'crackThreshold');
+    const im=q.createImageData(n,n),out=im.data,{data,cracks}=map,co=Math.cos,si=Math.sin,ca=co(axis),sa=si(axis),cb=co(lean),sb=si(lean),tint=rgbOf(N(k+'surfaceColor')),tintAmount=N(k+'surfaceTint'),detail=N(k+'detail'),brightness=Math.max(inspect?.4:0,N(k+'surfaceBrightness')),earth=N(k+'earthshine'),soft=Math.max(.10,N(k+'phaseSoftness')),crackColor=rgbOf(N(k+'crackColor')),width=Math.round(N(k+'crackThickness')),spread=Math.round(N(k+'crackSpread')),threshold=N(k+'crackThreshold');
     const sz=2*m.phase-1,sxy=Math.sqrt(Math.max(0,1-sz*sz)),sx=co(m.angle)*sxy,sy=si(m.angle)*sxy;
     for(let y=0;y<n;y++)for(let x=0;x<n;x++){
       const X=(x+.5-n/2)/(n/2),Y=(y+.5-n/2)/(n/2),rr=X*X+Y*Y;if(rr>1)continue;
       const Z=Math.sqrt(1-rr),east=ca*X+sa*Y,north=sa*cb*X-ca*cb*Y+sb*Z,front=-sa*sb*X+ca*sb*Y+cb*Z;
       const lon=Math.atan2(east,front)-m.spin,lat=clamp(north,-1,1),u=si(lon)*Math.sqrt(Math.max(0,1-lat*lat));
       const ix=clamp(Math.round(127.5+u*123),0,255),iy=clamp(Math.round(127.5-lat*123),0,255),j=iy*256+ix,d=(y*n+x)*4;
-      const incidence=X*sx+Y*sy+Z*sz,lit=cycleSmooth(-soft,soft,incidence),illum=earth+(1-earth)*lit*(.48+.52*Math.max(0,incidence)),edge=clamp((1-rr)*n*.7,0,1);
+      const terrain=(data[4*j]*.299+data[4*j+1]*.587+data[4*j+2]*.114)/255;
+      const incidence=lunarIncidence(X,Y,Z,sx,sy,sz,N(k+'phaseCurvature'),N(k+'phaseRelief'),terrain),lit=cycleSmooth(-soft,soft,incidence),illum=inspect?.72+.28*Z:earth+(1-earth)*lit*(.30+.70*Math.sqrt(Math.max(0,incidence))),edge=clamp((1-rr)*n*.7,0,1);
       let emission=0;
       if(m.crackPower>0){
         const sample=(dx,dy)=>cracks[clamp(iy+dy,0,255)*256+clamp(ix+dx,0,255)];
@@ -588,9 +697,9 @@
     }
     q.putImageData(im,0,0);return c;
   }
-  function drawMoon(ctx,m){
-    if(m.visibility<.002)return;const c=renderMoon(m);if(!c)return;
-    ctx.save();ctx.globalAlpha=m.visibility;ctx.globalCompositeOperation='screen';
+  function drawMoon(ctx,m,inspect=false){
+    if(m.visibility<.002&&!inspect)return;const c=renderMoon(m,inspect);if(!c)return;
+    ctx.save();ctx.globalAlpha=inspect?1:m.visibility;ctx.globalCompositeOperation='screen';
     const glow=N(m.k+'glow')*(.15+.85*m.phase),r=m.size*N(m.k+'glowReach');
     fillRadial(ctx,m.x,m.y,r,[[0,holoRGBA(m.color,glow*.5)],[.44,holoRGBA(m.color,glow*.14)],[1,holoRGBA(m.color,0)]]);
     if(m.crackPower>0)fillRadial(ctx,m.x,m.y,m.size*1.2,[[0,holoRGBA(N(m.k+'crackColor'),Math.min(.4,m.crackPower*.13))],[1,holoRGBA(N(m.k+'crackColor'),0)]]);
@@ -1462,7 +1571,7 @@
     for(const o of objects)if(o.z<0)for(const S of sources)shadow(ctx,o.p,S,o.size,o.alpha*.72);
     for(const o of objects)if(o.z<0)drawRock(ctx,o.p,L,o.size,o.art,o.rot,o.alpha,o.orb);ctx.restore();
     for(const o of orbits)if(o.depth<=0&&(sun.day===false||Math.hypot(o.p.x-sun.x,o.p.y-sun.y)>W*N('home.starSize')*.49))drawOrbit(ctx,o,sun);
-    if(C.enabled){if(C.day>.002){ctx.save();ctx.globalAlpha=C.day;drawHole(ctx,sun,W,H);ctx.restore();}for(const m of [...C.moons].sort((a,b)=>(a.depth||0)-(b.depth||0)))drawMoon(ctx,m);}else if(sun.day!==false)drawHole(ctx,sun,W,H);
+    if(C.enabled){if(C.day>.002){ctx.save();ctx.globalAlpha=C.day;drawHole(ctx,sun,W,H);ctx.restore();}for(const m of [...C.moons].sort((a,b)=>(a.depth||0)-(b.depth||0)))drawMoon(ctx,m,!!studio&&moonSurfaceInspection());}else if(sun.day!==false)drawHole(ctx,sun,W,H);
     drawGazeVoid(ctx,L,W,H);
     const useForeground=brightHome();
     const ratio=Math.min(2,window.devicePixelRatio||1),fw=Math.round(W*ratio),fh=Math.round(H*ratio);
@@ -1495,6 +1604,7 @@
     startGroup:'Light source',startSection:'Day & night preview',
     toolbar:[
       {label:'Speed up day',title:'Start a fast 24-hour preview before sunrise; no saved clock changes',pin:true,onclick:previewDayStart},
+      {label:'Inspect moon surfaces',title:'Temporary editing illumination; see the real texture without changing saved moonlight',pin:true,onclick:toggleMoonInspection},
       {label:'Test moon orbits',title:'Hold the sky at night and watch real-time mutual orbits and axial rotation',pin:true,onclick:previewOrbitsStart},
       {label:'Pause / resume day',title:'Pause only sky travel, or resume accelerated day',pin:true,onclick:previewPause},
       {label:'Return to saved time',title:'End the temporary test without changing saved clock settings',pin:true,onclick:previewReturn},
@@ -1591,6 +1701,7 @@
         num(d,'Light source',path,tar,k+'orbitPhase','Orbit phase',i===1?0:180,-360,360,1,'°');
         d('Light source',path,tar,k+'orbitDirection','Extra orbit direction','select','forward',{opts:[['forward','Clockwise'],['reverse','Counterclockwise']]});
         num(d,'Light source',path,tar,k+'dayVisible','Daytime visibility',0,0,1,.01);
+        d('Light source',surf,tar,k+'inspect','Inspect both surfaces / actual shading','action',null,{onclick:toggleMoonInspection});
         d('Light source',surf,tar,k+'surface','Moon surface texture','select',i===1?'europa':'enceladus',{opts:moonSurfaces});
         num(d,'Light source',surf,tar,k+'size','Moon diameter',i===1?.235:.165,.025,.65,.005,'× page width');
         num(d,'Light source',surf,tar,k+'surfaceBrightness','Surface brightness',i===1?1.05:1.0,0,3,.01,'×');
@@ -1610,7 +1721,9 @@
         num(d,'Light source',phase,tar,k+'phaseOffset','Phase offset / orbital elongation',i===1?130:94,-360,360,1,'°');
         num(d,'Light source',phase,tar,k+'phase','Manual illuminated fraction',.7,0,1,.01);
         num(d,'Light source',phase,tar,k+'phaseAngle','Manual lit-side angle',-45,-180,180,1,'°');
-        num(d,'Light source',phase,tar,k+'phaseSoftness','Crescent terminator softness',.08,.015,.45,.005);
+        num(d,'Light source',phase,tar,k+'phaseSoftness','Crescent terminator softness',.18,.10,.45,.005);
+        num(d,'Light source',phase,tar,k+'phaseCurvature','Curved crescent contour',.19,.08,.42,.005);
+        num(d,'Light source',phase,tar,k+'phaseRelief','Terrain-driven terminator detail',.10,0,.25,.005);
         num(d,'Light source',phase,tar,k+'earthshine','Dark-side reflected light',.12,0,1,.01);
         d('Light source',light,tar,k+'lightColor','Light color on gas and objects','color',i===1?'#b9d9ff':'#a3c9ff');
         num(d,'Light source',light,tar,k+'lightPower','Moonlight power',i===1?.64:.46,0,3,.02,'×');
