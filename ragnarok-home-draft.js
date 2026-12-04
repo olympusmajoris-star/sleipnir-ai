@@ -461,7 +461,14 @@
     const x=d*(Math.cos(E)-e),y=d*Math.sqrt(1-e*e)*Math.sin(E),py=y*Math.cos(inc);
     return {x:x*Math.cos(a)-py*Math.sin(a),y:x*Math.sin(a)+py*Math.cos(a),z:y*Math.sin(inc)};
   }
-  const pairActive=()=>N('binary.preset')!=='independent'||!!M.previewControl?.example;
+  // Earlier orbit tests let owners edit and save the binary geometry without
+  // choosing a named preset. Treat that saved custom geometry as an active
+  // orbit, not as independent paths. An explicit Independent choice still
+  // overrides it and is now persisted (the authored default is Automatic).
+  const binaryGeometryDefaults={distance:.31,balance:.5,eccentricity:0,inclination:0,axis:0,phase:0,period:10,periodHours:4,centerX:0,centerY:0,direction:'forward',clock:'real',skyTravel:true,pathSource:'midpoint',syncVisibility:true};
+  function hasCustomBinaryGeometry(){return Object.entries(binaryGeometryDefaults).some(([k,v])=>N('binary.'+k)!==v);}
+  function configuredPair(){const preset=N('binary.preset');return preset==='auto'?hasCustomBinaryGeometry():preset!=='independent';}
+  const pairActive=()=>configuredPair()||!!M.previewControl?.example;
   function pairMoons(W,H,m1,m2,absolute,hour,day,sun){
     if(!pairActive())return null;
     const balance=clamp(N('binary.balance'),0,1),k='moon1.',night=timeWindow(hour,N(k+'rise'),N(k+'set'),N('cycle.twilight'));
@@ -490,11 +497,11 @@
     if((N('binary.clock')==='real'||M.previewControl?.mode==='orbit')&&pairActive())M.binaryAngle=wrap((M.binaryAngle||0)+dt*tau/Math.max(.25,N('binary.period'))*(N('binary.direction')==='reverse'?-1:1),tau);
   }
   function previewDayStart(){
-    M.inspectMoonSurfaces=false;M.previewControl={mode:'day',example:!!M.previewControl?.example,hour:wrap(N('clock.sunrise')-Math.max(.5,N('cycle.twilight'))),speed:N('clock.speed')>0?N('clock.speed'):3600,paused:false};
+    M.inspectMoonSurfaces=false;M.previewControl={mode:'day',example:false,hour:wrap(N('clock.sunrise')-Math.max(.5,N('cycle.twilight'))),speed:N('clock.speed')>0?N('clock.speed'):3600,paused:false};
     M.motionFrame=null;updateSkyReadout(true);K.status?.('Accelerated day started. Use the Time acceleration slider to change speed; Return to saved time stops testing.');
   }
   function previewOrbitsStart(){
-    const rise=N('moon1.rise'),set=N('moon1.set'),span=Math.max(.1,wrap(set-rise));M.previewControl={mode:'orbit',hour:wrap(rise+span*.5),paused:true,example:N('binary.preset')==='independent'};M.motionFrame=null;updateSkyReadout(true);
+    const rise=N('moon1.rise'),set=N('moon1.set'),span=Math.max(.1,wrap(set-rise));M.previewControl={mode:'orbit',hour:wrap(rise+span*.5),paused:true,example:!configuredPair()};M.motionFrame=null;updateSkyReadout(true);
     K.status?.(M.previewControl.example?'Showing a temporary balanced binary example. Pick a preset to retain it; distance, orbit speed and axis controls work live.':'Moon orbit test: sky held at night. Real-time orbit and axial spin keep moving.');
   }
   function previewPause(){
@@ -1675,7 +1682,7 @@
       num(d,'Light source',lt,'clock','cycle.objectLight','Directional illumination on icons and rocks',.58,0,2,.02,'×');
       num(d,'Light source',lt,'clock','cycle.objectDarkness','Night-side object darkness',.25,0,.85,.01);
       const binary='Two-moon orbit presets';
-      d('Light source',binary,'binaryOrbit','binary.preset','Choose mutual orbit preset','select','independent',{opts:Object.entries(orbitPresets).map(([id,p])=>[id,p.label]),info:'Picking a binary preset loads its editable geometry and starts a night orbit test.'});
+      d('Light source',binary,'binaryOrbit','binary.preset','Choose mutual orbit preset','select','auto',{opts:[['auto','Automatic · use saved orbit settings'],['custom','Custom · keep my exact geometry'],...Object.entries(orbitPresets).map(([id,p])=>[id,p.label])],info:'Automatic restores saved custom geometry. Custom keeps every adjustment. Independent disables mutual orbit. Named presets load their geometry.'});
       d('Light source',binary,'binaryOrbit','binary.test','Test moon orbits now','action',null,{onclick:previewOrbitsStart});
       d('Light source',binary,'binaryOrbit','binary.guide','Show both orbital paths','bool',true);
       d('Light source',binary,'binaryOrbit','binary.skyTravel','Carry the pair across the night sky','bool',true);
@@ -2139,7 +2146,13 @@
     },
     onShow(){M.motionFrame=null;if(M.previewClock==null)M.previewClock=N('clock.hour');if(M.innerPreviewClock==null)M.innerPreviewClock=N('clock.hour');updateSkyReadout(true);M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
-    onSet(k,v){if(k==='binary.preset'&&v==='independent'&&M.previewControl)M.previewControl.example=false;
+    onSet(k,v){if(k==='binary.preset'&&M.previewControl)M.previewControl.example=false;
+      // Editing the example converts it into a real, savable custom orbit.
+      // Do not reapply a template or replace any existing geometry.
+      if(k.startsWith('binary.')&&Object.hasOwn(binaryGeometryDefaults,k.slice(7))&&M.previewControl?.example&&M.active&&!K.componentInstance&&K.cur===sc){
+        M.previewControl.example=false;K.setVal('binary.preset','custom');
+        K.status?.('Custom mutual orbit enabled. Your exact geometry and timing will be saved.');
+      }
       if(k==='binary.preset'&&M.active&&!K.componentInstance&&K.cur===sc&&applyOrbitPreset(v,(key,value)=>K.setVal(key,value))){M.binaryAngle=0;previewOrbitsStart();}
       if(k==='clock.mode')M.previewControl=null;
       if(k==='clock.speed'&&M.previewControl?.mode==='day')M.previewControl.speed=Math.max(0,N('clock.speed'));

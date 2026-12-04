@@ -81,7 +81,7 @@ test('one-click day preview changes only transient playback; advances, pauses an
 
 test('the orbit test displays a mutual binary before selecting a preset, and never saves it',()=>{
  const s=scene(),epoch=Date.UTC(2026,11,4)/3600000,W=402,H=874;const before=JSON.stringify(s.P);
- assert.equal(s.P['binary.preset'],'independent');s.previewOrbitsStart();assert.ok(s.M.previewControl.example);
+ assert.equal(s.P['binary.preset'],'auto');s.previewOrbitsStart();assert.ok(s.M.previewControl.example);
  const a=s.celestialState(W,H,0,epoch);assert.ok(a.pair);s.advanceCelestialMotion(2);const b=s.celestialState(W,H,0,epoch);assert.notEqual(a.moons[0].x,b.moons[0].x);
  s.previewReturn();assert.equal(JSON.stringify(s.P),before);assert.equal(s.celestialState(W,H,0,epoch).pair,null);
 });
@@ -122,4 +122,17 @@ test('black GPU output cannot cover the underlying actual moon photograph during
  const canvas={save(){},restore(){},createRadialGradient(){return {addColorStop(){}}},fillRect(){},beginPath(){},arc(){},fill(){},drawImage(im){draws.push([this.globalCompositeOperation,im]);}};
  const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];t.drawMoon(canvas,m);
  assert.equal(draws.length,2);assert.equal(draws[0][0],'source-over');assert.equal(draws[0][1],t.moonDirectRenders[0]);assert.equal(draws[1][0],'screen');assert.equal(draws[1][1].black,true);
+});
+
+
+test('saved custom binary geometry without an explicit preset is restored after reload and in fast-day playback',()=>{
+ const s=scene(),epoch=Date.UTC(2026,11,4)/3600000,W=402,H=874;
+ Object.assign(s.P,{'binary.axis':-6,'binary.period':96.5,'binary.balance':.7,'binary.centerX':-.14,'binary.distance':.565,'binary.inclination':37.5,'binary.periodHours':4.3,'binary.eccentricity':.29});
+ const before=JSON.stringify(s.P);const a=s.celestialState(W,H,21,epoch+21);assert.ok(a.pair);assert.equal(a.pair.balance,.7);
+ s.advanceCelestialMotion(96.5/4);const b=s.celestialState(W,H,21,epoch+21);assert.ok(Math.abs(b.pair.phase-a.pair.phase-Math.PI/2)<1e-8);assert.notEqual(b.moons[0].x,a.moons[0].x);
+ s.previewDayStart();assert.ok(s.celestialState(W,H,21,epoch+21).pair);assert.equal(s.M.previewControl.example,false);
+ s.previewReturn();assert.equal(JSON.stringify(s.P),before);
+ s.P['binary.preset']='independent';assert.equal(s.celestialState(W,H,21,epoch+21).pair,null);
+ s.previewOrbitsStart();assert.ok(s.M.previewControl.example);
+ s.previewDayStart();assert.equal(s.celestialState(W,H,21,epoch+21).pair,null);
 });
