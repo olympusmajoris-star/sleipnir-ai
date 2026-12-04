@@ -132,7 +132,9 @@
     if(!brightHome()||!N('pageDebris.on'))return;const b=pageDebrisBounds(W,H);if(b.h<1)return;
     const particles=pageDebrisParticles(W,H,front);
     M.g[front?'frontPageDebris':'backPageDebris']=particles;
-    ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip();for(const p of particles)navFragment(ctx,p.art,p.x,p.y,p.size,p.angle,p.opacity);ctx.restore();
+    ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip();
+    if(M.lighting?.enabled&&N('cycle.allObjectShadows'))for(const p of particles)if(p.size>=9)shadow(ctx,p,M.lighting.shadowSun,p.size,p.opacity*.5);
+    for(const p of particles)navFragment(ctx,p.art,p.x,p.y,p.size,p.angle,p.opacity);ctx.restore();
   }
   function localDebris(ctx,k,positions,x,y,span,t,front){
     if(!N(k+'on'))return;
@@ -552,9 +554,20 @@
   function intersectsSky(W,H,p,r){return p.x+r>0&&p.x-r<W&&p.y+r>0&&p.y-r<H;}
   function sunMargin(W){return W*N('home.starSize')*.59+4;}
   function sunArc(W,H,t){return skyArc(W,H,t,N('light.x'),N('home.starY'),N('clock.solarWidth'),N('clock.solarHeight'),1,sunMargin(W));}
+  // The star has an independent offscreen return. Moon sky paths are not changed.
+  // In live mode, the default 18:00-to-06:00 return is twelve real hours.
+  function solarNightReturn(W,H,f,margin,edgeY,lateral,low){
+    f=clamp(f,0,1);
+    const east=W+margin,west=-margin,reach=W*lateral,below=H+margin+H*low;
+    const outward=t=>1-Math.pow(1-clamp(t,0,1),3);
+    const descent=t=>Math.pow(cycleSmooth(0,1,t),2);
+    if(f<.25){const t=f*4;return {x:east+reach*outward(t),y:edgeY+(below-edgeY)*descent(t)};}
+    if(f<.75){const t=(f-.25)*2;return {x:east+reach+(west-reach-east-reach)*cycleSmooth(0,1,t),y:below};}
+    const t=(1-f)*4;return {x:west-reach*outward(t),y:edgeY+(below-edgeY)*descent(t)};
+  }
   function virtualSun(W,H,hour){
-    const rise=N('clock.sunrise'),set=Math.max(rise+.25,N('clock.sunset')),span=clamp(wrap(set-rise),.1,23.9),u=wrap(hour-rise);
-    const p=closedSkyPath(W,H,hour,rise,set,N('light.x'),N('home.starY'),N('clock.solarWidth'),N('clock.solarHeight'),1,sunMargin(W));
+    const rise=N('clock.sunrise'),set=Math.max(rise+.25,N('clock.sunset')),span=clamp(wrap(set-rise),.1,23.9),u=wrap(hour-rise),margin=sunMargin(W);
+    const p=u<=span?sunArc(W,H,u/span):solarNightReturn(W,H,(u-span)/(24-span),margin,H*(N('home.starY')+N('clock.solarHeight')),N('clock.returnLateral'),N('clock.returnLow'));
     const a=u<=span?Math.PI*u/span:Math.PI+Math.PI*(u-span)/(24-span);
     return {...p,z:W*N('cycle.solarDepth')*Math.sin(a)};
   }
@@ -727,7 +740,9 @@
     const pair=enabled?pairMoons(W,H,moon1,moon2,absolute,hour,day,projected):null;
     const moons=enabled?[moon1,moon2]:[],lights=[sunLight,...moons].filter(m=>m.power>.001||m.emission>.001);
     const strongest=lights.reduce((a,b)=>(b.power||0)>(a.power||0)?b:a,sunLight);
-    return {enabled,day,sun:sunLight,shadowSun:starShadowState(W,H,projected,day,sunLight.power),starResidual:(1-day)*N('cycle.offscreenStarLight')*starDistanceFalloff(W,H,projected),moons,lights,strongest,hour,pair};
+    const shadowSun={...starShadowState(W,H,projected,day,sunLight.power),color:sunColor,reach:sunLight.reach};
+    const objectLights=[{...sunLight,power:shadowSun.power},...moons].filter(m=>m.power>.001||m.emission>.001);
+    return {enabled,day,sun:sunLight,shadowSun,objectLights,starResidual:(1-day)*N('cycle.offscreenStarLight')*starDistanceFalloff(W,H,projected),moons,lights,strongest,hour,pair};
   }
   function lightAt(L,x,y){const dx=x-L.x,dy=y-L.y,r=Math.max(1,L.reach);return (L.power||0)*Math.exp(-1.7*(dx*dx+dy*dy)/(r*r));}
   // Direct image textures avoid canvas image readback, which can be blocked by
@@ -1034,7 +1049,7 @@
     const q=litIcon.getContext('2d'),n=litIcon.width,dark=(1-C.day)*N('cycle.objectDarkness');
     q.clearRect(0,0,n,n);q.globalCompositeOperation='source-over';q.filter='brightness('+Math.max(.18,1-dark)+')';q.drawImage(im,0,0,n,n);q.filter='none';
     q.globalCompositeOperation='source-atop';
-    for(const source of C.lights){const strength=clamp(lightAt({...source,power:(source.power||0)+(source.emission||0)},p.x,p.y)*N('cycle.objectLight'),0,.8);if(strength<.002)continue;const a=Math.atan2(source.y-p.y,source.x-p.x)-(L||0),x=Math.cos(a)*n*.48,y=Math.sin(a)*n*.48;
+    for(const source of (C.objectLights||C.lights)){const strength=clamp(lightAt({...source,power:(source.power||0)+(source.emission||0)},p.x,p.y)*N('cycle.objectLight'),0,.8);if(strength<.002)continue;const a=Math.atan2(source.y-p.y,source.x-p.x)-(L||0),x=Math.cos(a)*n*.48,y=Math.sin(a)*n*.48;
       const g=q.createLinearGradient(n/2+x,n/2+y,n/2-x,n/2-y);g.addColorStop(0,holoRGBA(source.color,strength));g.addColorStop(.65,holoRGBA(source.color,0));g.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=g;q.fillRect(0,0,n,n);
     }
     q.globalCompositeOperation='source-over';ctx.drawImage(litIcon,-size/2,-size/2,size,size);
@@ -1737,12 +1752,15 @@
     const i=ART[art===6?'home':'share'];if(i){q.drawImage(i,-size/2,-size/2,size,size);return true;}
     return false;
   }
+  function solarCastRay(x,y,L){
+    const dx=x-L.x,dy=y-L.y,d=Math.max(.001,Math.hypot(dx,dy));return {x:dx/d,y:dy/d};
+  }
   function shadow(ctx,P,L,size,alpha=1){
     if(!N('shadow.on')||size<9)return;
     const dx=P.x-L.x,dy=P.y-L.y,dist=Math.hypot(dx,dy);if(dist<6)return;
-    const a=Math.atan2(dy,dx),l=size*N('shadow.length')*(.72+dist/(K.W*1.5))*(L.shadowLengthScale??1),w=size*.42;
-    ctx.save();ctx.translate(P.x,P.y+size*.18);ctx.rotate(a);
-    const g=ctx.createLinearGradient(0,0,l,0);const op=N('shadow.strength')*alpha*clamp((L.power??1)*(L.shadow??1),0,1);
+    const a=Math.atan2(dy,dx),l=size*N('shadow.length')*(.72+Math.min(dist/(K.W*1.5),1.8))*(L.shadowLengthScale??1),w=size*.42;
+    ctx.save();ctx.translate(P.x,P.y);ctx.rotate(a);
+    const g=ctx.createLinearGradient(0,0,l,0);const op=N('shadow.strength')*alpha*(L.iconStrength??clamp((L.power??1)*(L.shadow??1),0,1));
     g.addColorStop(0,'rgba(0,0,0,'+op+')');g.addColorStop(.58,'rgba(0,0,0,'+op*.66+')');g.addColorStop(1,'rgba(0,0,0,0)');
     ctx.fillStyle=g;ctx.filter='blur('+N('shadow.softness')*(L.shadowSoftnessScale??1)+'px)';
     ctx.beginPath();ctx.moveTo(-size*.07,-w/2);ctx.lineTo(l,-w*.12);ctx.lineTo(l,w*.12);ctx.lineTo(-size*.07,w/2);ctx.quadraticCurveTo(-size*.15,0,-size*.07,-w/2);ctx.fill();
@@ -1759,11 +1777,12 @@
     if(orb){q.beginPath();q.arc(0,0,s*.37,0,tau);q.clip();}
     const ok=actualRock(q,art,orb?s*1.08:s*.83);q.restore();if(!ok)return;
     // Re-light the real silhouette from the same source point.
-    const a=Math.atan2(L.y-P.y,L.x-P.x),vx=Math.cos(a),vy=Math.sin(a);
+    const source=M.lighting?.enabled&&N('cycle.allObjectShadows')?M.lighting.shadowSun:L;
+    const a=Math.atan2(source.y-P.y,source.x-P.x),vx=Math.cos(a),vy=Math.sin(a);
     q.globalCompositeOperation='source-atop';
     const g=q.createLinearGradient(s/2+vx*s*.48,s/2+vy*s*.48,s/2-vx*s*.48,s/2-vy*s*.48);
-    const d=N('light.rockShade'),warm=N('light.rockGlow')*clamp(L.power??1,0,1)*Math.max(.28,1-Math.hypot(P.x-L.x,P.y-L.y)/K.H);
-    g.addColorStop(0,holoRGBA(L.color||'#ffcc92',warm));g.addColorStop(.26,holoRGBA(L.color||'#e8b170',warm*.24));
+    const d=N('light.rockShade'),warm=N('light.rockGlow')*clamp(source.power??1,0,1)*Math.max(.28,1-Math.hypot(P.x-source.x,P.y-source.y)/K.H);
+    g.addColorStop(0,holoRGBA(source.color||'#ffcc92',warm));g.addColorStop(.26,holoRGBA(source.color||'#e8b170',warm*.24));
     g.addColorStop(.49,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(2,4,10,'+d+')');
     q.fillStyle=g;q.fillRect(0,0,s,s);q.globalCompositeOperation='source-over';
     ctx.save();ctx.globalAlpha=dim;ctx.drawImage(rockBuffer,P.x-size*.6,P.y-size*.6,size*1.2,size*1.2);ctx.restore();
@@ -1820,12 +1839,17 @@
     const tw=ctx.measureText(txt).width,bw=N('home.logoSize'),bx=W*N('home.logoX'),by=H*N('home.logoY');
     M.g.brand=N('home.brand')?{x,y,w:tw+6,h:fs*1.35}:null;M.g.logo=N('home.logoOn')?{x:bx,y:by,w:bw,h:bw}:null;
     if(N('home.logoOn')&&brand.naturalWidth){
-      ctx.save();ctx.translate(bx,by);ctx.rotate(N('home.logoRot')*Math.PI/180);ctx.globalAlpha=N('home.logoOpacity');ctx.drawImage(brand,-bw/2,-bw/2,bw,bw);ctx.restore();
+      ctx.save();ctx.translate(bx,by);ctx.rotate(N('home.logoRot')*Math.PI/180);ctx.globalAlpha=N('home.logoOpacity');
+      if(M.lighting?.enabled&&N('shadow.on')&&N('cycle.allObjectShadows')){const S=M.lighting.shadowSun,r=solarCastRay(bx,by,S);ctx.shadowColor=holoRGBA('#18110b',S.iconStrength*.65);ctx.shadowBlur=N('shadow.softness')*(S.shadowSoftnessScale??1);ctx.shadowOffsetX=r.x*bw*.11;ctx.shadowOffsetY=r.y*bw*.11;}
+      ctx.drawImage(brand,-bw/2,-bw/2,bw,bw);ctx.restore();
     }
     if(!N('home.brand')){ctx.restore();return;}
     const q=letterBuffer.getContext('2d'),cw=letterBuffer.width,ch=letterBuffer.height;
     q.clearRect(0,0,cw,ch);q.save();q.font='700 '+fs*2+'px Georgia,serif';q.textAlign='center';q.textBaseline='middle';
-    q.shadowColor='rgba(16,9,4,.75)';q.shadowBlur=N('home.brandShadow')*2;q.fillStyle=N('home.brandColor');q.fillText(txt,cw/2,ch/2);q.restore();
+    q.shadowColor='rgba(16,9,4,.75)';q.shadowBlur=N('home.brandShadow')*2;
+    if(M.lighting?.enabled&&N('shadow.on')&&N('cycle.allObjectShadows')){const S=M.lighting.shadowSun,r=solarCastRay(x,y,S),a=-N('home.brandRot')*Math.PI/180,amount=N('home.brandShadow')*.70;
+      q.shadowOffsetX=(r.x*Math.cos(a)-r.y*Math.sin(a))*amount;q.shadowOffsetY=(r.x*Math.sin(a)+r.y*Math.cos(a))*amount;q.shadowColor=holoRGBA('#100904',S.iconStrength*.75);}
+    q.fillStyle=N('home.brandColor');q.fillText(txt,cw/2,ch/2);q.restore();
     ctx.translate(x,y);ctx.rotate(N('home.brandRot')*Math.PI/180);ctx.globalAlpha=N('home.brandOpacity');
     ctx.drawImage(letterBuffer,-cw/4,-ch/4,cw/2,ch/2);
     ctx.restore();
@@ -1860,6 +1884,7 @@
         ctx.globalAlpha=N('home.labelOpacity')*N(k+'labelOpacity');ctx.fillStyle=N(k+'labelColorSource')==='custom'?N(k+'labelColor'):N('home.labelColor');
         ctx.shadowBlur=N('home.labelShadowBlur')*N(k+'labelShadowScale');ctx.shadowColor=holoRGBA(N('home.labelShadowColor'),N('home.labelShadowOpacity')*Math.min(1,N(k+'labelShadowScale')));
         ctx.shadowOffsetX=N('home.labelShadowX');ctx.shadowOffsetY=N('home.labelShadowY');
+        if(M.lighting?.enabled&&N('cycle.allObjectShadows')){const S=M.lighting.shadowSun,r=solarCastRay(lx,ly,S),amount=Math.hypot(N('home.labelShadowX'),N('home.labelShadowY'));ctx.shadowOffsetX=r.x*amount;ctx.shadowOffsetY=r.y*amount;}
         const lines=[];if(N('home.labelWrap')){
           const maxWidth=N(k+'labelWidth')*N('home.labelWidth'),words=text.trim().split(/\s+/),fit=word=>{if(ctx.measureText(word).width<=maxWidth)return [word];const pieces=[];let part='';for(const char of word){if(part&&ctx.measureText(part+char).width>maxWidth){pieces.push(part);part='';}part+=char;}if(part)pieces.push(part);return pieces;};
           let line='';for(const word of words.flatMap(fit)){const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>maxWidth){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);
@@ -1904,12 +1929,12 @@
     const ux=p.x*Math.cos(g.angle)-p.y*Math.sin(g.angle),uy=p.x*Math.sin(g.angle)+p.y*Math.cos(g.angle);
     const P={x:g.x+ux,y:g.y+uy},dx=P.x-L.x,dy=P.y-L.y,dist=Math.hypot(dx,dy);if(dist<4)return;
     const angle=Math.atan2(dy,dx)+N('gaze.shadowAngle')*Math.PI/180,ax=Math.cos(angle),ay=Math.sin(angle);
-    const len=p.size*N('gaze.shadowLength')*(.8+dist/W*.45)*(L.shadowLengthScale??1),width=p.size*N('gaze.shadowWidth');
+    const len=p.size*N('gaze.shadowLength')*(.8+Math.min(dist/W,3)*.45)*(L.shadowLengthScale??1),width=p.size*N('gaze.shadowWidth');
     if(len<1||width<1)return;
     const m=gazeShadowMask.getContext('2d'),b=gazeShadowBeam.getContext('2d'),bw=gazeShadowBeam.width,bh=gazeShadowBeam.height;
     m.clearRect(0,0,256,256);m.save();m.translate(128,128);m.rotate(g.angle-angle+Math.PI/2);
     if(treeReady())m.drawImage(treePreviewArt,-110,-110,220,220);else asset.draw(m,gazeStoneState(),0,0,220,M.gazeTime||0,1,'rock');m.restore();
-    paintDustShadow(ctx,P,angle,len,width,N('gaze.shadowDarkness')*N('search.opacity')*N('gaze.runeOpacity')*clamp((L.power??1)*(L.shadow??1),0,1),N('gaze.shadowSoftness')*(L.shadowSoftnessScale??1),N('gaze.shadowOffset'));
+    paintDustShadow(ctx,P,angle,len,width,N('gaze.shadowDarkness')*N('search.opacity')*N('gaze.runeOpacity')*(L.iconStrength??clamp((L.power??1)*(L.shadow??1),0,1)),N('gaze.shadowSoftness')*(L.shadowSoftnessScale??1),N('gaze.shadowOffset'));
   }
   // The category remnants use exactly the same star-relative projection as
   // the Gaze stone. Each actual alpha silhouette creates its own dust shadow.
@@ -1937,7 +1962,7 @@
     // shadow power is still zero, and noon retains the authored strength.
     const strength=L.iconStrength??Math.sqrt(clamp((L.power??1)*(L.shadow??1),0,1));
     return {P,angle:Math.atan2(dy,dx)+N('gaze.shadowAngle')*Math.PI/180+N(k+'castAngle')*Math.PI/180,
-      len:size*N('gaze.shadowLength')*(.8+dist/W*.45)*N(k+'castLength')*(L.shadowLengthScale??1),
+      len:size*N('gaze.shadowLength')*(.8+Math.min(dist/W,3)*.45)*N(k+'castLength')*(L.shadowLengthScale??1),
       width:size*N('gaze.shadowWidth')*N(k+'castWidth'),
       opacity:N('gaze.shadowDarkness')*N(k+'castDarkness')*strength,
       softness:N('gaze.shadowSoftness')*N(k+'castSoftness')*(L.shadowSoftnessScale??1),offset:N(k+'castOffset')};
@@ -2045,6 +2070,7 @@
       ctx.fillStyle=M.lighting?.enabled?mixColor(N('gaze.titleColor'),'#e4edff',1-M.lighting.day):N('gaze.titleColor');ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=N('gaze.titleShadow');
       const p=runeLayout();
       const tx=N('gaze.titleX')+(runeMode()?p.x:0),ty=runeMode()?p.labelY:N('gaze.titleY');
+      if(M.lighting?.enabled&&N('cycle.allObjectShadows')){const r=solarCastRay(g.x+tx*Math.cos(g.angle)-ty*Math.sin(g.angle),g.y+tx*Math.sin(g.angle)+ty*Math.cos(g.angle),M.lighting.shadowSun);ctx.shadowOffsetX=r.x*N('gaze.titleShadow')*.6;ctx.shadowOffsetY=r.y*N('gaze.titleShadow')*.6;}
       ctx.fillText(N('gaze.title'),tx,ty);
       M.g.gazeLabel={x:tx,y:ty,w:ctx.measureText(N('gaze.title')).width,h:font*1.2};
       ctx.restore();return;
@@ -2178,6 +2204,7 @@
       M.g.dock.push({x,y:yy,baseY,label,size:sz,key,k});
     }
     localDebris(ctx,'dock.debris.',M.g.dock,W/2,y,W+60,t,false);
+    if(M.lighting?.enabled&&N('cycle.allObjectShadows'))for(const p of M.g.dock)shadow(ctx,p,M.lighting.shadowSun,p.size,N(p.k+'opacity')*.65);
     for(const p of M.g.dock){
       const {key,k,label,x,y:yy,size:sz}=p;
       if(runeNav){
@@ -2189,6 +2216,7 @@
         paintCarved(ctx,carvedAsset(key,N(k+'asset')),S,x,yy,sz,t,N(k+'opacity'),N(k+'layer'));
       }
       if(labels){ctx.save();ctx.font='600 '+N('dock.font')+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=N(k+'labelColor');ctx.shadowColor='#000';ctx.shadowBlur=3;const labelX=x+N(k+'labelX'),labelY=yy+sz*.45+N(k+'labelGap');
+        if(M.lighting?.enabled&&N('cycle.allObjectShadows')){const r=solarCastRay(labelX,labelY,M.lighting.shadowSun);ctx.shadowOffsetX=r.x*1.6;ctx.shadowOffsetY=r.y*1.6;}
         ctx.fillText(N(k+'label'),labelX,labelY);
         p.labelBox={x:labelX,y:labelY+N('dock.font')*.55,w:ctx.measureText(N(k+'label')).width,h:N('dock.font')*1.1};ctx.restore();}
     }
@@ -2298,6 +2326,8 @@
       num(d,'Light source','Solar path','solarPath','clock.sunset','Sunset (local hour)',18,12,24,.05,'h');
       num(d,'Light source','Solar path','solarPath','clock.solarWidth','Solar arc width',.85,.1,1.8);
       num(d,'Light source','Solar path','solarPath','clock.solarHeight','Solar arc height',.18,0,.7);
+      num(d,'Light source','Solar path','solarPath','clock.returnLateral','Night return east / west extension',2.2,.25,4,.05,'× page width');
+      num(d,'Light source','Solar path','solarPath','clock.returnLow','Night return depth below screen',.05,0,.8,.01,'× page height');
       d('Light source','Solar path','solarPath','cycle.sunGuide','Show Sun path editing guide','bool',true);
       d('Light source','Day & night preview','clock','cycle.on','Day / night cycle with two moons','bool',true);
       num(d,'Light source','Day & night preview','clock','cycle.twilight','Sunrise / sunset transition duration',1.5,.05,6,.05,'h');
@@ -2327,6 +2357,7 @@
       d('Light source',iconShadows,'clock','home.remnantShadows','Category objects cast star-lit shadows','bool',true);
       d('Light source',iconShadows,'clock','shadow.on','Projected shadows','bool',true);
       num(d,'Light source',iconShadows,'clock','cycle.iconShadowFloor','Minimum overnight icon shadow',.57,0,1,.01,'× daylight');
+      d('Light source',iconShadows,'clock','cycle.allObjectShadows','All page objects follow the star’s shadow direction','bool',true);
       d('Light source',iconShadows,'clock','preview.shadowSet','After sunset','action',null,{onclick:()=>previewOffscreenShadows(N('clock.sunset')+1)});
       d('Light source',iconShadows,'clock','preview.shadowMid','Middle of the night','action',null,{onclick:()=>previewOffscreenShadows(N('clock.sunset')+wrap(N('clock.sunrise')-N('clock.sunset'))/2)});
       d('Light source',iconShadows,'clock','preview.shadowRise','Before sunrise','action',null,{onclick:()=>previewOffscreenShadows(N('clock.sunrise')-2)});
