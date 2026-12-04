@@ -290,7 +290,7 @@
       ['Crack glow','Open all crack controls','openCracks']
     ],
     'icon-shadows': [
-      ['Overnight strength','Visibility and strength','home.remnantShadows shadow.on cycle.offscreenShadows cycle.iconShadowFloor'],
+      ['Overnight strength','Visibility and strength','home.remnantShadows shadow.on cycle.offscreenShadows cycle.iconShadowFloor cycle.allObjectShadows'],
       ['Distance & shape','Distance and orbit depth','cycle.shadowFalloff cycle.solarDepth'],
       ['Distance & shape','Length and softness','cycle.offscreenShadowLength cycle.offscreenShadowSoftness'],
       ['Preview','Offscreen positions','preview.shadowSet preview.shadowMid preview.shadowRise'],
