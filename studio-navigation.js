@@ -109,6 +109,7 @@
         whole(HOME, 'Home you are designing', {defaultGroup: 'Light source'}),
         screen('layout', 'Layout & camera', HOME, ['Camera']),
         screen('light-source', 'Light source & clock', HOME, ['Light source']),
+        screen('celestial-markers', 'Holographic markers', HOME, ['Holographic markers'], {defaultGroup:'Holographic markers'}),
         screen('day-night', 'Day & night cycle', HOME, ['Light source'], {defaultGroup:'Light source',sections:{'Light source':['Day & night preview','Solar path','Celestial illumination','Source']}}),
         screen('icon-shadows', 'Icon shadows', HOME, ['Light source'], {defaultGroup:'Light source',sections:{'Light source':['Icon shadows']}}),
         screen('moon-orbits', 'Two-moon orbit presets', HOME, ['Light source'], {defaultGroup:'Light source',sections:{'Light source':['Two-moon orbit presets']}}),
@@ -224,7 +225,7 @@
   const celestialSubjects = ['Day & night', 'Star', 'Icon shadows', 'Moon 1', 'Moon 2', 'Two-moon orbit', 'Gas & dust'];
   const celestialPages = new Set(['light-source', 'day-night']);
   const homeDefaults = {'whole-page':'Day & night', 'day-night':'Day & night', 'light-source':'Star',
-    'moon-1':'Surface', 'moon-2':'Surface', 'moon-orbits':'Presets', 'gas-motion':'Motion', 'icon-shadows':'Overnight strength'};
+    'celestial-markers':'Timing', 'moon-1':'Surface', 'moon-2':'Surface', 'moon-orbits':'Presets', 'gas-motion':'Motion', 'icon-shadows':'Overnight strength'};
   function homeSubjectName(group, section) {
     if (group === 'Light source') {
       if (section.startsWith('Moon 1 ·')) return 'Moon 1';
@@ -336,6 +337,19 @@
   function subjectId(label){return label.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');}
   function homeSubjects(page, specs) {
     if (page?.screen !== HOME || page.action || page.url) return [];
+    if(page.id==='celestial-markers'){
+      const g='Holographic markers';
+      const subjects=[
+        ['Timing',['Marker timing']],
+        ['Appearance',['Marker appearance']],
+        ['Placement',['Marker placement']],
+        ['Outer chunks',['Outer chunk 1','Outer chunk 2','Outer chunk 3','Outer chunk 4']],
+        ['Inner chunk',['Inner chunk']],
+        ['Star & moons',['Star · Nidavellir','Moon 1 · Europa','Moon 2 · Enceladus']],
+        ['Preview',['Preview']]
+      ];
+      return subjects.map(([label,sections])=>({id:subjectId(label),label,pairs:sections.filter(sec=>specs.some(r=>r.group===g&&r.section===sec)).map(sec=>[g,sec])})).filter(s=>s.pairs.length);
+    }
     const focused = focusedHomeFields[/^moon-[12]$/.test(page.id)?'moon':page.id];
     if(focused)return focusedHomeSubjects(page,specs,focused);
     const available = new Map();
@@ -362,6 +376,7 @@
     if(!specs.some(row=>row.group===group && row.section===section))return null;
     const focus=(page,label,subjects)=>subjects.length?{page,label,subjects,hit:[group,section,...hit.slice(2,3)]}:null;
     const featured=(page,label)=>focus(page,label,homeSubjects(getPage('sleipnir','home',page),specs));
+    if(group==='Holographic markers')return featured('celestial-markers',section);
     const moon=group==='Light source' && /^Moon ([12]) ·/.exec(section);
     if(moon)return featured('moon-'+moon[1],'Moon '+moon[1]);
     if((group==='Environment' && ['Gas & dust motion','Cosmic dust','Spiral arms'].includes(section)) || section==='Gas stretch')return featured('gas-motion','Gas & dust');
