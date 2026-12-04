@@ -68,6 +68,7 @@
     'Surface inspection':'inspect openCracks',
     'Surface & size':'surface size surfaceBrightness detail',
     'Surface color':'surfaceColor surfaceTint',
+    'Independent side brightness':'litSurfaceGain shadowSurfaceGain',
     'Bright-side fracture detail':'litCrackDetail litCrackColor litCrackThreshold',
     'Axial orientation':'rotation axisTilt axisLean axisGuide',
     'Axial rotation speed':'spinMode spinRate spinSpeed spinDirection',
@@ -95,6 +96,7 @@
     'Sun & twilight light':'cycle.sunColor cycle.twilightColor cycle.sunPower',
     'Night ambient':'cycle.nightColor cycle.nightAmbient',
     'Physical scene illumination':'cycle.dustLight cycle.nightDustVisibility cycle.objectLight cycle.objectDarkness',
+    'Day gas hue':'cycle.dayGasColor cycle.dayGasHue',
     'Night gas hue':'cycle.nightGasColor cycle.nightGasHue cycle.moonTint cycle.offscreenStarLight',
     'Offscreen star shadows':'cycle.offscreenShadows cycle.shadowFalloff cycle.offscreenShadowSoftness cycle.offscreenShadowLength cycle.solarDepth',
 

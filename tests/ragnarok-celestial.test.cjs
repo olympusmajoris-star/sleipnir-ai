@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function scene(reduced=false){
   let screen;const context={Image:class{constructor(){this.naturalWidth=0;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:()=>({}),style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:reduced}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
   const source=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
-  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewEverythingStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,lunarIncidence,moonMap,renderMoon,moonSurfaceInspection,lunarGasLighting,fissureLevels,gasPlacement,closedSkyPath,intersectsSky,atmosphereLight,moonFaceState,previewCracks,moonLightSample,moonSurfaceFilter,sc};'),context);
+  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewEverythingStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,lunarIncidence,moonMap,renderMoon,moonSurfaceInspection,lunarGasLighting,fissureLevels,gasPlacement,closedSkyPath,intersectsSky,atmosphereLight,moonFaceState,previewCracks,moonLightSample,moonSurfaceFilter,moonSideExposure,applyAtmosphereHue,categoryShadowProjection,sc};'),context);
   return {P:screen.P,...context.window.skyTest};
 }
 test('day and night have continuous sunrise and sunset transitions and night wraps midnight',()=>{
@@ -225,7 +225,7 @@ test('max crack preview only changes chosen moon temporarily and restores origin
 test('same atmospheric material receives full unmodified daylight and a distinct adjustable night hue',()=>{
  const s=scene(),e=Date.UTC(2026,11,4)/3600000;
  const day=s.atmosphereLight(s.celestialState(402,874,12,e+12)),night=s.atmosphereLight(s.celestialState(402,874,0,e));
- assert.deepEqual(Array.from(day.base),[1,1,1]);assert.ok(night.base.every(v=>v<.25));assert.ok(night.moon.every(m=>m.power>0));
+ assert.deepEqual(Array.from(day.base),[1,1,1]);assert.deepEqual(Array.from(night.base),[1,1,1]);assert.equal(night.nightHueAmount,s.P['cycle.nightGasHue']);assert.equal(day.nightHueAmount,0);assert.ok(night.moon.every(m=>m.power>0));
  for(const m of night.moon){assert.ok(m.color[2]>m.color[0]+.2,'visible night hue shift');}
  s.P['cycle.moonTint']=0;s.P['cycle.nightGasHue']=0;const neutral=s.atmosphereLight(s.celestialState(402,874,0,e));assert.ok(neutral.moon.every(m=>m.color.every(v=>v===1)));
 });
@@ -245,7 +245,7 @@ test('two full 24-hour cycles: relative star position determines lunar phase and
      if(old){const p=old.moons[i];assert.ok(Math.abs(m.phase-p.phase)<.16,'no sudden phase flips');}
    }
    const light=s.atmosphereLight(C);assert.ok(light.base.every(v=>v>=0&&v<=1));
-   if(C.day===0)assert.ok(light.base[2]>light.base[0]);
+   if(C.day===0){assert.deepEqual(Array.from(light.base),[1,1,1]);assert.equal(light.nightHue,s.P['cycle.nightGasColor']);}
    old=C;
  }
  for(let i=0;i<2;i++){assert.ok(Math.max(...phases[i])-Math.min(...phases[i])>.2);assert.ok(Math.max(...angles[i])-Math.min(...angles[i])>1);}
@@ -277,4 +277,31 @@ test('lit-side fracture pigment is visible even without emissive glow and is dra
  const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];m.crackPower=0;
  t.drawMoonFissures(target,m,1);assert.equal(draws.length,1);assert.equal(draws[0][0],'source-over');assert.equal(draws[0][1],screen.P['moon1.litCrackDetail']);
  assert.ok(ops.some(x=>x[1].includes('fissure-atlas')));assert.ok(ops.some(x=>x[0]==='destination-out'),'pigment is excluded from the dark side');
+});
+
+test('each moon has independent bright and dark surface exposure, neutral by default',()=>{
+ const s=scene(),m1={k:'moon1.'},m2={k:'moon2.'};
+ assert.equal(s.moonSideExposure(m1).bright,1);assert.equal(s.moonSideExposure(m1).dark,1);
+ s.P['moon1.litSurfaceGain']=5;s.P['moon1.shadowSurfaceGain']=0;
+ assert.equal(s.moonSideExposure(m1).bright,5);assert.equal(s.moonSideExposure(m1).dark,0);
+ assert.equal(s.moonSideExposure(m2).bright,1);assert.equal(s.moonSideExposure(m2).dark,1);
+});
+test('night hue is a luminance-preserving color blend, not a veil or opacity multiplier',()=>{
+ const s=scene(),e=Date.UTC(2026,11,4)/3600000,night=s.atmosphereLight(s.celestialState(402,874,0,e));
+ const ops=[],gradient={addColorStop(){}},q={save(){},restore(){},fillRect(){ops.push([this.globalCompositeOperation,this.globalAlpha,this.fillStyle]);},createRadialGradient(){return gradient;},beginPath(){},arc(){},fill(){ops.push([this.globalCompositeOperation,this.globalAlpha]);}};
+ s.applyAtmosphereHue(q,402,874,night);assert.ok(ops.length);assert.ok(ops.every(x=>x[0]==='color'));assert.equal(ops[0][2],s.P['cycle.nightGasColor']);
+ for(let h=0;h<24;h+=.25){const l=s.atmosphereLight(s.celestialState(402,874,h,e+h));assert.deepEqual(Array.from(l.base),[1,1,1]);}
+});
+test('icon projection follows solar position across the entire day and remains faint offscreen',()=>{
+ const s=scene(),W=402,H=874,e=Date.UTC(2026,11,4)/3600000,a={id:'grocery'};
+ for(const material of ['originalTiles','modern','norse','glassTiles','debrisTiles','remnants']){
+  s.P['home.objectMaterial']=material;
+  for(const h of [0,6,9,12,15,18,21,23.9]){
+   const L=s.celestialState(W,H,h,e+h).shadowSun,p=s.categoryShadowProjection(a,L,W,H);
+   assert.ok(p.opacity>0);const expected=Math.atan2(p.P.y-L.y,p.P.x-L.x)+(s.P['gaze.shadowAngle']+s.P['object.grocery.castAngle'])*Math.PI/180;
+   assert.ok(Math.abs(p.angle-expected)<1e-10);
+   if(h===0)assert.ok(p.opacity<s.categoryShadowProjection(a,s.celestialState(W,H,12,e+12).shadowSun,W,H).opacity);
+  }
+ }
+ s.P['object.grocery.castOn']=false;assert.equal(s.categoryShadowProjection(a,s.celestialState(W,H,12,e+12).shadowSun,W,H),null);
 });

@@ -106,3 +106,11 @@ test('Home-specific keys do not change other screens or unknown topics',()=>{
   assert.equal(controlModule('look.pulse','Look','sky'),'Pulse');
   assert.equal(controlModule('_studioLayers.width','Size & placement',home.id),'Dimensions');
 });
+
+test('both moons expose two independent surface brightness sliders in one compact module',()=>{
+ for(const i of [1,2]){
+  const k='moon'+i+'.',rows=home.spec.filter(s=>s.k===k+'litSurfaceGain'||s.k===k+'shadowSurfaceGain');
+  assert.equal(rows.length,2);assert.ok(rows.every(s=>s.value===1&&s.type==='num'&&s.opts.min===0));
+  assert.ok(rows.every(s=>controlModule(s.k,s.section,home.id)==='Independent side brightness'));
+ }
+});
