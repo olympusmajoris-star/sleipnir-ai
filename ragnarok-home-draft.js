@@ -450,7 +450,25 @@
   function intersectsSky(W,H,p,r){return p.x+r>0&&p.x-r<W&&p.y+r>0&&p.y-r<H;}
   function sunMargin(W){return W*N('home.starSize')*.59+4;}
   function sunArc(W,H,t){return skyArc(W,H,t,N('light.x'),N('home.starY'),N('clock.solarWidth'),N('clock.solarHeight'),1,sunMargin(W));}
-  function virtualSun(W,H,hour){return closedSkyPath(W,H,hour,N('clock.sunrise'),Math.max(N('clock.sunrise')+.25,N('clock.sunset')),N('light.x'),N('home.starY'),N('clock.solarWidth'),N('clock.solarHeight'),1,sunMargin(W));}
+  function virtualSun(W,H,hour){
+    const rise=N('clock.sunrise'),set=Math.max(rise+.25,N('clock.sunset')),span=clamp(wrap(set-rise),.1,23.9),u=wrap(hour-rise);
+    const p=closedSkyPath(W,H,hour,rise,set,N('light.x'),N('home.starY'),N('clock.solarWidth'),N('clock.solarHeight'),1,sunMargin(W));
+    const a=u<=span?Math.PI*u/span:Math.PI+Math.PI*(u-span)/(24-span);
+    return {...p,z:W*N('cycle.solarDepth')*Math.sin(a)};
+  }
+  function starDistanceFalloff(W,H,sun){const d=Math.hypot(sun.x-W/2,sun.y-H/2,sun.z||0)/Math.max(1,W);return 1/(1+N('cycle.shadowFalloff')*d*d);}
+  function starShadowState(W,H,projected,day,sunPower){
+    const residual=(1-day)*N('cycle.offscreenShadows')*starDistanceFalloff(W,H,projected);
+    return {...projected,id:'sun',power:sunPower+residual,shadow:1,shadowSoftnessScale:1+(1-day)*(N('cycle.offscreenShadowSoftness')-1),shadowLengthScale:1+(1-day)*(N('cycle.offscreenShadowLength')-1)};
+  }
+  function updateStarLitMoon(m,W,H,sun,absolute){
+    const k=m.k;
+    if(N(k+'phaseMode')!=='star'){m.phase=N(k+'phase');m.angle=N(k+'phaseAngle')*Math.PI/180;m.reflection=N(k+'phaseLightPower');return;}
+    const epoch=Date.UTC(2026,11,4)/3600000,orbitalPhase=tau*((absolute-epoch)/Math.max(.1,N(k+'phasePeriod')*24)+N(k+'phaseOffset')/360);
+    const dx=sun.x-m.x,dy=sun.y-m.y,dz=(sun.z||0)-(m.depth||0)-W*N(k+'phaseDepth')*Math.cos(orbitalPhase),distance=Math.max(.001,Math.hypot(dx,dy,dz));
+    m.angle=Math.atan2(dy,dx);m.phase=clamp((1+dz/distance)/2,0,1);
+    m.reflection=N(k+'phaseLightPower')*(.68+.32/(1+Math.pow(distance/(W*2),2)));
+  }
   function moonMargin(W,k){return W*(N(k+'size')*Math.max(.5,N(k+'glowReach'))+N(k+'orbitRadius'))+4;}
   function moonArc(W,H,k,t){return skyArc(W,H,t,N(k+'x'),N(k+'y'),N(k+'pathWidth'),N(k+'pathHeight'),N(k+'direction')==='reverse'?-1:1,moonMargin(W,k));}
   function moonSkyPosition(W,H,k,hour){return closedSkyPath(W,H,hour,N(k+'rise'),N(k+'set'),N(k+'x'),N(k+'y'),N(k+'pathWidth'),N(k+'pathHeight'),N(k+'direction')==='reverse'?-1:1,moonMargin(W,k));}
@@ -512,8 +530,8 @@
     m2.x=cx+off.x*(1-balance);m2.y=cy+off.y*(1-balance);m2.depth=off.z*(1-balance);
     for(const m of [m1,m2]){
       const mk=m.k;setMoonVisibility(W,H,m);
+      updateStarLitMoon(m,W,H,sun,absolute);
       setMoonLight(m,moonLightingWeight(mk,hour,day,N('binary.syncVisibility')?k:mk));
-      if(N(mk+'phaseMode')==='star')m.angle=Math.atan2(sun.y-m.y,sun.x-m.x);
     }
     return {x:cx,y:cy,balance,phase};
   }
@@ -559,34 +577,28 @@
     const k='moon'+i+'.',p=moonSkyPosition(W,H,k,hour);
     const orbit=tau*(absolute/Math.max(.1,N(k+'orbitPeriod'))+N(k+'orbitPhase')/360)*(N(k+'orbitDirection')==='reverse'?-1:1);
     p.x+=W*N(k+'orbitRadius')*Math.cos(orbit);p.y+=W*N(k+'orbitRadius')*N(k+'orbitIncline')*Math.sin(orbit);
-    // Visible illuminated fraction tracks orbital elongation; the terminator
-    // faces the actual projected Sun, including its below-horizon position.
     const epoch=Date.UTC(2026,11,4)/3600000;
-    const phaseAngle=tau*((absolute-epoch)/Math.max(.1,N(k+'phasePeriod')*24)+N(k+'phaseOffset')/360);
-    const phase=N(k+'phaseMode')==='star'?.5-.5*Math.cos(phaseAngle):N(k+'phase');
-    const angle=N(k+'phaseMode')==='star'?Math.atan2(sun.y-p.y,sun.x-p.x):N(k+'phaseAngle')*Math.PI/180;
     const visibility=N(k+'on')&&intersectsSky(W,H,p,W*N(k+'size')*Math.max(.5,N(k+'glowReach')))?1:0;
     const weight=moonLightingWeight(k,hour,day,k);
     const spin=N(k+'rotation')*Math.PI/180+(noMotion&&!M.previewControl?0:N(k+'spinMode')==='real'?(M.moonSpin?.[i-1]||0):((absolute-epoch)*N(k+'spinSpeed')*(N(k+'spinDirection')==='reverse'?-1:1)*Math.PI/180)%tau);
     const pulse=1+N(k+'crackPulse')*.5*Math.sin((noMotion?0:((absolute-epoch)*N(k+'crackPulseSpeed')*tau)%tau));
     const crackLightPower=N(k+'crackOn')?N(k+'crackPower')*pulse:0,crackPower=M.crackPreview===i?10:crackLightPower;
-    const power=weight*N(k+'lightPower')*(.10+.90*phase);
-    const emission=weight*crackLightPower*N(k+'crackLight')*.025;
-    return {...p,id:'moon'+i,k,i,size:W*N(k+'size'),visibility,phase,angle,spin,pulse,crackPower,crackLightPower,power,emission,color:N(k+'lightColor'),reach:W*N(k+'reach'),shadow:N(k+'shadows')};
+    const m={...p,id:'moon'+i,k,i,size:W*N(k+'size'),visibility,spin,pulse,crackPower,crackLightPower,color:N(k+'lightColor'),reach:W*N(k+'reach'),shadow:N(k+'shadows')};
+    updateStarLitMoon(m,W,H,sun,absolute);setMoonLight(m,weight);return m;
   }
   function celestialState(W,H,hour=clockHours(),absolute=clockPhaseHours()){
     const enabled=brightHome()&&isStar()&&(N('cycle.on')||!!M.previewControl);
     const rise=N('clock.sunrise'),set=Math.max(rise+.25,N('clock.sunset'));
     const daytime=timeWindow(hour,rise,set,N('cycle.twilight')),day=enabled?daytime.weight:1;
     const sun=(N('clock.solarPath')||M.previewControl?.mode==='day')?virtualSun(W,H,hour):{x:W*N('light.x'),y:H*N('home.starY')};
-    const projected=virtualSun(W,H,hour);
+    const projected={...sun,z:sun.z||0};
     const sunColor=mixColor(N('cycle.sunColor'),N('cycle.twilightColor'),(1-day)*.85);
     const moon1=moonState(W,H,1,hour,absolute,projected,day),moon2=moonState(W,H,2,hour,absolute,projected,day);
     const sunLight={...sun,id:'sun',visibility:intersectsSky(W,H,sun,sunMargin(W)-4)?1:0,power:enabled?day*N('cycle.sunPower'):1,color:sunColor,reach:W*N('light.reach'),shadow:1};
     const pair=enabled?pairMoons(W,H,moon1,moon2,absolute,hour,day,projected):null;
     const moons=enabled?[moon1,moon2]:[],lights=[sunLight,...moons].filter(m=>m.power>.001||m.emission>.001);
     const strongest=lights.reduce((a,b)=>(b.power||0)>(a.power||0)?b:a,sunLight);
-    return {enabled,day,sun:sunLight,moons,lights,strongest,hour,pair};
+    return {enabled,day,sun:sunLight,shadowSun:starShadowState(W,H,projected,day,sunLight.power),starResidual:(1-day)*N('cycle.offscreenStarLight')*starDistanceFalloff(W,H,projected),moons,lights,strongest,hour,pair};
   }
   function lightAt(L,x,y){const dx=x-L.x,dy=y-L.y,r=Math.max(1,L.reach);return (L.power||0)*Math.exp(-1.7*(dx*dx+dy*dy)/(r*r));}
   // Direct image textures avoid canvas image readback, which can be blocked by
@@ -690,21 +702,59 @@
     q.filter='blur('+Math.max(1,n*N(k+'phaseSoftness')*.16)+'px)';q.beginPath();q.moveTo(-r*2,-r);q.lineTo(line(-1),-r);
     for(let p=0;p<=40;p++){const y=p/20-1;q.lineTo(line(y),y*r);}q.lineTo(-r*2,r);q.closePath();q.fill();
   }
+  const lunarShadeBuffers=[makeCanvas(160,160),makeCanvas(160,160)],lunarDarkBuffers=[makeCanvas(160,160),makeCanvas(160,160)],lunarMaskKeys=['',''],litFissureBuffer=makeCanvas(160,160);
+  function moonLightProfile(m){
+    const k=m.k,sz=2*m.phase-1,xy=Math.sqrt(Math.max(0,1-sz*sz));
+    return {sx:Math.cos(m.angle)*xy,sy:Math.sin(m.angle)*xy,sz,bend:N(k+'phaseCurvature'),relief:N(k+'phaseRelief'),soft:Math.max(.10,N(k+'phaseSoftness')),reflected:clamp(N(k+'earthshine'),0,1),exposure:m.dark?N(k+'darkFaceExposure'):1,reflection:m.reflection??1};
+  }
+  function moonLightSample(m,x,y,z,p=moonLightProfile(m)){
+    const terrain=.5+.17*Math.sin(x*19+m.spin)*Math.cos(y*15-m.spin*.75);
+    const incidence=lunarIncidence(x,y,z,p.sx,p.sy,p.sz,p.bend,p.relief,terrain);
+    const lit=cycleSmooth(-p.soft,p.soft,incidence);
+    const illum=clamp((p.reflected+(1-p.reflected)*lit*(.40+.60*Math.sqrt(Math.max(0,incidence)))*p.reflection)*p.exposure,0,1);
+    return {lit,illum};
+  }
+  function moonLightMasks(m,n){
+    const i=m.i-1,shade=lunarShadeBuffers[i],dark=lunarDarkBuffers[i],q=shade.getContext('2d'),b=dark.getContext('2d'),k=m.k;
+    if(!q?.createImageData||!q?.putImageData||!b?.createImageData||!b?.putImageData)return null;
+    const key=[Math.round(m.phase*140),Math.round(m.angle*160),Math.round((m.reflection??1)*80),Math.round(m.spin*20),m.dark,...['earthshine','phaseCurvature','phaseRelief','phaseSoftness','darkFaceExposure'].map(a=>N(k+a))].join('|');
+    if(lunarMaskKeys[i]===key)return {shade,dark};lunarMaskKeys[i]=key;
+    const a=q.createImageData(n,n),d=b.createImageData(n,n),half=n/2,profile=moonLightProfile(m);
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){const X=(x+.5-half)/half,Y=(y+.5-half)/half,rr=X*X+Y*Y;if(rr>=1)continue;
+      const Z=Math.sqrt(1-rr),sample=moonLightSample(m,X,Y,Z,profile),j=(y*n+x)*4,v=Math.round(sample.illum*255);a.data[j]=a.data[j+1]=a.data[j+2]=v;a.data[j+3]=255;
+      d.data[j]=d.data[j+1]=d.data[j+2]=255;d.data[j+3]=Math.round((1-sample.lit)*255);}
+    q.putImageData(a,0,0);b.putImageData(d,0,0);return {shade,dark};
+  }
+  function moonSurfaceFilter(k,inspect){
+    const raw=Math.max(inspect?.4:0,N(k+'surfaceBrightness')),detail=Math.max(.62,N(k+'detail')),extra=Math.max(0,raw-1);
+    const contrast=detail/(1+extra*.45),brightness=raw<=1?raw:1+extra*.10;
+    return 'contrast('+contrast+') brightness('+brightness+')';
+  }
   function drawMoonFissures(ctx,m,visibility){
-    if(m.crackPower<=0||!moonFissureAtlas.naturalWidth)return;
+    if((m.crackPower<=0&&N(m.k+'litCrackDetail')<=0)||!moonFissureAtlas.naturalWidth)return;
     const k=m.k,idx=moonSurfaces.findIndex(v=>v[0]===N(k+'surface'));if(idx<0)return;
     const c=moonFissures[m.i-1],q=c.getContext('2d'),n=c.width,r=n/2;
-    q.clearRect(0,0,n,n);q.save();q.translate(r,r);q.beginPath();q.arc(0,0,r-.4,0,tau);q.clip();
-    q.rotate(N(k+'axisTilt')*Math.PI/180);
-    for(const [level,weight] of fissureLevels(N(k+'crackThreshold'))){
-      const index=idx*3+level;q.globalAlpha=weight;
-      projectMoonPhoto(q,moonFissureAtlas,m,n,index%6*128,Math.floor(index/6)*128,128,128);
-    }q.restore();
-    if(N(k+'crackDarkOnly')&&!M.inspectMoonSurfaces){
-      const mask=fissureDarkMask.getContext('2d');mask.clearRect(0,0,n,n);
-      mask.save();mask.translate(r,r);mask.rotate(m.angle);mask.fillStyle='#fff';paintMoonDarkSide(mask,m,n);mask.restore();
-      q.save();q.globalCompositeOperation='destination-in';q.drawImage(fissureDarkMask,0,0);q.restore();
+    const project=(target,threshold)=>{
+      target.clearRect(0,0,n,n);target.save();target.translate(r,r);target.beginPath();target.arc(0,0,r-.4,0,tau);target.clip();target.rotate(N(k+'axisTilt')*Math.PI/180);
+      for(const [level,weight] of fissureLevels(threshold)){const index=idx*3+level;target.globalAlpha=weight;projectMoonPhoto(target,moonFissureAtlas,m,n,index%6*128,Math.floor(index/6)*128,128,128);}target.restore();
+    };
+    if(m.crackPower>0)project(q,N(k+'crackThreshold'));
+    let darkMask=null;
+    if(!m.inspect){
+      const masks=moonLightMasks(m,n);
+      if(masks)darkMask=masks.dark;
+      else{const mask=fissureDarkMask.getContext('2d');mask.clearRect(0,0,n,n);mask.save();mask.translate(r,r);mask.rotate(m.angle);mask.fillStyle='#fff';paintMoonDarkSide(mask,m,n);mask.restore();darkMask=fissureDarkMask;}
     }
+    // The bright side retains the real colored fissure markings, as pigment,
+    // independently of whether emission is enabled on the dark face.
+    if(darkMask&&N(k+'litCrackDetail')>0){
+      const l=litFissureBuffer.getContext('2d');project(l,N(k+'litCrackThreshold'));l.save();
+      l.globalCompositeOperation='destination-out';l.drawImage(darkMask,0,0);
+      l.globalCompositeOperation='source-in';l.fillStyle=N(k+'litCrackColor');l.fillRect(0,0,n,n);l.restore();
+      ctx.save();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=visibility*N(k+'litCrackDetail');ctx.drawImage(litFissureBuffer,m.x-m.size/2,m.y-m.size/2,m.size,m.size);ctx.restore();
+    }
+    if(m.crackPower<=0)return;
+    if(N(k+'crackDarkOnly')&&darkMask){q.save();q.globalCompositeOperation='destination-in';q.drawImage(darkMask,0,0);q.restore();}
     q.save();q.globalCompositeOperation='source-in';q.fillStyle=N(k+'crackColor');q.fillRect(0,0,n,n);q.restore();
     const power=m.crackPower,alpha=clamp(1-Math.exp(-power*.95),0,1),size=m.size,x=m.x-size/2,y=m.y-size/2,thick=N(k+'crackThickness')*size/n,spread=N(k+'crackSpread')*size/n;
     ctx.save();ctx.beginPath();ctx.arc(m.x,m.y,size*.5,0,tau);ctx.clip();
@@ -721,20 +771,22 @@
   }
   function moonFaceState(m,inspect=false){
     const dark=!inspect&&N(m.k+'darkFace');
-    return {...m,dark,phase:dark?Math.min(m.phase,N(m.k+'maxLitFraction')):m.phase};
+    return {...m,dark,inspect,phase:dark?Math.min(m.phase,N(m.k+'maxLitFraction')):m.phase};
   }
   function renderMoonDirect(m,image,inspect){
     const c=moonDirectRenders[m.i-1],q=c.getContext('2d'),n=c.width,k=m.k,r=n/2;
     q.clearRect(0,0,n,n);q.save();q.translate(r,r);q.beginPath();q.arc(0,0,r-.2,0,tau);q.clip();
-    q.save();q.rotate(N(k+'axisTilt')*Math.PI/180);q.filter='brightness('+Math.max(inspect?.4:0,N(k+'surfaceBrightness'))+') contrast('+N(k+'detail')+')';
+    q.save();q.rotate(N(k+'axisTilt')*Math.PI/180);q.filter=moonSurfaceFilter(k,inspect);
     projectMoonPhoto(q,image,m,n,0,0,image.naturalWidth,image.naturalHeight);
     q.restore();
     // Draw the dark-side as a curved silhouette, feathered edges across the
     // terminator; never use a straight wipe. Isolate the source image.
     q.globalCompositeOperation='source-atop';q.fillStyle=holoRGBA(N(k+'surfaceColor'),N(k+'surfaceTint')*.22);q.fillRect(-r,-r,n,n);
-    if(!inspect){q.save();q.rotate(m.angle);const shade=1-clamp(N(k+'earthshine'),0,1);
-      q.fillStyle='rgba(0,0,0,'+shade+')';paintMoonDarkSide(q,m,n);q.restore();
-      if(m.dark){q.fillStyle='rgba(0,0,0,'+(1-N(k+'darkFaceExposure'))+')';q.fillRect(-r,-r,n,n);}
+    if(!inspect){
+      const masks=moonLightMasks(m,n);
+      if(masks){q.globalCompositeOperation='multiply';q.drawImage(masks.shade,-r,-r,n,n);}
+      else{q.save();q.rotate(m.angle);const shade=1-clamp(N(k+'earthshine'),0,1);q.fillStyle='rgba(0,0,0,'+shade+')';paintMoonDarkSide(q,m,n);q.restore();
+        if(m.dark){q.fillStyle='rgba(0,0,0,'+(1-N(k+'darkFaceExposure'))+')';q.fillRect(-r,-r,n,n);}}
     }
     q.restore();q.globalCompositeOperation='source-over';return c;
   }
@@ -797,7 +849,7 @@
     // Always paint the original photograph using drawImage, even when a GPU
     // silently returns an opaque black texture. A successful WebGL call is
     // not proof that a browser actually uploaded the image.
-    const face=moonFaceState(m,inspect),base=renderMoonDirect(face,image,inspect),c=renderMoon({...face,crackPower:0},inspect);
+    const face=moonFaceState(m,inspect),base=renderMoonDirect(face,image,inspect),c=!inspect&&moonLightMasks(face,base.width)?null:renderMoon({...face,crackPower:0},inspect);
     ctx.save();ctx.globalAlpha=inspect?1:m.visibility;ctx.globalCompositeOperation='screen';
     const glow=N(m.k+'glow')*(.15+.85*m.phase),r=m.size*N(m.k+'glowReach');
     fillRadial(ctx,m.x,m.y,r,[[0,holoRGBA(m.color,glow*.5)],[.44,holoRGBA(m.color,glow*.14)],[1,holoRGBA(m.color,0)]]);
@@ -1213,13 +1265,15 @@
   }
   const cloudMaterial=makeCanvas(402,874),cloudExposure=makeCanvas(402,874);
   function atmosphereLight(C){
-    // Preserve the material's original warm pigment; changing source light
-    // changes exposure. Color is optional and independently controllable.
     const day=clamp(C.day,0,1),night=1-day,visibility=N('cycle.nightDustVisibility');
     const ambient=clamp(N('cycle.nightAmbient')*.60*visibility*night,0,1);
     const tint=N('cycle.moonTint'),neutralize=(col,amount)=>{const peak=Math.max(...col,.0001);return col.map(v=>1+(v/peak-1)*amount);};
-    return {base:[1,1,1].map((_,i)=>clamp(day+ambient*neutralize(rgbOf(N('cycle.nightColor')),tint)[i],0,1)),
-      moon:C.moons.map(m=>({x:m.x,y:m.y,reach:m.reach,power:clamp((m.power+(m.emission||0))*N('cycle.dustLight')*visibility*.58,0,2),color:neutralize(rgbOf(m.color),tint)}))};
+    const hue=neutralize(rgbOf(N('cycle.nightGasColor')),N('cycle.nightGasHue'));
+    const mixHue=col=>col.map((v,i)=>v*(day+night*hue[i]));
+    const residual=clamp((C.starResidual||0)*visibility,0,1);
+    return {base:[1,1,1].map((_,i)=>clamp(day+(ambient+residual*.65)*hue[i]*neutralize(rgbOf(N('cycle.nightColor')),tint*.35)[i],0,1)),
+      moon:C.moons.map(m=>({x:m.x,y:m.y,reach:m.reach,power:clamp((m.power+(m.emission||0))*N('cycle.dustLight')*visibility*.58,0,2),color:mixHue(neutralize(rgbOf(m.color),tint))})),
+      star:{x:C.shadowSun.x,y:C.shadowSun.y,reach:C.sun.reach,power:residual*.35,color:hue}};
   }
   function drawUnifiedAtmosphere(ctx,W,H,C,now){
     // Distant sky is unchanged; generate the precise daytime haze and gas
@@ -1245,7 +1299,7 @@
     // blue sky fill, no loss of the soft daytime cloud structure.
     const light=atmosphereLight(C);l.globalCompositeOperation='source-over';l.globalAlpha=1;l.fillStyle='rgb('+light.base.map(v=>Math.round(v*255)).join(',')+')';l.fillRect(0,0,W,H);
     l.globalCompositeOperation='lighter';
-    for(const m of light.moon){if(m.power<.001)continue;const hex='#'+m.color.map(v=>Math.round(clamp(v,0,1)*255).toString(16).padStart(2,'0')).join(''),reach=Math.max(m.reach,1);
+    for(const m of [...light.moon,light.star]){if(m.power<.001)continue;const hex='#'+m.color.map(v=>Math.round(clamp(v,0,1)*255).toString(16).padStart(2,'0')).join(''),reach=Math.max(m.reach,1);
       for(let pass=0;pass<Math.ceil(m.power);pass++){const a=clamp(m.power-pass,0,1);fillRadial(l,m.x,m.y,reach*1.65,[[0,holoRGBA(hex,a)],[.45,holoRGBA(hex,a*.66)],[1,holoRGBA(hex,0)]]);}
     }
     l.globalCompositeOperation='source-over';q.globalCompositeOperation='multiply';q.drawImage(cloudExposure,0,0,W,H);q.globalCompositeOperation='source-over';
@@ -1307,11 +1361,11 @@
   function shadow(ctx,P,L,size,alpha=1){
     if(!N('shadow.on')||size<9)return;
     const dx=P.x-L.x,dy=P.y-L.y,dist=Math.hypot(dx,dy);if(dist<6)return;
-    const a=Math.atan2(dy,dx),l=size*N('shadow.length')*(.72+dist/(K.W*1.5)),w=size*.42;
+    const a=Math.atan2(dy,dx),l=size*N('shadow.length')*(.72+dist/(K.W*1.5))*(L.shadowLengthScale??1),w=size*.42;
     ctx.save();ctx.translate(P.x,P.y+size*.18);ctx.rotate(a);
     const g=ctx.createLinearGradient(0,0,l,0);const op=N('shadow.strength')*alpha*clamp((L.power??1)*(L.shadow??1),0,1);
     g.addColorStop(0,'rgba(0,0,0,'+op+')');g.addColorStop(.58,'rgba(0,0,0,'+op*.66+')');g.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle=g;ctx.filter='blur('+N('shadow.softness')+'px)';
+    ctx.fillStyle=g;ctx.filter='blur('+N('shadow.softness')*(L.shadowSoftnessScale??1)+'px)';
     ctx.beginPath();ctx.moveTo(-size*.07,-w/2);ctx.lineTo(l,-w*.12);ctx.lineTo(l,w*.12);ctx.lineTo(-size*.07,w/2);ctx.quadraticCurveTo(-size*.15,0,-size*.07,-w/2);ctx.fill();
     ctx.restore();
   }
@@ -1409,8 +1463,9 @@
         ctx.save();ctx.translate(p.x,p.y);
         ctx.rotate(angle);
         const w=size,h=size;
-        ctx.shadowColor='rgba(35,22,14,'+N('home.objectShadow')+')';
-        ctx.shadowBlur=7;ctx.shadowOffsetY=6;
+        const shadowSource=M.lighting?.enabled?M.lighting.shadowSun:L,dx=p.x-shadowSource.x,dy=p.y-shadowSource.y,dist=Math.max(1,Math.hypot(dx,dy));
+        ctx.shadowColor='rgba(35,22,14,'+N('home.objectShadow')*clamp(shadowSource.power??1,0,1)+')';
+        ctx.shadowBlur=7*(shadowSource.shadowSoftnessScale??1);ctx.shadowOffsetX=6*dx/dist;ctx.shadowOffsetY=6*dy/dist;
         shadeHomeIcon(ctx,im,p,w,angle);ctx.restore();
       }
       if(N('nodes.labels')&&N(k+'labelOn')){
@@ -1464,12 +1519,12 @@
     const ux=p.x*Math.cos(g.angle)-p.y*Math.sin(g.angle),uy=p.x*Math.sin(g.angle)+p.y*Math.cos(g.angle);
     const P={x:g.x+ux,y:g.y+uy},dx=P.x-L.x,dy=P.y-L.y,dist=Math.hypot(dx,dy);if(dist<4)return;
     const angle=Math.atan2(dy,dx)+N('gaze.shadowAngle')*Math.PI/180,ax=Math.cos(angle),ay=Math.sin(angle);
-    const len=p.size*N('gaze.shadowLength')*(.8+dist/W*.45),width=p.size*N('gaze.shadowWidth');
+    const len=p.size*N('gaze.shadowLength')*(.8+dist/W*.45)*(L.shadowLengthScale??1),width=p.size*N('gaze.shadowWidth');
     if(len<1||width<1)return;
     const m=gazeShadowMask.getContext('2d'),b=gazeShadowBeam.getContext('2d'),bw=gazeShadowBeam.width,bh=gazeShadowBeam.height;
     m.clearRect(0,0,256,256);m.save();m.translate(128,128);m.rotate(g.angle-angle+Math.PI/2);
     if(treeReady())m.drawImage(treePreviewArt,-110,-110,220,220);else asset.draw(m,gazeStoneState(),0,0,220,M.gazeTime||0,1,'rock');m.restore();
-    paintDustShadow(ctx,P,angle,len,width,N('gaze.shadowDarkness')*N('search.opacity')*N('gaze.runeOpacity')*clamp((L.power??1)*(L.shadow??1),0,1),N('gaze.shadowSoftness'),N('gaze.shadowOffset'));
+    paintDustShadow(ctx,P,angle,len,width,N('gaze.shadowDarkness')*N('search.opacity')*N('gaze.runeOpacity')*clamp((L.power??1)*(L.shadow??1),0,1),N('gaze.shadowSoftness')*(L.shadowSoftnessScale??1),N('gaze.shadowOffset'));
   }
   // The category remnants use exactly the same star-relative projection as
   // the Gaze stone. Each actual alpha silhouette creates its own dust shadow.
@@ -1498,11 +1553,11 @@
       const P={x:W*N(k+'x'),y:H*N(k+'y')},size=N(k+'size')*N('home.objectScale'),dx=P.x-L.x,dy=P.y-L.y,dist=Math.hypot(dx,dy);
       if(dist<4)continue;
       const angle=Math.atan2(dy,dx)+N('gaze.shadowAngle')*Math.PI/180+N(k+'castAngle')*Math.PI/180,
-        len=size*N('gaze.shadowLength')*(.8+dist/W*.45)*N(k+'castLength'),
+        len=size*N('gaze.shadowLength')*(.8+dist/W*.45)*N(k+'castLength')*(L.shadowLengthScale??1),
         width=size*N('gaze.shadowWidth')*N(k+'castWidth');
       const m=gazeShadowMask.getContext('2d');m.clearRect(0,0,256,256);m.save();m.translate(128,128);
       m.rotate(N(k+'rot')*Math.PI/180-angle+Math.PI/2);m.drawImage(im,-110,-110,220,220);m.restore();
-      paintDustShadow(ctx,P,angle,len,width,N('gaze.shadowDarkness')*N(k+'castDarkness')*clamp((L.power??1)*(L.shadow??1),0,1),N('gaze.shadowSoftness')*N(k+'castSoftness'),N(k+'castOffset'));
+      paintDustShadow(ctx,P,angle,len,width,N('gaze.shadowDarkness')*N(k+'castDarkness')*clamp((L.power??1)*(L.shadow??1),0,1),N('gaze.shadowSoftness')*N(k+'castSoftness')*(L.shadowSoftnessScale??1),N(k+'castOffset'));
     }
   }
   const clamp01=v=>clamp(v,0,1);
@@ -1743,7 +1798,7 @@
   }
   function draw(ctx,now,studio){
     const W=K.W,H=K.H,C=celestialState(W,H);M.lighting=C;
-    const sun=C.enabled?C.sun:starPosition(W,H),L=C.enabled?C.strongest:sun,sources=C.enabled?C.lights:[L];M.g={hole:null,nodes:[],dock:[],moons:C.moons};
+    const sun=C.enabled?C.sun:starPosition(W,H),L=C.enabled?C.strongest:sun,sources=C.enabled?[C.shadowSun]:[L];M.g={hole:null,nodes:[],dock:[],moons:C.moons};
     if(C.enabled&&brightHome())drawUnifiedAtmosphere(ctx,W,H,C,now);else{drawSky(ctx,W,H,false,now);drawPlane(ctx,W,H,L);}
     for(const S of sources){drawGazeShadow(ctx,S,W,H);drawRemnantShadows(ctx,S,W,H);}drawSpaceFade(ctx,W,H,now);
     const orbits=(!C.enabled||C.day>.002)?orbitBodies(sun,W,H):[];if(C.enabled)for(const o of orbits)o.alpha*=C.day;M.g.orbits=orbits;
@@ -1851,6 +1906,14 @@
       num(d,'Light source',lt,'clock','cycle.dustLight','Moonlight scattering through actual gas & dust',.82,0,4,.02,'×');
       num(d,'Light source',lt,'clock','cycle.nightDustVisibility','Moonlit gas & dust visibility',1.25,0,3,.02,'×');
       num(d,'Light source',lt,'clock','cycle.moonTint','Moonlight color influence on the same clouds',.10,0,1,.01);
+      d('Light source',lt,'clock','cycle.nightGasColor','Night gas & dust hue','color','#637fc2');
+      num(d,'Light source',lt,'clock','cycle.nightGasHue','Night hue strength',.92,0,1,.01);
+      num(d,'Light source',lt,'clock','cycle.offscreenStarLight','Faint star illumination offscreen',.16,0,1,.01);
+      num(d,'Light source',lt,'clock','cycle.offscreenShadows','Offscreen star shadow strength',.34,0,1,.01);
+      num(d,'Light source',lt,'clock','cycle.shadowFalloff','Distance fade of star shadows',.85,0,4,.02);
+      num(d,'Light source',lt,'clock','cycle.offscreenShadowSoftness','Offscreen shadow softness',2.4,1,6,.05,'×');
+      num(d,'Light source',lt,'clock','cycle.offscreenShadowLength','Offscreen shadow length',1.35,.25,3,.02,'×');
+      num(d,'Light source',lt,'clock','cycle.solarDepth','Star orbital depth behind screen',.9,0,3,.02,'× page width');
       num(d,'Light source',lt,'clock','cycle.objectLight','Directional illumination on icons and rocks',.58,0,2,.02,'×');
       num(d,'Light source',lt,'clock','cycle.objectDarkness','Night-side object darkness',.25,0,.85,.01);
       const binary='Two-moon orbit presets';
@@ -1895,6 +1958,9 @@
         num(d,'Light source',surf,tar,k+'size','Moon diameter',i===1?.235:.165,.025,.65,.005,'× page width');
         num(d,'Light source',surf,tar,k+'surfaceBrightness','Surface brightness',i===1?1.05:1.0,0,3,.01,'×');
         num(d,'Light source',surf,tar,k+'detail','Crater / fracture contrast',1.15,0,3,.01,'×');
+        num(d,'Light source',surf,tar,k+'litCrackDetail','Bright-side fracture detail',.78,0,1,.01,'×');
+        num(d,'Light source',surf,tar,k+'litCrackThreshold','Bright-side fracture coverage',.15,0,.95,.01);
+        d('Light source',surf,tar,k+'litCrackColor','Bright-side fracture color','color',i===1?'#875537':'#456f7a');
         d('Light source',surf,tar,k+'surfaceColor','Surface tint color','color',i===1?'#f4e0ca':'#bedfff');
         num(d,'Light source',surf,tar,k+'surfaceTint','Surface tint amount',.15,0,1,.01);
         num(d,'Light source',surf,tar,k+'rotation','Initial axial rotation',0,-360,360,1,'°');
@@ -1905,12 +1971,14 @@
         num(d,'Light source',surf,tar,k+'spinRate','Real-time axial spin speed',i===1?24:18,0,360,.5,'° / second');
         num(d,'Light source',surf,tar,k+'spinSpeed','Simulated-time axial spin speed',i===1?8:12,0,360,.5,'° / simulated hour');
         d('Light source',surf,tar,k+'spinDirection','Surface spin direction','select',i===1?'forward':'reverse',{opts:[['forward','Forward'],['reverse','Reverse']]});
-        d('Light source',phase,tar,k+'darkFace','Always show the dark face','bool',true);
+        d('Light source',phase,tar,k+'darkFace','Always show the dark face','bool',false);
         num(d,'Light source',phase,tar,k+'maxLitFraction','Maximum visible illuminated crescent',.18,0,1,.01);
         num(d,'Light source',phase,tar,k+'darkFaceExposure','Dark-face surface exposure',.52,0,1,.01,'×');
         d('Light source',phase,tar,k+'phaseMode','Crescent lighting','select','star',{opts:[['star','Star-driven phase and lit side'],['manual','Manual illuminated phase & angle']]});
         num(d,'Light source',phase,tar,k+'phasePeriod','Phase cycle period',i===1?29.5:18,.2,100,.1,'days');
         num(d,'Light source',phase,tar,k+'phaseOffset','Phase offset / orbital elongation',i===1?130:94,-360,360,1,'°');
+        num(d,'Light source',phase,tar,k+'phaseDepth','Lunar orbital depth influence',.75,0,3,.02,'× page width');
+        num(d,'Light source',phase,tar,k+'phaseLightPower','Star reflection on lit surface',1,0,2,.02,'×');
         num(d,'Light source',phase,tar,k+'phase','Manual illuminated fraction',.7,0,1,.01);
         num(d,'Light source',phase,tar,k+'phaseAngle','Manual lit-side angle',-45,-180,180,1,'°');
         num(d,'Light source',phase,tar,k+'phaseSoftness','Crescent terminator softness',.18,.10,.45,.005);

@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function scene(reduced=false){
   let screen;const context={Image:class{constructor(){this.naturalWidth=0;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:()=>({}),style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:reduced}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
   const source=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
-  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewEverythingStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,lunarIncidence,moonMap,renderMoon,moonSurfaceInspection,lunarGasLighting,fissureLevels,gasPlacement,closedSkyPath,intersectsSky,atmosphereLight,moonFaceState,previewCracks,sc};'),context);
+  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewEverythingStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,lunarIncidence,moonMap,renderMoon,moonSurfaceInspection,lunarGasLighting,fissureLevels,gasPlacement,closedSkyPath,intersectsSky,atmosphereLight,moonFaceState,previewCracks,moonLightSample,moonSurfaceFilter,sc};'),context);
   return {P:screen.P,...context.window.skyTest};
 }
 test('day and night have continuous sunrise and sunset transitions and night wraps midnight',()=>{
@@ -18,7 +18,7 @@ test('the selected moon skins, nighttime sources and independently adjustable li
  assert.equal(s.P['moon1.surface'],'europa');assert.equal(s.P['moon2.surface'],'enceladus');
  assert.equal(s.moonSurfaces.length,22);assert.equal(day.day,1);assert.equal(day.moons[0].visibility,0);assert.equal(night.day,0);
  assert.ok(night.moons.every(m=>m.visibility>.95));assert.ok(night.lights.every(m=>m.id!=='sun'));
- assert.ok(night.moons[0].phase>.5&&night.moons[1].phase>.3);
+ assert.ok(night.moons.every(m=>m.phase>0&&m.phase<1));assert.notEqual(night.moons[0].phase,night.moons[1].phase);
  s.P['moon1.lightPower']=0;const dim=s.celestialState(402,874,0,epoch);
  assert.equal(dim.moons[0].power,0);assert.ok(dim.moons[1].power>0);
  assert.ok(s.lightAt(night.moons[1],night.moons[1].x,night.moons[1].y)>s.lightAt(night.moons[1],night.moons[1].x+900,night.moons[1].y));
@@ -120,7 +120,7 @@ test('black GPU output cannot cover the underlying actual moon photograph during
  const src=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
  vm.runInNewContext(src.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.test={drawMoon,celestialState,moonDirectRenders};renderMoon=()=>({black:true});'),ctx);
  const canvas={save(){},restore(){},createRadialGradient(){return {addColorStop(){}}},fillRect(){},beginPath(){},arc(){},fill(){},drawImage(im){draws.push([this.globalCompositeOperation,im]);}};
- const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];m.crackPower=0;t.drawMoon(canvas,m);
+ const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];m.crackPower=0;screen.P['moon1.litCrackDetail']=0;t.drawMoon(canvas,m);
  assert.equal(draws.length,2);assert.equal(draws[0][0],'source-over');assert.equal(draws[0][1],t.moonDirectRenders[0]);assert.equal(draws[1][0],'screen');assert.equal(draws[1][1].black,true);
 });
 
@@ -156,7 +156,7 @@ test('real overlay crack brightness controls affect the actual projected atlas i
  const src=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
  vm.runInNewContext(src.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.test={drawMoonFissures,celestialState};'),ctx);
  const target={save(){},restore(){},beginPath(){},arc(){},clip(){},drawImage(){draws.push([this.globalCompositeOperation,this.globalAlpha]);}};
- const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];m.crackPower=0;t.drawMoonFissures(target,m,1);assert.equal(draws.length,0);
+ const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];m.crackPower=0;screen.P['moon1.litCrackDetail']=0;t.drawMoonFissures(target,m,1);assert.equal(draws.length,0);
  m.crackPower=.4;t.drawMoonFissures(target,m,1);const low=draws.at(-1)[1];m.crackPower=5;t.drawMoonFissures(target,m,1);assert.ok(draws.at(-1)[1]>low);assert.equal(draws.at(-1)[0],'source-over');assert.ok(projected.some(x=>x[0]?.includes('fissure-atlas')));
 });
 
@@ -212,7 +212,7 @@ test('day and night use exactly the same gas placement and turbulence pivot when
 
 test('dark moon face stays dark regardless of physical star phase, without changing emitted moonlight',()=>{
  const s=scene(),e=Date.UTC(2026,11,4)/3600000,C=s.celestialState(402,874,0,e);
- const m=C.moons[0],face=s.moonFaceState(m,false);assert.ok(m.phase>.5);assert.ok(face.phase<=.18);assert.equal(face.power,m.power);assert.equal(face.crackPower,m.crackPower);
+ const m=C.moons[0];assert.equal(s.P['moon1.darkFace'],false);assert.equal(s.moonFaceState(m,false).phase,m.phase);s.P['moon1.darkFace']=true;const face=s.moonFaceState(m,false);assert.ok(m.phase>.18);assert.ok(face.phase<=.18);assert.equal(face.power,m.power);assert.equal(face.crackPower,m.crackPower);
  assert.equal(s.moonFaceState(m,true).phase,m.phase);
  s.P['moon1.darkFace']=false;assert.equal(s.moonFaceState(m,false).phase,m.phase);
 });
@@ -222,10 +222,59 @@ test('max crack preview only changes chosen moon temporarily and restores origin
  s.previewReturn();assert.equal(JSON.stringify(s.P),before);
  assert.ok(s.celestialState(402,874,0,e).moons[1].crackPower<1);
 });
-test('same atmospheric material receives full unmodified daylight and dimmer nearly neutral lunar exposure',()=>{
+test('same atmospheric material receives full unmodified daylight and a distinct adjustable night hue',()=>{
  const s=scene(),e=Date.UTC(2026,11,4)/3600000;
  const day=s.atmosphereLight(s.celestialState(402,874,12,e+12)),night=s.atmosphereLight(s.celestialState(402,874,0,e));
  assert.deepEqual(Array.from(day.base),[1,1,1]);assert.ok(night.base.every(v=>v<.25));assert.ok(night.moon.every(m=>m.power>0));
- for(const m of night.moon){assert.ok(Math.max(...m.color)-Math.min(...m.color)<.11,'no forced blue sheet');}
- s.P['cycle.moonTint']=0;const neutral=s.atmosphereLight(s.celestialState(402,874,0,e));assert.ok(neutral.moon.every(m=>m.color.every(v=>v===1)));
+ for(const m of night.moon){assert.ok(m.color[2]>m.color[0]+.2,'visible night hue shift');}
+ s.P['cycle.moonTint']=0;s.P['cycle.nightGasHue']=0;const neutral=s.atmosphereLight(s.celestialState(402,874,0,e));assert.ok(neutral.moon.every(m=>m.color.every(v=>v===1)));
+});
+
+
+test('two full 24-hour cycles: relative star position determines lunar phase and star-only cast shadows even offscreen',()=>{
+ const s=scene(),W=402,H=874,e=Date.UTC(2026,11,4)/3600000;
+ Object.assign(s.P,{'binary.axis':-6,'binary.period':96.5,'binary.balance':.7,'binary.centerX':-.14,'binary.distance':.565,'binary.inclination':37.5,'binary.periodHours':4.3,'binary.eccentricity':.29,'moon1.x':.34548,'moon1.y':.08265,'moon2.x':.69296,'moon2.y':.24345,'moon2.size':.35,'moon2.lightPower':.34,'moon2.crackPower':3.24,'moon1.detail':0,'moon1.surfaceBrightness':3,'moon2.surfaceBrightness':1.5});
+ const saved=JSON.stringify(s.P),phases=[[],[]],angles=[[],[]];let old=null;const midnight=[];
+ for(let step=0;step<=2880;step++){const absolute=e+step/60,h=step/60%24;
+   s.advanceCelestialMotion(1/60);const C=s.celestialState(W,H,h,absolute),L=C.shadowSun;
+   assert.equal(L.id,'sun');assert.equal(L.x,C.sun.x);assert.equal(L.y,C.sun.y);
+   assert.ok(Number.isFinite(L.power)&&L.power>=0);if(C.day===0){assert.ok(L.power>0);assert.ok(L.power<.34);assert.ok(L.shadowSoftnessScale>1);}
+   if(h===0)midnight.push(L.power);
+   for(let i=0;i<2;i++){const m=C.moons[i];assert.ok(m.phase>=0&&m.phase<=1);assert.ok(Math.abs(m.angle-Math.atan2(C.sun.y-m.y,C.sun.x-m.x))<1e-9);
+     if(m.visibility&&C.day<.5){phases[i].push(m.phase);angles[i].push(m.angle);}
+     if(old){const p=old.moons[i];assert.ok(Math.abs(m.phase-p.phase)<.16,'no sudden phase flips');}
+   }
+   const light=s.atmosphereLight(C);assert.ok(light.base.every(v=>v>=0&&v<=1));
+   if(C.day===0)assert.ok(light.base[2]>light.base[0]);
+   old=C;
+ }
+ for(let i=0;i<2;i++){assert.ok(Math.max(...phases[i])-Math.min(...phases[i])>.2);assert.ok(Math.max(...angles[i])-Math.min(...angles[i])>1);}
+ assert.equal(JSON.stringify(s.P),saved);assert.ok(midnight.length>=2);
+});
+test('spherical shade and emissive masks move with the actual light; shadow can be truly black',()=>{
+ const s=scene(),m={k:'moon1.',i:1,phase:.5,angle:0,spin:0,reflection:1,dark:false};
+ s.P['moon1.earthshine']=0;
+ const a=s.moonLightSample(m,.7,0,Math.sqrt(.51)),b=s.moonLightSample(m,-.7,0,Math.sqrt(.51));
+ assert.ok(a.illum>.5&&a.lit>.95);assert.equal(b.illum,0);assert.equal(b.lit,0);
+ m.angle=Math.PI;const rotated=s.moonLightSample(m,.7,0,Math.sqrt(.51));assert.equal(rotated.illum,0);assert.equal(rotated.lit,0);
+ s.P['moon1.surfaceBrightness']=3;s.P['moon1.detail']=0;const f=s.moonSurfaceFilter('moon1.',false);assert.notEqual(f,'contrast(0) brightness(3)');assert.ok(!f.includes('contrast(0)'));
+});
+test('offscreen shadows fade as the star travels away, never follow a moon',()=>{
+ const s=scene(),W=402,H=874,e=Date.UTC(2026,11,4)/3600000;
+ const noon=s.celestialState(W,H,12,e+12),evening=s.celestialState(W,H,19,e+19),midnight=s.celestialState(W,H,0,e);
+ assert.equal(noon.shadowSun.power,1);assert.ok(evening.shadowSun.power>midnight.shadowSun.power);
+ assert.ok(midnight.shadowSun.power>0&&midnight.shadowSun.power<.2);assert.ok(midnight.shadowSun.shadowLengthScale>1&&midnight.shadowSun.shadowSoftnessScale>1);
+ assert.notEqual(midnight.shadowSun.x,midnight.moons[0].x);s.P['cycle.offscreenShadows']=0;assert.equal(s.celestialState(W,H,0,e).shadowSun.power,0);
+});
+
+test('lit-side fracture pigment is visible even without emissive glow and is drawn from the actual photo atlas',()=>{
+ let screen,ops=[],draws=[];
+ const q={drawImage(im,...args){ops.push([this.globalCompositeOperation,im.src||'mask',...args]);},clearRect(){},save(){},translate(){},beginPath(){},arc(){},clip(){},rotate(){},restore(){},fillRect(){},moveTo(){},lineTo(){},closePath(){},fill(){}};
+ const ctx={Image:class{constructor(){this.naturalWidth=768;this.naturalHeight=1408;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:()=>q,style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:false}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
+ const src=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
+ vm.runInNewContext(src.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.test={drawMoonFissures,celestialState};'),ctx);
+ const target={save(){},restore(){},beginPath(){},arc(){},clip(){},drawImage(){draws.push([this.globalCompositeOperation,this.globalAlpha]);}};
+ const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];m.crackPower=0;
+ t.drawMoonFissures(target,m,1);assert.equal(draws.length,1);assert.equal(draws[0][0],'source-over');assert.equal(draws[0][1],screen.P['moon1.litCrackDetail']);
+ assert.ok(ops.some(x=>x[1].includes('fissure-atlas')));assert.ok(ops.some(x=>x[0]==='destination-out'),'pigment is excluded from the dark side');
 });
