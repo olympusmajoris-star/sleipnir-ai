@@ -590,11 +590,61 @@
   }
   function updateStarLitMoon(m,W,H,sun,absolute){
     const k=m.k;
-    if(N(k+'phaseMode')!=='star'){m.phase=N(k+'phase');m.angle=N(k+'phaseAngle')*Math.PI/180;m.reflection=N(k+'phaseLightPower');return;}
     const epoch=Date.UTC(2026,11,4)/3600000,orbitalPhase=tau*((absolute-epoch)/Math.max(.1,N(k+'phasePeriod')*24)+N(k+'phaseOffset')/360);
-    const dx=sun.x-m.x,dy=sun.y-m.y,dz=(sun.z||0)-(m.depth||0)-W*N(k+'phaseDepth')*Math.cos(orbitalPhase),distance=Math.max(.001,Math.hypot(dx,dy,dz));
+    m.solarDepth=(m.depth||0)+W*N(k+'phaseDepth')*Math.cos(orbitalPhase);
+    if(N(k+'phaseMode')!=='star'){m.phase=N(k+'phase');m.angle=N(k+'phaseAngle')*Math.PI/180;m.reflection=N(k+'phaseLightPower');return;}
+    const dx=sun.x-m.x,dy=sun.y-m.y,dz=(sun.z||0)-m.solarDepth,distance=Math.max(.001,Math.hypot(dx,dy,dz));
     m.angle=Math.atan2(dy,dx);m.phase=clamp((1+dz/distance)/2,0,1);
     m.reflection=N(k+'phaseLightPower')*(.68+.32/(1+Math.pow(distance/(W*2),2)));
+  }
+  // Each surface point sees two apparent discs: the finite star and the other
+  // moon. Their angular overlap removes direct starlight, not ambient or
+  // self-emitting fissures. No screen-overlap or scheduled eclipse shortcut.
+  function eclipseDiscOverlap(a,b,d){
+    if(d>=a+b)return 0;
+    if(d<=Math.abs(a-b))return Math.min(1,b*b/(a*a));
+    const x=clamp((d*d+a*a-b*b)/(2*d*a),-1,1),y=clamp((d*d+b*b-a*a)/(2*d*b),-1,1);
+    return clamp((a*a*Math.acos(x)+b*b*Math.acos(y)-.5*Math.sqrt(Math.max(0,(-d+a+b)*(d+a-b)*(d-a+b)*(d+a+b))))/(Math.PI*a*a),0,1);
+  }
+  function eclipseAt(e,x,y,z){
+    if(!e)return 0;
+    const sx=e.sx-x,sy=e.sy-y,sz=e.sz-z,cx=e.cx-x,cy=e.cy-y,cz=e.cz-z;
+    const sd=Math.hypot(sx,sy,sz),cd=Math.hypot(cx,cy,cz),dot=sx*cx+sy*cy+sz*cz;
+    if(cd>=sd||dot<=0||sd<.0001)return 0;
+    if(cd<=e.cr)return 1;
+    const a=Math.asin(clamp(e.sr/sd,0,1)),b=Math.asin(clamp(e.cr/cd,0,1)),d=Math.acos(clamp(dot/(sd*cd),-1,1));
+    return eclipseDiscOverlap(Math.max(.00001,a),b,d);
+  }
+  function moonEclipseGeometry(receiver,caster,sun,starRadius){
+    const r=Math.max(.001,receiver.size*.5),z=receiver.solarDepth||0;
+    const e={sx:(sun.x-receiver.x)/r,sy:(sun.y-receiver.y)/r,sz:((sun.z||0)-z)/r,sr:starRadius/r,cx:(caster.x-receiver.x)/r,cy:(caster.y-receiver.y)/r,cz:((caster.solarDepth||0)-z)/r,cr:caster.size*.5/r};
+    const sd=Math.hypot(e.sx,e.sy,e.sz),cd=Math.hypot(e.cx,e.cy,e.cz);
+    if(sd<.001||cd>sd+2)return null;
+    const along=(e.cx*e.sx+e.cy*e.sy+e.cz*e.sz)/sd,perp=Math.sqrt(Math.max(0,cd*cd-along*along));
+    // Conservative bound: if the caster cannot cross any ray from the
+    // receiving sphere to any part of the stellar disc, skip the pixel work.
+    if(along < -1 || along > sd+1 || perp>e.cr+2+e.sr*(Math.max(0,along+1.0)/Math.max(.001,sd-1)))return null;
+    return e;
+  }
+  function applyMutualMoonShadows(W,moons,sun){
+    if(!N('binary.mutualShadows'))return;
+    for(const [receiver,caster] of [[moons[0],moons[1]],[moons[1],moons[0]]]){
+      if(!N(receiver.k+'on')||!N(caster.k+'on'))continue;
+      const e=moonEclipseGeometry(receiver,caster,sun,W*N('home.starSize')*.5);
+      if(!e)continue;
+      receiver.eclipse=e;
+      // Reflected glow and page illumination also dim with the intercepted
+      // direct light; intrinsic crack light is intentionally unchanged.
+      let total=0,blocked=0;
+      const profile=moonLightProfile(receiver);
+      for(let y=-.8;y<=.81;y+=.4)for(let x=-.8;x<=.81;x+=.4){
+        if(x*x+y*y>=1)continue;
+        const z=Math.sqrt(1-x*x-y*y),w=Math.max(0,x*profile.sx+y*profile.sy+z*profile.sz);
+        total+=w;blocked+=w*eclipseAt(e,x,y,z);
+      }
+      receiver.eclipseCoverage=total>0?clamp(blocked/total,0,1):0;
+      receiver.power*=1-.9*receiver.eclipseCoverage;
+    }
   }
   function moonMargin(W,k){return W*(N(k+'size')*Math.max(.5,N(k+'glowReach'))+N(k+'orbitRadius'))+4;}
   function moonArc(W,H,k,t){return skyArc(W,H,t,N(k+'x'),N(k+'y'),N(k+'pathWidth'),N(k+'pathHeight'),N(k+'direction')==='reverse'?-1:1,moonMargin(W,k));}
@@ -738,7 +788,8 @@
     const moon1=moonState(W,H,1,hour,absolute,projected,day),moon2=moonState(W,H,2,hour,absolute,projected,day);
     const sunLight={...sun,id:'sun',visibility:intersectsSky(W,H,sun,sunMargin(W)-4)?1:0,power:enabled?day*N('cycle.sunPower'):1,color:sunColor,reach:W*N('light.reach'),shadow:1};
     const pair=enabled?pairMoons(W,H,moon1,moon2,absolute,hour,day,projected):null;
-    const moons=enabled?[moon1,moon2]:[],lights=[sunLight,...moons].filter(m=>m.power>.001||m.emission>.001);
+    const moons=enabled?[moon1,moon2]:[];if(enabled)applyMutualMoonShadows(W,moons,projected);
+    const lights=[sunLight,...moons].filter(m=>m.power>.001||m.emission>.001);
     const strongest=lights.reduce((a,b)=>(b.power||0)>(a.power||0)?b:a,sunLight);
     const shadowSun={...starShadowState(W,H,projected,day,sunLight.power),color:sunColor,reach:sunLight.reach};
     const objectLights=[{...sunLight,power:shadowSun.power},...moons].filter(m=>m.power>.001||m.emission>.001);
@@ -854,14 +905,14 @@
   function moonLightSample(m,x,y,z,p=moonLightProfile(m)){
     const terrain=.5+.17*Math.sin(x*19+m.spin)*Math.cos(y*15-m.spin*.75);
     const incidence=lunarIncidence(x,y,z,p.sx,p.sy,p.sz,p.bend,p.relief,terrain);
-    const lit=cycleSmooth(-p.soft,p.soft,incidence);
+    const lit=cycleSmooth(-p.soft,p.soft,incidence)*(1-eclipseAt(m.eclipse,x,y,z));
     const illum=clamp((p.reflected+(1-p.reflected)*lit*(.40+.60*Math.sqrt(Math.max(0,incidence)))*p.reflection)*p.exposure,0,1);
     return {lit,illum};
   }
   function moonLightMasks(m,n){
     const i=m.i-1,shade=lunarShadeBuffers[i],dark=lunarDarkBuffers[i],q=shade.getContext('2d'),b=dark.getContext('2d'),k=m.k;
     if(!q?.createImageData||!q?.putImageData||!b?.createImageData||!b?.putImageData)return null;
-    const key=[Math.round(m.phase*140),Math.round(m.angle*160),Math.round((m.reflection??1)*80),Math.round(m.spin*20),m.dark,...['earthshine','phaseCurvature','phaseRelief','phaseSoftness','darkFaceExposure'].map(a=>N(k+a))].join('|');
+    const key=[Math.round(m.phase*140),Math.round(m.angle*160),Math.round((m.reflection??1)*80),Math.round(m.spin*20),m.dark,m.eclipse?Object.values(m.eclipse).map(v=>Math.round(v*500)).join(','):'',...['earthshine','phaseCurvature','phaseRelief','phaseSoftness','darkFaceExposure'].map(a=>N(k+a))].join('|');
     if(lunarMaskKeys[i]===key)return {shade,dark};lunarMaskKeys[i]=key;
     const a=q.createImageData(n,n),d=b.createImageData(n,n),half=n/2,profile=moonLightProfile(m);
     for(let y=0;y<n;y++)for(let x=0;x<n;x++){const X=(x+.5-half)/half,Y=(y+.5-half)/half,rr=X*X+Y*Y;if(rr>=1)continue;
@@ -1034,7 +1085,7 @@
       applyMoonSideExposure(base,face);
     }
     ctx.save();ctx.globalAlpha=inspect?1:m.visibility;ctx.globalCompositeOperation='screen';
-    const glow=N(m.k+'glow')*(.15+.85*m.phase),r=m.size*N(m.k+'glowReach');
+    const glow=N(m.k+'glow')*(.15+.85*m.phase)*(inspect?1:1-.9*(m.eclipseCoverage||0)),r=m.size*N(m.k+'glowReach');
     fillRadial(ctx,m.x,m.y,r,[[0,holoRGBA(m.color,glow*.5)],[.44,holoRGBA(m.color,glow*.14)],[1,holoRGBA(m.color,0)]]);
     // Fissure light is now localized to the actual fracture mask, not a disc-wide glow.
     ctx.globalCompositeOperation='source-over';ctx.drawImage(base,m.x-m.size/2,m.y-m.size/2,m.size,m.size);
@@ -2369,6 +2420,7 @@
       d('Light source',binary,'binaryOrbit','binary.preset','Choose mutual orbit preset','select','auto',{opts:[['auto','Automatic · use saved orbit settings'],['custom','Custom · keep my exact geometry'],...Object.entries(orbitPresets).map(([id,p])=>[id,p.label])],info:'Automatic restores saved custom geometry. Custom keeps every adjustment. Independent disables mutual orbit. Named presets load their geometry.'});
       d('Light source',binary,'binaryOrbit','binary.test','Test moon orbits now','action',null,{onclick:previewOrbitsStart});
       d('Light source',binary,'binaryOrbit','binary.guide','Show both orbital paths','bool',true);
+      d('Light source',binary,'binaryOrbit','binary.mutualShadows','Moons cast real shadows on each other','bool',true);
       d('Light source',binary,'binaryOrbit','binary.skyTravel','Carry the pair across the night sky','bool',true);
       d('Light source',binary,'binaryOrbit','binary.pathSource','Shared sky path','select','midpoint',{opts:[['midpoint','Between both moon paths'],['moon1','Moon 1 path'],['moon2','Moon 2 path']]});
       d('Light source',binary,'binaryOrbit','binary.syncVisibility','Keep both moons together at moonrise / moonset','bool',true);
