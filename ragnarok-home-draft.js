@@ -418,7 +418,7 @@
     ['silver','Silver cratered'],['basalt','Blue-gray basalt'],['ice','Fractured ice'],['iron','Rust iron'],['volcanic','Volcanic basalt'],['sandstone','Dusty sandstone'],['teal','Teal mineral'],['carbon','Charcoal carbon'],['ochre','Golden ochre'],['crystal','Lavender crystal'],
     ['io','Io · Jupiter inspired'],['europa','Europa · Jupiter inspired'],['ganymede','Ganymede · Jupiter inspired'],['callisto','Callisto · Jupiter inspired'],['titan','Titan · Saturn inspired'],['enceladus','Enceladus · Saturn inspired'],['mimas','Mimas · Saturn inspired'],['tethys','Tethys · Saturn inspired'],['dione','Dione · Saturn inspired'],['rhea','Rhea · Saturn inspired'],['iapetus','Iapetus · Saturn inspired'],['hyperion','Hyperion · Saturn inspired']
   ];
-  const moonTextures={},moonMaps={},moonRenders=[makeCanvas(160,160),makeCanvas(160,160)],moonKeys=['',''],litIcon=makeCanvas(160,160);
+  const moonTextures={},moonMaps={},moonRenders=[makeCanvas(160,160),makeCanvas(160,160)],moonDirectRenders=[makeCanvas(160,160),makeCanvas(160,160)],moonKeys=['',''],litIcon=makeCanvas(160,160);
   const wrap=(v,span=24)=>((v%span)+span)%span;
   function cycleSmooth(a,b,x){const t=clamp((x-a)/Math.max(.00001,b-a),0,1);return t*t*(3-2*t);}
   function rgbOf(hex){const v=String(hex).replace('#','');return [0,2,4].map(i=>parseInt(v.slice(i,i+2),16)/255);}
@@ -628,17 +628,17 @@
   // If WebGL and image readback are both blocked, still display the real moon
   // photo with an animated spherical strip projection and a curved soft shade.
   function renderMoonDirect(m,image,inspect){
-    const c=moonRenders[m.i-1],q=c.getContext('2d'),n=c.width,k=m.k,r=n/2;
+    const c=moonDirectRenders[m.i-1],q=c.getContext('2d'),n=c.width,k=m.k,r=n/2;
     q.clearRect(0,0,n,n);q.save();q.translate(r,r);q.beginPath();q.arc(0,0,r-.2,0,tau);q.clip();
     q.save();q.rotate(N(k+'axisTilt')*Math.PI/180);q.filter='brightness('+Math.max(inspect?.4:0,N(k+'surfaceBrightness'))+') contrast('+N(k+'detail')+')';
-    const iw=image.naturalWidth,ih=image.naturalHeight;
-    for(let j=0;j<n;j+=2){const x=clamp((j+1-r)/r,-.999,.999),u=Math.sin(Math.asin(x)-m.spin),sw=Math.max(2,iw*.017),sx=clamp(iw*(.5+u*.46)-sw/2,0,iw-sw),srcH=ih*.94*Math.sqrt(1-u*u),dstH=n*Math.sqrt(1-x*x);
-      q.drawImage(image,sx,Math.max(0,(ih-srcH)/2),sw,Math.max(1,srcH),j-r-1,-dstH/2,3,dstH);}
+    const iw=image.naturalWidth,ih=image.naturalHeight,lean=N(k+'axisLean')*Math.PI/180;
+    for(let j=0;j<n;j+=2){const x=clamp((j+1-r)/r,-.999,.999),u=Math.sin(Math.asin(x)-m.spin),sw=Math.max(2,iw*.017),sx=clamp(iw*(.5+u*.46)-sw/2,0,iw-sw),srcH=ih*.94*Math.sqrt(1-u*u)*Math.max(.55,Math.cos(lean)),dstH=n*Math.sqrt(1-x*x);
+      q.drawImage(image,sx,clamp((ih-srcH)/2+Math.sin(lean)*ih*.18,0,ih-srcH),sw,Math.max(1,srcH),j-r-1,-dstH/2,3,dstH);}
     q.restore();
     // Draw the dark-side as a curved silhouette, feathered edges across the
     // terminator; never use a straight wipe. Isolate the source image.
     q.globalCompositeOperation='source-atop';q.fillStyle=holoRGBA(N(k+'surfaceColor'),N(k+'surfaceTint')*.22);q.fillRect(-r,-r,n,n);
-    if(!inspect){q.save();q.rotate(m.angle);const shade=1-N(k+'earthshine'),bend=N(k+'phaseCurvature')*.35,edge=(1-2*m.phase);
+    if(!inspect){q.save();q.rotate(m.angle);const shade=1-Math.max(.28,N(k+'earthshine')),bend=N(k+'phaseCurvature')*.35,edge=(1-2*m.phase);
       const line=y=>r*(edge*Math.sqrt(Math.max(0,1-y*y))-bend*(1-y*y)-.055*Math.pow(1-y*y,2));
       q.filter='blur('+Math.max(1,n*N(k+'phaseSoftness')*.16)+'px)';q.fillStyle='rgba(0,0,0,'+shade+')';q.beginPath();q.moveTo(-r*2,-r);q.lineTo(line(-1),-r);
       for(let p=0;p<=40;p++){const y=p/20-1;q.lineTo(line(y),y*r);}q.lineTo(-r*2,r);q.closePath();q.fill();q.restore();}
@@ -698,12 +698,21 @@
     q.putImageData(im,0,0);return c;
   }
   function drawMoon(ctx,m,inspect=false){
-    if(m.visibility<.002&&!inspect)return;const c=renderMoon(m,inspect);if(!c)return;
+    if(m.visibility<.002&&!inspect)return;
+    const image=moonSource(N(m.k+'surface'));if(!image.naturalWidth||!image.naturalHeight)return;
+    // Always paint the original photograph using drawImage, even when a GPU
+    // silently returns an opaque black texture. A successful WebGL call is
+    // not proof that a browser actually uploaded the image.
+    const base=renderMoonDirect(m,image,inspect),c=renderMoon(m,inspect);
     ctx.save();ctx.globalAlpha=inspect?1:m.visibility;ctx.globalCompositeOperation='screen';
     const glow=N(m.k+'glow')*(.15+.85*m.phase),r=m.size*N(m.k+'glowReach');
     fillRadial(ctx,m.x,m.y,r,[[0,holoRGBA(m.color,glow*.5)],[.44,holoRGBA(m.color,glow*.14)],[1,holoRGBA(m.color,0)]]);
     if(m.crackPower>0)fillRadial(ctx,m.x,m.y,m.size*1.2,[[0,holoRGBA(N(m.k+'crackColor'),Math.min(.4,m.crackPower*.13))],[1,holoRGBA(N(m.k+'crackColor'),0)]]);
-    ctx.globalCompositeOperation='source-over';ctx.drawImage(c,m.x-m.size/2,m.y-m.size/2,m.size,m.size);ctx.restore();
+    ctx.globalCompositeOperation='source-over';ctx.drawImage(base,m.x-m.size/2,m.y-m.size/2,m.size,m.size);
+    // Screen blending lets the advanced projected surface and fissure
+    // lighting add detail, but black pixels can never erase the photo.
+    if(c&&c!==base){ctx.globalCompositeOperation='screen';ctx.globalAlpha*=.60;ctx.drawImage(c,m.x-m.size/2,m.y-m.size/2,m.size,m.size);}
+    ctx.restore();
   }
   function shadeHomeIcon(ctx,im,p,size,L){
     const C=M.lighting;if(!C?.enabled){ctx.drawImage(im,-size/2,-size/2,size,size);return;}
@@ -1724,7 +1733,7 @@
         num(d,'Light source',phase,tar,k+'phaseSoftness','Crescent terminator softness',.18,.10,.45,.005);
         num(d,'Light source',phase,tar,k+'phaseCurvature','Curved crescent contour',.19,.08,.42,.005);
         num(d,'Light source',phase,tar,k+'phaseRelief','Terrain-driven terminator detail',.10,0,.25,.005);
-        num(d,'Light source',phase,tar,k+'earthshine','Dark-side reflected light',.12,0,1,.01);
+        num(d,'Light source',phase,tar,k+'earthshine','Dark-side reflected light',.28,.28,1,.01);
         d('Light source',light,tar,k+'lightColor','Light color on gas and objects','color',i===1?'#b9d9ff':'#a3c9ff');
         num(d,'Light source',light,tar,k+'lightPower','Moonlight power',i===1?.64:.46,0,3,.02,'×');
         num(d,'Light source',light,tar,k+'reach','Light scattering reach',i===1?1.45:1.25,.2,4,.02,'× page width');

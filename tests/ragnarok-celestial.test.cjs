@@ -112,3 +112,14 @@ test('a blocked canvas readback is detected and cannot become a black moon textu
  assert.equal(t.moonMap('europa').unreadable,true);let n=draws;
  const m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];assert.ok(t.renderMoon(m,true));assert.ok(draws>n+10,'fallback projects the actual source photo instead of blank pixels');
 });
+
+test('black GPU output cannot cover the underlying actual moon photograph during night playback',()=>{
+ let screen,draws=[];
+ const q={drawImage(){},clearRect(){},save(){},translate(){},beginPath(){},arc(){},clip(){},rotate(){},restore(){},fillRect(){},moveTo(){},lineTo(){},closePath(){},fill(){}};
+ const ctx={Image:class{constructor(){this.naturalWidth=256;this.naturalHeight=256;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:()=>q,style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:false}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
+ const src=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
+ vm.runInNewContext(src.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.test={drawMoon,celestialState,moonDirectRenders};renderMoon=()=>({black:true});'),ctx);
+ const canvas={save(){},restore(){},createRadialGradient(){return {addColorStop(){}}},fillRect(){},beginPath(){},arc(){},fill(){},drawImage(im){draws.push([this.globalCompositeOperation,im]);}};
+ const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];t.drawMoon(canvas,m);
+ assert.equal(draws.length,2);assert.equal(draws[0][0],'source-over');assert.equal(draws[0][1],t.moonDirectRenders[0]);assert.equal(draws[1][0],'screen');assert.equal(draws[1][1].black,true);
+});
