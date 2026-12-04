@@ -524,12 +524,18 @@
     if((N('binary.clock')==='real'||M.previewControl?.mode==='orbit')&&pairActive())M.binaryAngle=wrap((M.binaryAngle||0)+dt*tau/Math.max(.25,N('binary.period'))*(N('binary.direction')==='reverse'?-1:1),tau);
   }
   function previewDayStart(){
-    M.inspectMoonSurfaces=false;M.previewControl={mode:'day',example:false,hour:wrap(N('clock.sunrise')-Math.max(.5,N('cycle.twilight'))),speed:N('clock.speed')>0?N('clock.speed'):3600,paused:false};
+    M.crackPreview=null;M.inspectMoonSurfaces=false;M.previewControl={mode:'day',example:false,hour:wrap(N('clock.sunrise')-Math.max(.5,N('cycle.twilight'))),speed:N('clock.speed')>0?N('clock.speed'):3600,paused:false};
     M.motionFrame=null;updateSkyReadout(true);K.status?.('Accelerated day started. Use the Time acceleration slider to change speed; Return to saved time stops testing.');
   }
   function previewEverythingStart(){
     previewDayStart();M.previewControl.sceneRate=Math.max(1,N('preview.sceneRate'));M.motionFrame=null;updateSkyReadout(true);syncVideos();
     K.status?.('Full-scene preview: accelerated day and every enabled moving object. Your saved speeds remain unchanged.');
+  }
+  function openCrackControls(i){M.inspectMoonSurfaces=false;K.openSectionOf(sc,'Light source','Moon '+i+' · Crack glow');updateSkyReadout(true);}
+  function previewCracks(i){
+    if(M.crackPreview===i){M.crackPreview=null;K.status?.('Maximum crack preview off. Your saved brightness is restored.');return;}
+    M.inspectMoonSurfaces=false;previewOrbitsStart();M.crackPreview=i;
+    K.status?.('Moon '+i+' maximum crack brightness preview: actual fissures only. Press again to restore your saved brightness.');
   }
   function previewOrbitsStart(){
     const rise=N('moon1.rise'),set=N('moon1.set'),span=Math.max(.1,wrap(set-rise));M.previewControl={mode:'orbit',hour:wrap(rise+span*.5),paused:true,example:!configuredPair()};M.motionFrame=null;updateSkyReadout(true);
@@ -541,12 +547,12 @@
     else M.previewControl.paused=!M.previewControl.paused;
     updateSkyReadout(true);
   }
-  function previewReturn(){M.previewControl=null;M.motionFrame=null;updateSkyReadout(true);syncVideos();K.status?.('Returned to your saved clock mode. Test playback did not change the saved design.');}
+  function previewReturn(){M.crackPreview=null;M.previewControl=null;M.motionFrame=null;updateSkyReadout(true);syncVideos();K.status?.('Returned to your saved clock mode. Test playback did not change the saved design.');}
   function updateSkyReadout(force=false){
     const el=document.getElementById?.('celestial-clock-readout');if(!el)return;
     const h=clockHours(),minutes=Math.floor(h*60)%1440,t=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'),p=M.previewControl;
     const text=p?(p.mode==='orbit'?(p.example?'Binary example (unsaved)':'Orbit test'):p.paused?'Day paused':(p.speed??N('clock.speed'))+'× day preview')+' · '+t:'Sky time · '+t;
-    const shown=text+(p?.sceneRate?' · Scene '+p.sceneRate+'×':'')+(moonSurfaceInspection()?' · Surface inspection':'');if(force||el.textContent!==shown)el.textContent=shown;
+    const shown=text+(M.crackPreview?' · Moon '+M.crackPreview+' max crack glow':'')+(p?.sceneRate?' · Scene '+p.sceneRate+'×':'')+(moonSurfaceInspection()?' · Surface inspection':'');if(force||el.textContent!==shown)el.textContent=shown;
   }
 
   function moonState(W,H,i,hour,absolute,sun,day){
@@ -563,7 +569,7 @@
     const weight=moonLightingWeight(k,hour,day,k);
     const spin=N(k+'rotation')*Math.PI/180+(noMotion&&!M.previewControl?0:N(k+'spinMode')==='real'?(M.moonSpin?.[i-1]||0):((absolute-epoch)*N(k+'spinSpeed')*(N(k+'spinDirection')==='reverse'?-1:1)*Math.PI/180)%tau);
     const pulse=1+N(k+'crackPulse')*.5*Math.sin((noMotion?0:((absolute-epoch)*N(k+'crackPulseSpeed')*tau)%tau));
-    const crackPower=N(k+'crackOn')?N(k+'crackPower')*pulse:0;
+    const crackPower=M.crackPreview===i?10:N(k+'crackOn')?N(k+'crackPower')*pulse:0;
     const power=weight*N(k+'lightPower')*(.10+.90*phase);
     const emission=weight*crackPower*N(k+'crackLight')*.08;
     return {...p,id:'moon'+i,k,i,size:W*N(k+'size'),visibility,phase,angle,spin,pulse,crackPower,power,emission,color:N(k+'lightColor'),reach:W*N(k+'reach'),shadow:N(k+'shadows')};
@@ -596,7 +602,7 @@
   }
   function moonSurfaceInspection(){
     const section=sc?.ui?.section||'';
-    return M.previewControl?.mode!=='day'&&(M.inspectMoonSurfaces??section.includes('Surface & axis'))&&K.highlightsVisible?.()!==false;
+    return M.previewControl?.mode!=='day'&&!!M.inspectMoonSurfaces&&K.highlightsVisible?.()!==false;
   }
   function toggleMoonInspection(){
     M.inspectMoonSurfaces=!moonSurfaceInspection();
@@ -673,10 +679,16 @@
     for(let j=0;j<n;j+=2){const x=clamp((j+1-r)/r,-.999,.999),u=Math.sin(Math.asin(x)-m.spin),sw=Math.max(2,iw*.017),sx=clamp(iw*(.5+u*.46)-sw/2,0,iw-sw),srcH=ih*.94*Math.sqrt(1-u*u)*Math.max(.55,Math.cos(lean)),dstH=n*Math.sqrt(1-x*x);
       q.drawImage(image,ox+sx,oy+clamp((ih-srcH)/2+Math.sin(lean)*ih*.18,0,ih-srcH),sw,Math.max(1,srcH),j-r-1,-dstH/2,3,dstH);}
   }
-  const moonFissures=[makeCanvas(160,160),makeCanvas(160,160)];
+  const moonFissures=[makeCanvas(160,160),makeCanvas(160,160)],fissureDarkMask=makeCanvas(160,160);
   function fissureLevels(threshold){
     const v=clamp(threshold,0,.95)/.95*2,lo=Math.floor(v);
     return [[lo,1-(v-lo)],[Math.min(2,lo+1),v-lo]].filter(p=>p[1]>.001);
+  }
+  function paintMoonDarkSide(q,m,n){
+    const r=n/2,k=m.k,bend=N(k+'phaseCurvature')*.35,edge=(1-2*m.phase);
+    const line=y=>r*(edge*Math.sqrt(Math.max(0,1-y*y))-bend*(1-y*y)-.055*Math.pow(1-y*y,2));
+    q.filter='blur('+Math.max(1,n*N(k+'phaseSoftness')*.16)+'px)';q.beginPath();q.moveTo(-r*2,-r);q.lineTo(line(-1),-r);
+    for(let p=0;p<=40;p++){const y=p/20-1;q.lineTo(line(y),y*r);}q.lineTo(-r*2,r);q.closePath();q.fill();
   }
   function drawMoonFissures(ctx,m,visibility){
     if(m.crackPower<=0||!moonFissureAtlas.naturalWidth)return;
@@ -688,16 +700,28 @@
       const index=idx*3+level;q.globalAlpha=weight;
       projectMoonPhoto(q,moonFissureAtlas,m,n,index%6*128,Math.floor(index/6)*128,128,128);
     }q.restore();
+    if(N(k+'crackDarkOnly')&&!M.inspectMoonSurfaces){
+      const mask=fissureDarkMask.getContext('2d');mask.clearRect(0,0,n,n);
+      mask.save();mask.translate(r,r);mask.rotate(m.angle);mask.fillStyle='#fff';paintMoonDarkSide(mask,m,n);mask.restore();
+      q.save();q.globalCompositeOperation='destination-in';q.drawImage(fissureDarkMask,0,0);q.restore();
+    }
     q.save();q.globalCompositeOperation='source-in';q.fillStyle=N(k+'crackColor');q.fillRect(0,0,n,n);q.restore();
-    const power=m.crackPower,alpha=Math.sqrt(clamp(power/5,0,1)),size=m.size,x=m.x-size/2,y=m.y-size/2,thick=N(k+'crackThickness')*size/n,spread=N(k+'crackSpread')*size/n;
+    const power=m.crackPower,alpha=clamp(1-Math.exp(-power*.95),0,1),size=m.size,x=m.x-size/2,y=m.y-size/2,thick=N(k+'crackThickness')*size/n,spread=N(k+'crackSpread')*size/n;
     ctx.save();ctx.beginPath();ctx.arc(m.x,m.y,size*.5,0,tau);ctx.clip();
     // Real emissive bloom, then colored core. Source-over core remains visible
     // on a bright white moon, unlike screen blending which becomes invisible.
-    ctx.globalCompositeOperation='screen';ctx.globalAlpha=visibility*alpha*.85;
-    ctx.shadowColor=N(k+'crackColor');ctx.shadowBlur=spread*2.5;ctx.drawImage(c,x,y,size,size);
+    ctx.globalCompositeOperation='screen';ctx.globalAlpha=visibility*alpha*clamp(N(k+'crackSurfaceGlow')*.85,0,1);
+    ctx.shadowColor=N(k+'crackColor');ctx.shadowBlur=spread*(1.5+Math.sqrt(power))*1.5;
+    for(let pass=0;pass<Math.max(1,Math.ceil(power/2));pass++)ctx.drawImage(c,x,y,size,size);
     ctx.shadowBlur=0;ctx.globalCompositeOperation='source-over';ctx.globalAlpha=visibility*alpha;
     if(thick>.05){for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){ctx.globalAlpha=visibility*alpha*.55;ctx.drawImage(c,x+dx*thick*.5,y+dy*thick*.5,size,size);}}
-    ctx.globalAlpha=visibility*alpha;ctx.drawImage(c,x,y,size,size);ctx.restore();
+    ctx.globalAlpha=visibility*alpha;
+    for(let pass=0;pass<Math.max(1,Math.ceil(power/2));pass++)ctx.drawImage(c,x,y,size,size);
+    ctx.restore();
+  }
+  function moonFaceState(m,inspect=false){
+    const dark=!inspect&&N(m.k+'darkFace');
+    return {...m,dark,phase:dark?Math.min(m.phase,N(m.k+'maxLitFraction')):m.phase};
   }
   function renderMoonDirect(m,image,inspect){
     const c=moonDirectRenders[m.i-1],q=c.getContext('2d'),n=c.width,k=m.k,r=n/2;
@@ -708,10 +732,10 @@
     // Draw the dark-side as a curved silhouette, feathered edges across the
     // terminator; never use a straight wipe. Isolate the source image.
     q.globalCompositeOperation='source-atop';q.fillStyle=holoRGBA(N(k+'surfaceColor'),N(k+'surfaceTint')*.22);q.fillRect(-r,-r,n,n);
-    if(!inspect){q.save();q.rotate(m.angle);const shade=1-Math.max(.28,N(k+'earthshine')),bend=N(k+'phaseCurvature')*.35,edge=(1-2*m.phase);
-      const line=y=>r*(edge*Math.sqrt(Math.max(0,1-y*y))-bend*(1-y*y)-.055*Math.pow(1-y*y,2));
-      q.filter='blur('+Math.max(1,n*N(k+'phaseSoftness')*.16)+'px)';q.fillStyle='rgba(0,0,0,'+shade+')';q.beginPath();q.moveTo(-r*2,-r);q.lineTo(line(-1),-r);
-      for(let p=0;p<=40;p++){const y=p/20-1;q.lineTo(line(y),y*r);}q.lineTo(-r*2,r);q.closePath();q.fill();q.restore();}
+    if(!inspect){q.save();q.rotate(m.angle);const shade=1-Math.max(.28,N(k+'earthshine'));
+      q.fillStyle='rgba(0,0,0,'+shade+')';paintMoonDarkSide(q,m,n);q.restore();
+      if(m.dark){q.fillStyle='rgba(0,0,0,'+(1-N(k+'darkFaceExposure'))+')';q.fillRect(-r,-r,n,n);}
+    }
     q.restore();q.globalCompositeOperation='source-over';return c;
   }
 
@@ -773,7 +797,7 @@
     // Always paint the original photograph using drawImage, even when a GPU
     // silently returns an opaque black texture. A successful WebGL call is
     // not proof that a browser actually uploaded the image.
-    const base=renderMoonDirect(m,image,inspect),c=renderMoon(m,inspect);
+    const face=moonFaceState(m,inspect),base=renderMoonDirect(face,image,inspect),c=renderMoon({...face,crackPower:0},inspect);
     ctx.save();ctx.globalAlpha=inspect?1:m.visibility;ctx.globalCompositeOperation='screen';
     const glow=N(m.k+'glow')*(.15+.85*m.phase),r=m.size*N(m.k+'glowReach');
     fillRadial(ctx,m.x,m.y,r,[[0,holoRGBA(m.color,glow*.5)],[.44,holoRGBA(m.color,glow*.14)],[1,holoRGBA(m.color,0)]]);
@@ -781,9 +805,9 @@
     ctx.globalCompositeOperation='source-over';ctx.drawImage(base,m.x-m.size/2,m.y-m.size/2,m.size,m.size);
     // Screen blending lets the advanced projected surface and fissure
     // lighting add detail, but black pixels can never erase the photo.
-    if(c&&c!==base){ctx.globalCompositeOperation='screen';ctx.globalAlpha*=.60;ctx.drawImage(c,m.x-m.size/2,m.y-m.size/2,m.size,m.size);}
+    if(c&&c!==base){ctx.globalCompositeOperation='screen';ctx.globalAlpha*=face.dark?.10:.60;ctx.drawImage(c,m.x-m.size/2,m.y-m.size/2,m.size,m.size);}
     ctx.restore();
-    drawMoonFissures(ctx,m,inspect?1:m.visibility);
+    drawMoonFissures(ctx,face,inspect?1:m.visibility);
   }
   function shadeHomeIcon(ctx,im,p,size,L){
     const C=M.lighting;if(!C?.enabled){ctx.drawImage(im,-size/2,-size/2,size,size);return;}
@@ -1169,12 +1193,12 @@
     const anchorX=M.lighting?.enabled?W*N('light.x'):L.x,dx=starPivot?0:L.x-anchorX,dy=starPivot?H*N('home.starY')-center:L.y-center,cs=Math.cos(roll),sn=Math.sin(roll);
     return {w,h,roll,center,anchorX,px:.5+(starPivot?(dx*cs+dy*sn)/w:0),py:.5+(starPivot?(-dx*sn+dy*cs)/h:0)};
   }
-  function drawArms(ctx,W,H,L){
+  function drawArms(ctx,W,H,L,materialLighting=null){
     if(!N('arms.on')||N('gas.density')<=.001)return;
     const {w,h,roll,center,anchorX,px,py}=gasPlacement(W,H,L),n=armsBuffer.width;
     ctx.save();ctx.translate(anchorX,center);ctx.rotate(roll);ctx.scale(w/n,h/n);
     ctx.globalAlpha=clamp(N('arms.strength')*N('dust.strength')*N('dust.texture')*(brightHome()?1.35:1),0,1);ctx.globalCompositeOperation='screen';
-    const lighting=dustLights(W,H,anchorX,center,w,h,roll),direct=directGasTexture(lighting,px,py),opacity=ctx.globalAlpha;
+    const lighting=materialLighting||dustLights(W,H,anchorX,center,w,h,roll),direct=directGasTexture(lighting,px,py),opacity=ctx.globalAlpha;
     if(direct){ctx.globalAlpha=opacity*Math.min(1,N('gas.density'));ctx.drawImage(direct,-n/2,-n/2,n,n);}
     ctx.globalAlpha=opacity;
     ctx.restore();
@@ -1186,6 +1210,46 @@
     for(const S of lights){ctx.save();ctx.globalCompositeOperation='screen';ctx.translate(S.x,S.y+H*.025);ctx.rotate(N('camera.roll')*Math.PI/180);ctx.scale(1,N('camera.tilt')*.49);
       const haze=N('light.haze')*N('dust.strength')*(S.power||0);
       fillRadial(ctx,0,0,S.reach,[[0,holoRGBA(S.color,clamp(haze*.55,0,1))],[.3,holoRGBA(S.color,clamp(haze*.25,0,1))],[1,holoRGBA(S.color,0)]]);ctx.restore();}
+  }
+  const cloudMaterial=makeCanvas(402,874),cloudExposure=makeCanvas(402,874);
+  function atmosphereLight(C){
+    // Preserve the material's original warm pigment; changing source light
+    // changes exposure. Color is optional and independently controllable.
+    const day=clamp(C.day,0,1),night=1-day,visibility=N('cycle.nightDustVisibility');
+    const ambient=clamp(N('cycle.nightAmbient')*.60*visibility*night,0,1);
+    const tint=N('cycle.moonTint'),neutralize=(col,amount)=>{const peak=Math.max(...col,.0001);return col.map(v=>1+(v/peak-1)*amount);};
+    return {base:[1,1,1].map((_,i)=>clamp(day+ambient*neutralize(rgbOf(N('cycle.nightColor')),tint)[i],0,1)),
+      moon:C.moons.map(m=>({x:m.x,y:m.y,reach:m.reach,power:clamp((m.power+(m.emission||0))*N('cycle.dustLight')*visibility*.92,0,2),color:neutralize(rgbOf(m.color),tint)}))};
+  }
+  function drawUnifiedAtmosphere(ctx,W,H,C,now){
+    // Distant sky is unchanged; generate the precise daytime haze and gas
+    // together on one material plane, then illuminate that SAME plane.
+    drawSky(ctx,W,H,true,now);
+    if(cloudMaterial.width!==W||cloudMaterial.height!==H){cloudMaterial.width=cloudExposure.width=W;cloudMaterial.height=cloudExposure.height=H;}
+    const q=cloudMaterial.getContext('2d'),l=cloudExposure.getContext('2d'),strength=N('home.illumination')*clamp(N('cycle.sunPower'),0,1);
+    q.globalCompositeOperation='source-over';q.globalAlpha=1;q.fillStyle='#000';q.fillRect(0,0,W,H);
+    const g=q.createLinearGradient(0,0,W*.65,H);
+    g.addColorStop(0,'rgba(247,222,183,'+strength*.88+')');g.addColorStop(.38,'rgba(230,203,165,'+strength*.88+')');g.addColorStop(.73,'rgba(205,177,140,'+strength*.82+')');g.addColorStop(1,'rgba(190,164,132,'+strength*.78+')');
+    q.globalCompositeOperation='screen';q.fillStyle=g;q.fillRect(0,0,W,H);
+    if(N('dust.on')){
+      const p=gasPlacement(W,H,C.sun),actual=dustLights(W,H,p.anchorX,p.center,p.w,p.h,p.roll);
+      const dayMaterial={day:clamp(N('cycle.sunPower'),0,2),ambient:[0,0,0],positions:actual.positions,colors:new Array(9).fill(0)};
+      if(N('cycle.sunColor')!=='#ffcf98')for(let i=0;i<3;i++)dayMaterial.colors[i]=rgbOf(N('cycle.sunColor'))[i]*N('cycle.sunPower')*.35;
+      drawArms(q,W,H,C.sun,dayMaterial);
+      // Keep the original daytime light haze and position, independently of the gas material.
+      if(C.sun.power>.001){q.save();q.globalCompositeOperation='screen';q.translate(C.sun.x,C.sun.y+H*.025);q.rotate(N('camera.roll')*Math.PI/180);q.scale(1,N('camera.tilt')*.49);
+        const haze=N('light.haze')*N('dust.strength')*C.sun.power;
+        fillRadial(q,0,0,C.sun.reach,[[0,holoRGBA(C.sun.color,clamp(haze*.55,0,1))],[.3,holoRGBA(C.sun.color,clamp(haze*.25,0,1))],[1,holoRGBA(C.sun.color,0)]]);q.restore();}
+    }
+    // Apply exposure after composition: no switching materials, no separate
+    // blue sky fill, no loss of the soft daytime cloud structure.
+    const light=atmosphereLight(C);l.globalCompositeOperation='source-over';l.globalAlpha=1;l.fillStyle='rgb('+light.base.map(v=>Math.round(v*255)).join(',')+')';l.fillRect(0,0,W,H);
+    l.globalCompositeOperation='lighter';
+    for(const m of light.moon){if(m.power<.001)continue;const hex='#'+m.color.map(v=>Math.round(clamp(v,0,1)*255).toString(16).padStart(2,'0')).join(''),reach=Math.max(m.reach,1);
+      for(let pass=0;pass<Math.ceil(m.power);pass++){const a=clamp(m.power-pass,0,1);fillRadial(l,m.x,m.y,reach*1.65,[[0,holoRGBA(hex,a)],[.45,holoRGBA(hex,a*.66)],[1,holoRGBA(hex,0)]]);}
+    }
+    l.globalCompositeOperation='source-over';q.globalCompositeOperation='multiply';q.drawImage(cloudExposure,0,0,W,H);q.globalCompositeOperation='source-over';
+    ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=1;ctx.drawImage(cloudMaterial,0,0,W,H);ctx.restore();
   }
   function drawStar(ctx,L,W,H){
     const id='ragnarok-solar',m=media[id];goClip(id);
@@ -1680,8 +1744,8 @@
   function draw(ctx,now,studio){
     const W=K.W,H=K.H,C=celestialState(W,H);M.lighting=C;
     const sun=C.enabled?C.sun:starPosition(W,H),L=C.enabled?C.strongest:sun,sources=C.enabled?C.lights:[L];M.g={hole:null,nodes:[],dock:[],moons:C.moons};
-    drawSky(ctx,W,H,false,now);
-    drawPlane(ctx,W,H,L);for(const S of sources){drawGazeShadow(ctx,S,W,H);drawRemnantShadows(ctx,S,W,H);}drawSpaceFade(ctx,W,H,now);
+    if(C.enabled&&brightHome())drawUnifiedAtmosphere(ctx,W,H,C,now);else{drawSky(ctx,W,H,false,now);drawPlane(ctx,W,H,L);}
+    for(const S of sources){drawGazeShadow(ctx,S,W,H);drawRemnantShadows(ctx,S,W,H);}drawSpaceFade(ctx,W,H,now);
     const orbits=(!C.enabled||C.day>.002)?orbitBodies(sun,W,H):[];if(C.enabled)for(const o of orbits)o.alpha*=C.day;M.g.orbits=orbits;
     const objects=makeObjects(M.time);
     ctx.save();if(brightHome()&&N('pageDebris.protectHeader')){ctx.beginPath();ctx.rect(0,debrisTop(H),W,H-debrisTop(H));ctx.clip();}
@@ -1722,6 +1786,8 @@
     toolbar:[
       {label:'Speed up day',title:'Start a fast 24-hour preview before sunrise; no saved clock changes',pin:true,onclick:previewDayStart},
       {label:'Speed up everything',title:'Accelerate the day, orbit, spin, moving gas, debris and other enabled motion without changing the saved speeds',pin:true,onclick:previewEverythingStart},
+      {label:'Moon 1 cracks',title:'Open Moon 1 crack brightness directly',pin:true,onclick:()=>openCrackControls(1)},
+      {label:'Moon 2 cracks',title:'Open Moon 2 crack brightness directly',pin:true,onclick:()=>openCrackControls(2)},
       {label:'Inspect moon surfaces',title:'Temporary editing illumination; see the real texture without changing saved moonlight',pin:true,onclick:toggleMoonInspection},
       {label:'Test moon orbits',title:'Hold the sky at night and watch real-time mutual orbits and axial rotation',pin:true,onclick:previewOrbitsStart},
       {label:'Pause / resume day',title:'Pause only sky travel, or resume accelerated day',pin:true,onclick:previewPause},
@@ -1784,6 +1850,7 @@
       num(d,'Light source',lt,'clock','cycle.nightAmbient','Night ambient illumination',.15,0,1,.01);
       num(d,'Light source',lt,'clock','cycle.dustLight','Moonlight scattering through actual gas & dust',.82,0,4,.02,'×');
       num(d,'Light source',lt,'clock','cycle.nightDustVisibility','Moonlit gas & dust visibility',1.25,0,3,.02,'×');
+      num(d,'Light source',lt,'clock','cycle.moonTint','Moonlight color influence on the same clouds',.10,0,1,.01);
       num(d,'Light source',lt,'clock','cycle.objectLight','Directional illumination on icons and rocks',.58,0,2,.02,'×');
       num(d,'Light source',lt,'clock','cycle.objectDarkness','Night-side object darkness',.25,0,.85,.01);
       const binary='Two-moon orbit presets';
@@ -1823,6 +1890,7 @@
         d('Light source',path,tar,k+'orbitDirection','Extra orbit direction','select','forward',{opts:[['forward','Clockwise'],['reverse','Counterclockwise']]});
         num(d,'Light source',path,tar,k+'dayVisible','Daytime visibility / reflected light',0,0,1,.01);
         d('Light source',surf,tar,k+'inspect','Inspect both surfaces / actual shading','action',null,{onclick:toggleMoonInspection});
+        d('Light source',surf,tar,k+'openCracks','Open crack brightness controls','action',null,{onclick:()=>openCrackControls(i)});
         d('Light source',surf,tar,k+'surface','Moon surface texture','select',i===1?'europa':'enceladus',{opts:moonSurfaces});
         num(d,'Light source',surf,tar,k+'size','Moon diameter',i===1?.235:.165,.025,.65,.005,'× page width');
         num(d,'Light source',surf,tar,k+'surfaceBrightness','Surface brightness',i===1?1.05:1.0,0,3,.01,'×');
@@ -1837,6 +1905,9 @@
         num(d,'Light source',surf,tar,k+'spinRate','Real-time axial spin speed',i===1?24:18,0,360,.5,'° / second');
         num(d,'Light source',surf,tar,k+'spinSpeed','Simulated-time axial spin speed',i===1?8:12,0,360,.5,'° / simulated hour');
         d('Light source',surf,tar,k+'spinDirection','Surface spin direction','select',i===1?'forward':'reverse',{opts:[['forward','Forward'],['reverse','Reverse']]});
+        d('Light source',phase,tar,k+'darkFace','Always show the dark face','bool',true);
+        num(d,'Light source',phase,tar,k+'maxLitFraction','Maximum visible illuminated crescent',.18,0,1,.01);
+        num(d,'Light source',phase,tar,k+'darkFaceExposure','Dark-face surface exposure',.52,.08,1,.01,'×');
         d('Light source',phase,tar,k+'phaseMode','Crescent lighting','select','star',{opts:[['star','Star-driven phase and lit side'],['manual','Manual illuminated phase & angle']]});
         num(d,'Light source',phase,tar,k+'phasePeriod','Phase cycle period',i===1?29.5:18,.2,100,.1,'days');
         num(d,'Light source',phase,tar,k+'phaseOffset','Phase offset / orbital elongation',i===1?130:94,-360,360,1,'°');
@@ -1852,12 +1923,15 @@
         num(d,'Light source',light,tar,k+'shadows','Directional shadow strength',.65,0,1,.01);
         num(d,'Light source',light,tar,k+'glow','Halo glow intensity',.24,0,2,.01);
         num(d,'Light source',light,tar,k+'glowReach','Halo spread',1.1,.5,4,.01,'× diameter');
+        num(d,'Light source',crack,tar,k+'crackPower','Crack brightness · fissure emission intensity',.70,0,10,.02,'×');
         d('Light source',crack,tar,k+'crackOn','Illuminate actual surface fissures','bool',true);
-        d('Light source',crack,tar,k+'crackColor','Fissure emission color','color',i===1?'#66e6ff':'#8bdcff');
-        num(d,'Light source',crack,tar,k+'crackPower','Crack brightness · fissure emission intensity',.70,0,5,.02,'×');
+        d('Light source',crack,tar,k+'crackTest','Preview brightest cracks (toggle, unsaved)','action',null,{onclick:()=>previewCracks(i)});
+        d('Light source',crack,tar,k+'crackColor','Fissure emission color','color',i===1?'#f2b36d':'#8bdcff');
         num(d,'Light source',crack,tar,k+'crackThreshold','Crack coverage · mask threshold',i===1?.32:.25,0,.95,.01);
         num(d,'Light source',crack,tar,k+'crackThickness','Crack core thickness',0,0,8,1,'px');
         num(d,'Light source',crack,tar,k+'crackSpread','Crack glow spread',2,1,14,1,'px');
+        d('Light source',crack,tar,k+'crackDarkOnly','Glow only on the dark side','bool',true);
+        num(d,'Light source',crack,tar,k+'crackSurfaceGlow','Light the rock around each crack',.65,0,2,.02,'×');
         num(d,'Light source',crack,tar,k+'crackLight','Fissure light cast into gas',.75,0,3,.02,'×');
         num(d,'Light source',crack,tar,k+'crackPulse','Fissure pulsing amount',.12,0,1,.01);
         num(d,'Light source',crack,tar,k+'crackPulseSpeed','Fissure pulse speed',.8,0,20,.05,'cycles / simulated hour');
@@ -2251,7 +2325,8 @@
     },
     onShow(){M.motionFrame=null;if(M.previewClock==null)M.previewClock=N('clock.hour');if(M.innerPreviewClock==null)M.innerPreviewClock=N('clock.hour');updateSkyReadout(true);M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
-    onSet(k,v){if(k==='binary.preset'&&M.previewControl)M.previewControl.example=false;
+    onSet(k,v){if(/^moon[12]\.crack(Power|On)$/.test(k))M.crackPreview=null;
+      if(k==='binary.preset'&&M.previewControl)M.previewControl.example=false;
       // Editing the example converts it into a real, savable custom orbit.
       // Do not reapply a template or replace any existing geometry.
       if(k.startsWith('binary.')&&Object.hasOwn(binaryGeometryDefaults,k.slice(7))&&M.previewControl?.example&&M.active&&!K.componentInstance&&K.cur===sc){

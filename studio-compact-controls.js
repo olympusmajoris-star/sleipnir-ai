@@ -65,18 +65,19 @@
     'Visibility & timing':'on guide rise set dayVisible',
     'Sky arc placement':'x y pathWidth pathHeight direction',
     'Orbital movement':'orbitRadius orbitIncline orbitPeriod orbitPhase orbitDirection',
-    'Surface inspection':'inspect',
+    'Surface inspection':'inspect openCracks',
     'Surface & size':'surface size surfaceBrightness detail',
     'Surface color':'surfaceColor surfaceTint',
     'Axial orientation':'rotation axisTilt axisLean axisGuide',
     'Axial rotation speed':'spinMode spinRate spinSpeed spinDirection',
+    'Dark face & exposure':'darkFace maxLitFraction darkFaceExposure',
     'Star-driven phase':'phaseMode phasePeriod phaseOffset',
     'Manual crescent':'phase phaseAngle',
     'Natural curved terminator':'phaseSoftness phaseCurvature phaseRelief earthshine',
     'Light cast on page':'lightColor lightPower reach shadows',
     'Lunar halo':'glow glowReach',
-    'Illuminated fissures':'crackOn crackColor crackPower crackThreshold',
-    'Crack shape & light':'crackThickness crackSpread crackLight',
+    'Illuminated fissures':'crackPower crackTest crackOn crackColor crackThreshold',
+    'Crack shape & light':'crackThickness crackSpread crackSurfaceGlow crackDarkOnly crackLight',
     'Crack pulse':'crackPulse crackPulseSpeed'
   });
   const sceneModules=fields({
@@ -92,7 +93,7 @@
     'Visible arc geometry':'clock.solarWidth clock.solarHeight cycle.sunGuide',
     'Sun & twilight light':'cycle.sunColor cycle.twilightColor cycle.sunPower',
     'Night ambient':'cycle.nightColor cycle.nightAmbient',
-    'Physical scene illumination':'cycle.dustLight cycle.nightDustVisibility cycle.objectLight cycle.objectDarkness',
+    'Physical scene illumination':'cycle.dustLight cycle.nightDustVisibility cycle.moonTint cycle.objectLight cycle.objectDarkness',
 
     'Page atmosphere':'home.style home.illumination home.dustHeight home.dustCenter',
     'Title content & style':'home.brand home.brandText home.brandFont home.brandColor',

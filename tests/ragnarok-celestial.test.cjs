@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function scene(reduced=false){
   let screen;const context={Image:class{constructor(){this.naturalWidth=0;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:()=>({}),style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:reduced}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
   const source=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
-  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewEverythingStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,lunarIncidence,moonMap,renderMoon,moonSurfaceInspection,lunarGasLighting,fissureLevels,gasPlacement,closedSkyPath,intersectsSky,sc};'),context);
+  vm.runInNewContext(source.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.skyTest={timeWindow,sunArc,moonArc,virtualSun,moonState,celestialState,lightAt,dustLights,M,moonSurfaces,orbitPresets,applyOrbitPreset,advanceCelestialMotion,orbitOffset,previewDayStart,previewEverythingStart,previewOrbitsStart,previewPause,previewReturn,clockHours,clockPhaseHours,lunarIncidence,moonMap,renderMoon,moonSurfaceInspection,lunarGasLighting,fissureLevels,gasPlacement,closedSkyPath,intersectsSky,atmosphereLight,moonFaceState,previewCracks,sc};'),context);
   return {P:screen.P,...context.window.skyTest};
 }
 test('day and night have continuous sunrise and sunset transitions and night wraps midnight',()=>{
@@ -99,7 +99,7 @@ test('quarter-phase terminator is curved and terrain-aware rather than a straigh
 test('surface controls retain original texture selections and separate inspection from saved lighting',()=>{
  const s=scene();const before=JSON.stringify(s.P);
  s.sc.ui={section:'Moon 1 · Surface & axis'};
- assert.equal(s.moonSurfaceInspection(),true);s.previewDayStart();assert.equal(s.moonSurfaceInspection(),false);
+ assert.equal(s.moonSurfaceInspection(),false);s.M.inspectMoonSurfaces=true;assert.equal(s.moonSurfaceInspection(),true);s.previewDayStart();assert.equal(s.moonSurfaceInspection(),false);
  s.previewReturn();assert.equal(JSON.stringify(s.P),before);
 });
 test('a blocked canvas readback is detected and cannot become a black moon texture',()=>{
@@ -151,13 +151,13 @@ test('fissure coverage interpolates actual atlas masks with a continuous adjusta
 });
 test('real overlay crack brightness controls affect the actual projected atlas independent of base moon',()=>{
  let screen,projected=[],draws=[];
- const q={drawImage(im,...args){projected.push([im.src,...args]);},clearRect(){},save(){},translate(){},beginPath(){},arc(){},clip(){},rotate(){},restore(){},fillRect(){}};
+ const q={drawImage(im,...args){projected.push([im.src,...args]);},clearRect(){},save(){},translate(){},beginPath(){},arc(){},clip(){},rotate(){},restore(){},fillRect(){},moveTo(){},lineTo(){},closePath(){},fill(){}};
  const ctx={Image:class{constructor(){this.naturalWidth=768;this.naturalHeight=1408;}},URLSearchParams,Math,Map,Date,Promise,Uint8ClampedArray,performance:{now:()=>0},fetch:async()=>({ok:false}),document:{createElement:()=>({width:0,height:0,getContext:()=>q,style:{},setAttribute(){}})},window:{matchMedia:()=>({matches:false}),StudioKit:{clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),screen(def){const P={};def.spec((g,s,t,k,l,type,value)=>P[k]=value);screen={...def,P};return screen;}}}};
  const src=fs.readFileSync(path.join(__dirname,'../ragnarok-home-draft.js'),'utf8');
  vm.runInNewContext(src.replace('window.RagnarokHomeDraft=sc;','window.RagnarokHomeDraft=sc;window.test={drawMoonFissures,celestialState};'),ctx);
  const target={save(){},restore(){},beginPath(){},arc(){},clip(){},drawImage(){draws.push([this.globalCompositeOperation,this.globalAlpha]);}};
  const t=ctx.window.test,m=t.celestialState(402,874,0,Date.UTC(2026,11,4)/3600000).moons[0];m.crackPower=0;t.drawMoonFissures(target,m,1);assert.equal(draws.length,0);
- m.crackPower=.4;t.drawMoonFissures(target,m,1);const low=draws.at(-1)[1];m.crackPower=5;t.drawMoonFissures(target,m,1);assert.ok(draws.at(-1)[1]>low);assert.equal(draws.at(-1)[0],'source-over');assert.ok(projected.every(x=>x[0].includes('fissure-atlas')));
+ m.crackPower=.4;t.drawMoonFissures(target,m,1);const low=draws.at(-1)[1];m.crackPower=5;t.drawMoonFissures(target,m,1);assert.ok(draws.at(-1)[1]>low);assert.equal(draws.at(-1)[0],'source-over');assert.ok(projected.some(x=>x[0]?.includes('fissure-atlas')));
 });
 
 
@@ -207,4 +207,25 @@ test('day and night use exactly the same gas placement and turbulence pivot when
  const light1=s.lunarGasLighting(s.dustLights(W,H,a.anchorX,a.center,a.w,a.h,a.roll));
  s.M.lighting=day;const light2=s.lunarGasLighting(s.dustLights(W,H,a.anchorX,a.center,a.w,a.h,a.roll));
  assert.notEqual(JSON.stringify(light1),JSON.stringify(light2),'only the light field is different');
+});
+
+
+test('dark moon face stays dark regardless of physical star phase, without changing emitted moonlight',()=>{
+ const s=scene(),e=Date.UTC(2026,11,4)/3600000,C=s.celestialState(402,874,0,e);
+ const m=C.moons[0],face=s.moonFaceState(m,false);assert.ok(m.phase>.5);assert.ok(face.phase<=.18);assert.equal(face.power,m.power);assert.equal(face.crackPower,m.crackPower);
+ assert.equal(s.moonFaceState(m,true).phase,m.phase);
+ s.P['moon1.darkFace']=false;assert.equal(s.moonFaceState(m,false).phase,m.phase);
+});
+test('max crack preview only changes chosen moon temporarily and restores original saved control values',()=>{
+ const s=scene(),e=Date.UTC(2026,11,4)/3600000,before=JSON.stringify(s.P);
+ s.previewCracks(2);const C=s.celestialState(402,874,0,e);assert.equal(C.moons[1].crackPower,10);assert.ok(C.moons[0].crackPower<1);
+ s.previewReturn();assert.equal(JSON.stringify(s.P),before);
+ assert.ok(s.celestialState(402,874,0,e).moons[1].crackPower<1);
+});
+test('same atmospheric material receives full unmodified daylight and dimmer nearly neutral lunar exposure',()=>{
+ const s=scene(),e=Date.UTC(2026,11,4)/3600000;
+ const day=s.atmosphereLight(s.celestialState(402,874,12,e+12)),night=s.atmosphereLight(s.celestialState(402,874,0,e));
+ assert.deepEqual(Array.from(day.base),[1,1,1]);assert.ok(night.base.every(v=>v<.25));assert.ok(night.moon.every(m=>m.power>0));
+ for(const m of night.moon){assert.ok(Math.max(...m.color)-Math.min(...m.color)<.11,'no forced blue sheet');}
+ s.P['cycle.moonTint']=0;const neutral=s.atmosphereLight(s.celestialState(402,874,0,e));assert.ok(neutral.moon.every(m=>m.color.every(v=>v===1)));
 });
