@@ -1644,6 +1644,21 @@
     }
     q.restore();
   }
+  // Keep the existing color and density controls independent. This scales
+  // only the finished atmospheric light contribution, not the sky, icons,
+  // moons, star, geometry, texture or shadow settings.
+  function nightGasBrightnessFactor(C,W,H){
+    if(!C?.enabled)return 1;
+    const night=clamp(N('cycle.nightGasBrightness'),0,1);
+    const radius=Math.max(1,W*N('home.starSize')*.5);
+    const x=C.sun.x,y=C.sun.y;
+    const edge=Math.min(x+radius,W-x+radius,y+radius,H-y+radius);
+    // Ease out as the solar disc leaves the visible frame, instead of
+    // keeping a daytime-bright cloud layer after the star has gone.
+    const direct=cycleSmooth(0,radius,edge);
+    const daylight=clamp(C.day,0,1)*direct;
+    return night+(1-night)*daylight;
+  }
   function drawUnifiedAtmosphere(ctx,W,H,C,now){
     // Distant sky is unchanged; generate the precise daytime haze and gas
     // together on one material plane, then illuminate that SAME plane.
@@ -1664,11 +1679,10 @@
         const haze=N('light.haze')*N('dust.strength')*C.sun.power;
         fillRadial(q,0,0,C.sun.reach,[[0,holoRGBA(C.sun.color,clamp(haze*.55,0,1))],[.3,holoRGBA(C.sun.color,clamp(haze*.25,0,1))],[1,holoRGBA(C.sun.color,0)]]);q.restore();}
     }
-    // Recolor the completed daytime material using the non-separable COLOR
-    // blend mode. It preserves the backdrop's luminosity and all texture
-    // contrast; there is no night opacity, exposure, or density multiplier.
+    // Hue and illumination are separate controls: hue never erases the
+    // cloud structure. At night, fade the finished material's light energy.
     applyAtmosphereHue(q,W,H,atmosphereLight(C));
-    ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=1;ctx.drawImage(cloudMaterial,0,0,W,H);ctx.restore();
+    ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=nightGasBrightnessFactor(C,W,H);ctx.drawImage(cloudMaterial,0,0,W,H);ctx.restore();
   }
   function drawStar(ctx,L,W,H){
     const id='ragnarok-solar',m=media[id];goClip(id);
@@ -2300,6 +2314,7 @@
       num(d,'Light source',lt,'clock','cycle.dayGasHue','Day hue strength',0,0,1,.01);
       d('Light source',lt,'clock','cycle.nightGasColor','Night gas & dust hue','color','#637fc2');
       num(d,'Light source',lt,'clock','cycle.nightGasHue','Night hue strength',.92,0,1,.01);
+      num(d,'Light source',lt,'clock','cycle.nightGasBrightness','Night gas & dust brightness',.22,0,1,.01,'×');
       num(d,'Light source',lt,'clock','cycle.offscreenStarLight','Faint star illumination offscreen',.16,0,1,.01);
       for(const section of [lt,'Icon shadows']){
         num(d,'Light source',section,'clock','cycle.offscreenShadows','Offscreen star shadow strength',defaultOffscreenShadowStrength,0,1,.01);
