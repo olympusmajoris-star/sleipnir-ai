@@ -218,7 +218,7 @@ test('dark moon face stays dark regardless of physical star phase, without chang
 });
 test('max crack preview only changes chosen moon temporarily and restores original saved control values',()=>{
  const s=scene(),e=Date.UTC(2026,11,4)/3600000,before=JSON.stringify(s.P);
- s.previewCracks(2);const C=s.celestialState(402,874,0,e);assert.equal(C.moons[1].crackPower,10);assert.ok(C.moons[0].crackPower<1);
+ const normal=s.celestialState(402,874,0,e);s.previewCracks(2);const C=s.celestialState(402,874,0,e);assert.equal(C.moons[1].crackPower,10);assert.equal(C.moons[1].emission,normal.moons[1].emission,'max preview must not relight the entire page');assert.ok(C.moons[0].crackPower<1);
  s.previewReturn();assert.equal(JSON.stringify(s.P),before);
  assert.ok(s.celestialState(402,874,0,e).moons[1].crackPower<1);
 });

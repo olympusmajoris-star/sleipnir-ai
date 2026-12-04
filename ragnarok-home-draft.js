@@ -460,7 +460,7 @@
   }
   function setMoonLight(m,weight){
     m.power=weight*N(m.k+'lightPower')*(.10+.90*m.phase);
-    m.emission=weight*m.crackPower*N(m.k+'crackLight')*.08;
+    m.emission=weight*m.crackLightPower*N(m.k+'crackLight')*.025;
   }
   function setMoonVisibility(W,H,m){m.visibility=N(m.k+'on')&&intersectsSky(W,H,m,m.size*Math.max(.5,N(m.k+'glowReach')))?1:0;}
   // Real-time, independently editable motions. The fast-day preview is a
@@ -569,10 +569,10 @@
     const weight=moonLightingWeight(k,hour,day,k);
     const spin=N(k+'rotation')*Math.PI/180+(noMotion&&!M.previewControl?0:N(k+'spinMode')==='real'?(M.moonSpin?.[i-1]||0):((absolute-epoch)*N(k+'spinSpeed')*(N(k+'spinDirection')==='reverse'?-1:1)*Math.PI/180)%tau);
     const pulse=1+N(k+'crackPulse')*.5*Math.sin((noMotion?0:((absolute-epoch)*N(k+'crackPulseSpeed')*tau)%tau));
-    const crackPower=M.crackPreview===i?10:N(k+'crackOn')?N(k+'crackPower')*pulse:0;
+    const crackLightPower=N(k+'crackOn')?N(k+'crackPower')*pulse:0,crackPower=M.crackPreview===i?10:crackLightPower;
     const power=weight*N(k+'lightPower')*(.10+.90*phase);
-    const emission=weight*crackPower*N(k+'crackLight')*.08;
-    return {...p,id:'moon'+i,k,i,size:W*N(k+'size'),visibility,phase,angle,spin,pulse,crackPower,power,emission,color:N(k+'lightColor'),reach:W*N(k+'reach'),shadow:N(k+'shadows')};
+    const emission=weight*crackLightPower*N(k+'crackLight')*.025;
+    return {...p,id:'moon'+i,k,i,size:W*N(k+'size'),visibility,phase,angle,spin,pulse,crackPower,crackLightPower,power,emission,color:N(k+'lightColor'),reach:W*N(k+'reach'),shadow:N(k+'shadows')};
   }
   function celestialState(W,H,hour=clockHours(),absolute=clockPhaseHours()){
     const enabled=brightHome()&&isStar()&&(N('cycle.on')||!!M.previewControl);
@@ -732,7 +732,7 @@
     // Draw the dark-side as a curved silhouette, feathered edges across the
     // terminator; never use a straight wipe. Isolate the source image.
     q.globalCompositeOperation='source-atop';q.fillStyle=holoRGBA(N(k+'surfaceColor'),N(k+'surfaceTint')*.22);q.fillRect(-r,-r,n,n);
-    if(!inspect){q.save();q.rotate(m.angle);const shade=1-Math.max(.28,N(k+'earthshine'));
+    if(!inspect){q.save();q.rotate(m.angle);const shade=1-clamp(N(k+'earthshine'),0,1);
       q.fillStyle='rgba(0,0,0,'+shade+')';paintMoonDarkSide(q,m,n);q.restore();
       if(m.dark){q.fillStyle='rgba(0,0,0,'+(1-N(k+'darkFaceExposure'))+')';q.fillRect(-r,-r,n,n);}
     }
@@ -1219,7 +1219,7 @@
     const ambient=clamp(N('cycle.nightAmbient')*.60*visibility*night,0,1);
     const tint=N('cycle.moonTint'),neutralize=(col,amount)=>{const peak=Math.max(...col,.0001);return col.map(v=>1+(v/peak-1)*amount);};
     return {base:[1,1,1].map((_,i)=>clamp(day+ambient*neutralize(rgbOf(N('cycle.nightColor')),tint)[i],0,1)),
-      moon:C.moons.map(m=>({x:m.x,y:m.y,reach:m.reach,power:clamp((m.power+(m.emission||0))*N('cycle.dustLight')*visibility*.92,0,2),color:neutralize(rgbOf(m.color),tint)}))};
+      moon:C.moons.map(m=>({x:m.x,y:m.y,reach:m.reach,power:clamp((m.power+(m.emission||0))*N('cycle.dustLight')*visibility*.58,0,2),color:neutralize(rgbOf(m.color),tint)}))};
   }
   function drawUnifiedAtmosphere(ctx,W,H,C,now){
     // Distant sky is unchanged; generate the precise daytime haze and gas
@@ -1907,7 +1907,7 @@
         d('Light source',surf,tar,k+'spinDirection','Surface spin direction','select',i===1?'forward':'reverse',{opts:[['forward','Forward'],['reverse','Reverse']]});
         d('Light source',phase,tar,k+'darkFace','Always show the dark face','bool',true);
         num(d,'Light source',phase,tar,k+'maxLitFraction','Maximum visible illuminated crescent',.18,0,1,.01);
-        num(d,'Light source',phase,tar,k+'darkFaceExposure','Dark-face surface exposure',.52,.08,1,.01,'×');
+        num(d,'Light source',phase,tar,k+'darkFaceExposure','Dark-face surface exposure',.52,0,1,.01,'×');
         d('Light source',phase,tar,k+'phaseMode','Crescent lighting','select','star',{opts:[['star','Star-driven phase and lit side'],['manual','Manual illuminated phase & angle']]});
         num(d,'Light source',phase,tar,k+'phasePeriod','Phase cycle period',i===1?29.5:18,.2,100,.1,'days');
         num(d,'Light source',phase,tar,k+'phaseOffset','Phase offset / orbital elongation',i===1?130:94,-360,360,1,'°');
@@ -1916,7 +1916,7 @@
         num(d,'Light source',phase,tar,k+'phaseSoftness','Crescent terminator softness',.18,.10,.45,.005);
         num(d,'Light source',phase,tar,k+'phaseCurvature','Curved crescent contour',.19,.08,.42,.005);
         num(d,'Light source',phase,tar,k+'phaseRelief','Terrain-driven terminator detail',.10,0,.25,.005);
-        num(d,'Light source',phase,tar,k+'earthshine','Dark-side reflected light',.28,.28,1,.01);
+        num(d,'Light source',phase,tar,k+'earthshine','Dark-side reflected light · 0 = black',.28,0,1,.01);
         d('Light source',light,tar,k+'lightColor','Light color on gas and objects','color',i===1?'#b9d9ff':'#a3c9ff');
         num(d,'Light source',light,tar,k+'lightPower','Moonlight power',i===1?.64:.46,0,3,.02,'×');
         num(d,'Light source',light,tar,k+'reach','Light scattering reach',i===1?1.45:1.25,.2,4,.02,'× page width');
@@ -1925,7 +1925,7 @@
         num(d,'Light source',light,tar,k+'glowReach','Halo spread',1.1,.5,4,.01,'× diameter');
         num(d,'Light source',crack,tar,k+'crackPower','Crack brightness · fissure emission intensity',.70,0,10,.02,'×');
         d('Light source',crack,tar,k+'crackOn','Illuminate actual surface fissures','bool',true);
-        d('Light source',crack,tar,k+'crackTest','Preview brightest cracks (toggle, unsaved)','action',null,{onclick:()=>previewCracks(i)});
+        d('Light source',crack,tar,k+'crackTest','Preview max glow','action',null,{onclick:()=>previewCracks(i)});
         d('Light source',crack,tar,k+'crackColor','Fissure emission color','color',i===1?'#f2b36d':'#8bdcff');
         num(d,'Light source',crack,tar,k+'crackThreshold','Crack coverage · mask threshold',i===1?.32:.25,0,.95,.01);
         num(d,'Light source',crack,tar,k+'crackThickness','Crack core thickness',0,0,8,1,'px');
@@ -2360,7 +2360,7 @@
           if(picked&&picked.visibility>.001&&N(k+'axisGuide'))H1(()=>{const a=N(k+'axisTilt')*Math.PI/180,r=picked.size*.72,dx=Math.sin(a)*r,dy=-Math.cos(a)*r;ctx.beginPath();ctx.moveTo(picked.x-dx,picked.y-dy);ctx.lineTo(picked.x+dx,picked.y+dy);});
           return;
         }
-        if(N(k+'guide'))H1(()=>{ctx.beginPath();for(let j=0;j<=80;j++){const p=moonArc(K.W,K.H,k,j/80);if(j)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);}});return;
+        if(sc.ui?.section?.includes('Path & orbit')&&N(k+'guide'))H1(()=>{ctx.beginPath();for(let j=0;j<=80;j++){const p=moonArc(K.W,K.H,k,j/80);if(j)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);}});return;
       }
       if(target==='search'){if(gazeMode())return;const g=M.g.search;if(g)H1(()=>{ctx.beginPath();ctx.roundRect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6,g.h/2+3);});}
       else if(target==='title'||target==='logo'){const g=target==='logo'?M.g.logo:M.g.brand;if(g)H1(()=>{ctx.beginPath();ctx.rect(g.x-g.w/2-3,g.y-g.h/2-3,g.w+6,g.h+6);});}
