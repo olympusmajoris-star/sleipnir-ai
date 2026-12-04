@@ -781,13 +781,16 @@
   function celestialState(W,H,hour=clockHours(),absolute=clockPhaseHours()){
     const enabled=brightHome()&&isStar()&&(N('cycle.on')||!!M.previewControl);
     const rise=N('clock.sunrise'),set=Math.max(rise+.25,N('clock.sunset'));
-    const daytime=timeWindow(hour,rise,set,N('cycle.twilight')),day=enabled?daytime.weight:1;
-    const sun=(N('clock.solarPath')||M.previewControl?.mode==='day')?virtualSun(W,H,hour):{x:W*N('light.x'),y:H*N('home.starY')};
+    const travelling=N('clock.solarPath')||M.previewControl?.mode==='day';
+    const daytime=timeWindow(hour,rise,set,N('cycle.twilight')),lunarDay=enabled?daytime.weight:1;
+    // A parked star is a persistent light, independent of the real-time lunar clock.
+    const day=travelling?lunarDay:1;
+    const sun=travelling?virtualSun(W,H,hour):{x:W*N('light.x'),y:H*N('home.starY')};
     const projected={...sun,z:sun.z||0};
     const sunColor=mixColor(N('cycle.sunColor'),N('cycle.twilightColor'),(1-day)*.85);
-    const moon1=moonState(W,H,1,hour,absolute,projected,day),moon2=moonState(W,H,2,hour,absolute,projected,day);
+    const moon1=moonState(W,H,1,hour,absolute,projected,lunarDay),moon2=moonState(W,H,2,hour,absolute,projected,lunarDay);
     const sunLight={...sun,id:'sun',visibility:intersectsSky(W,H,sun,sunMargin(W)-4)?1:0,power:enabled?day*N('cycle.sunPower'):1,color:sunColor,reach:W*N('light.reach'),shadow:1};
-    const pair=enabled?pairMoons(W,H,moon1,moon2,absolute,hour,day,projected):null;
+    const pair=enabled?pairMoons(W,H,moon1,moon2,absolute,hour,lunarDay,projected):null;
     const moons=enabled?[moon1,moon2]:[];if(enabled)applyMutualMoonShadows(W,moons,projected);
     const lights=[sunLight,...moons].filter(m=>m.power>.001||m.emission>.001);
     const strongest=lights.reduce((a,b)=>(b.power||0)>(a.power||0)?b:a,sunLight);
@@ -2372,7 +2375,7 @@
       num(d,'Light source','Day & night preview','clock','preview.sceneRate','Full-scene motion acceleration (preview only)',5,1,30,.5,'×');
       d('Light source','Day & night preview','clock','preview.pause','Pause / resume day','action',null,{onclick:previewPause});
       d('Light source','Day & night preview','clock','preview.return','Return to saved time','action',null,{onclick:previewReturn});
-      d('Light source','Solar path','solarPath','clock.solarPath','Travel on local-time solar arc','bool',true);
+      d('Light source','Solar path','solarPath','clock.solarPath','Travel on local-time solar arc · off keeps star lit in place','bool',true);
       num(d,'Light source','Solar path','solarPath','clock.sunrise','Sunrise (local hour)',6,0,12,.05,'h');
       num(d,'Light source','Solar path','solarPath','clock.sunset','Sunset (local hour)',18,12,24,.05,'h');
       num(d,'Light source','Solar path','solarPath','clock.solarWidth','Solar arc width',.85,.1,1.8);
