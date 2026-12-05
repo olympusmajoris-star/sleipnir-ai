@@ -52,10 +52,44 @@ function people() {
   return LIVE.slice(0, n).map(p => Object.assign({}, p, { viewer_count: Math.round(p.viewer_count * P['test.viewers']), is_live: P['test.live'] }));
 }
 
+/* ---------- Follower evolution: two exact size endpoints, six effect tiers ---------- */
+const EVO = [
+ {kind:3,stage:0,color:'#b8c5d4',mix:.45,gas:0,dust:0},
+ {kind:0,stage:1,color:'#48a8ff',mix:.55,gas:0,dust:0},
+ {kind:1,stage:2,color:'#62d7e5',mix:.45,gas:.24,dust:.20},
+ {kind:2,stage:3,color:'#ffac4d',mix:.52,gas:.42,dust:.40},
+ {kind:4,stage:3,color:'#ff7565',mix:.60,gas:.70,dust:.65},
+ {kind:5,stage:4,color:'#fff2bc',mix:.38,gas:1,dust:1}
+];
+const eNum=(k,d)=>Number.isFinite(Number(P[k]))&&P[k]!=null?Number(P[k]):d;
+const eMix=(a,b,t)=>a+(b-a)*t;
+function eColor(a,b,t){const c=x=>/^#[0-9a-f]{6}$/i.test(x)?[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)):[255,255,255];const A=c(a),B=c(b);return '#'+A.map((v,i)=>Math.round(eMix(v,B[i],t)).toString(16).padStart(2,'0')).join('');}
+function evolutionBounds(){
+ const start=Math.max(0,eNum('evo.start',0)),full=Math.max(start+5,eNum('evo.full',1000000)),raw=[start,eNum('evo.t2.followers',1000),eNum('evo.t3.followers',10000),eNum('evo.t4.followers',50000),eNum('evo.t5.followers',250000),full];
+ for(let i=1;i<5;i++)raw[i]=clamp(raw[i],raw[i-1]+1,full-(5-i));return raw;
+}
+function evolutionProgress(f,bounds=evolutionBounds()){
+ const a=bounds[0],b=bounds[5],ratio=P['evo.curve']==='linear'?clamp((f-a)/(b-a),0,1):clamp(Math.log1p(Math.max(0,f-a))/Math.log1p(b-a),0,1);
+ return Math.pow(ratio,Math.max(.05,eNum('evo.exponent',1)));
+}
+function evolutionAt(f){
+ const bounds=evolutionBounds(),p=evolutionProgress(f,bounds),min=eNum('evo.min',56),max=Math.max(min,eNum('evo.max',96));
+ let i=0;while(i<5&&f>=bounds[i+1])i++;
+ const j=Math.min(5,i+1),lo=bounds[i],hi=bounds[j],t=i===j?0:clamp((Math.log1p(Math.max(0,f-lo)))/(Math.log1p(hi-lo)||1),0,1);
+ const tier=(n,key)=>P['evo.t'+(n+1)+'.'+key]??EVO[n][key],interp=key=>eMix(Number(tier(i,key)),Number(tier(j,key)),t);
+ const small=P['evo.warpSmall.on']!==false?eNum('evo.warpSmall.strength',.65):0,large=P['evo.warpLarge.on']!==false?eNum('evo.warpLarge.strength',2.7):0;
+ return {tier:i+1,kind:EVO[i].kind,stage:EVO[i].stage,p,diameter:eMix(min,max,p),color:eColor(tier(i,'color'),tier(j,'color'),t),mix:interp('mix'),
+  // No gas or dust contribution (even during interpolation) before Tier 3.
+  gas:i<2?0:interp('gas')*eNum('evo.gasMaster',1),dust:i<2?0:interp('dust')*eNum('evo.dustMaster',1),
+  strength:eMix(small,large,p),reach:eMix(eNum('evo.warpSmall.reach',2.5),eNum('evo.warpLarge.reach',5.4),p),swirl:eMix(eNum('evo.warpSmall.swirl',.12),eNum('evo.warpLarge.swirl',.65),p),falloff:eMix(eNum('evo.warpSmall.falloff',1),eNum('evo.warpLarge.falloff',1),p)};
+}
+function evolutionLens(o,oy=0){return {x:o.x,y:o.y+oy,r:o.d/2,s:o.strength,reach:o.evo?.reach,swirl:o.evo?.swirl,falloff:o.evo?.falloff};}
+
 /* ---------- _orbLayout ---------- */
 function orbLayout(w, h, inspectAll = false) {
   const ppl = people(); const n = ppl.length; if (!n) { ST.links = []; return []; }
   const base = clamp(w * P['size.base'], P['size.min'], P['size.max']), motion = ST.motion;
+  const evol=P['evo.on']?ppl.map(person=>evolutionAt(person.follower_count)):null;
   const keys = ppl.map(p => p.orb_key || p.id), views = ppl.map(p => Math.max(0, p.viewer_count | 0));
   const liveIdx = []; for (let i = 0; i < n; i++) if (ppl[i].is_live) liveIdx.push(i);
   liveIdx.sort((a, b) => (views[b] - views[a]) || (asHash(keys[a]) - asHash(keys[b])));
@@ -71,10 +105,11 @@ function orbLayout(w, h, inspectAll = false) {
     else if (v >= P['th.glow']) { stage[i] = 0; kind[i] = 0; }
     else { stage[i] = 0; kind[i] = 3; }
   }
+  if(evol)for(let i=0;i<n;i++){stage[i]=evol[i].stage;kind[i]=evol[i].kind;heat[i]=evol[i].p;warm[i]=0;}
   const yellowTilt = [-.5, -.28, 0, .3, .55, 1.0, -1.0], sideTilt = [0, .18, -.18, .4, 1.35, -1.35, -.4], gargTilt = [-.2, .12, .42, -.45, .9, -.8], hues = [0, 0, -30, 40, 160, 215, 290];
   const dia = [], tilts = [], flips = [], hueList = [], exts = [];
   for (let i = 0; i < n; i++) {
-    const diameter = base * massScale(Math.max(0, ppl[i].follower_count | 0)), hs = asHash(keys[i]); let t;
+    const diameter = evol?.[i].diameter ?? base * massScale(Math.max(0, ppl[i].follower_count | 0)), hs = asHash(keys[i]); let t;
     switch (kind[i]) { case 1: t = yellowTilt[Math.floor(hs / 3) % yellowTilt.length]; break; case 2: t = sideTilt[Math.floor(hs / 3) % sideTilt.length]; break; case 5: t = gargTilt[Math.floor(hs / 3) % gargTilt.length]; break; default: t = (Math.floor(hs / 3) % 12) * .5236; }
     dia.push(diameter); tilts.push(t * P['look.tilt']); flips.push(Math.floor(hs / 7) % 2 === 0);
     const disk = stage[i] >= 2 && kind[i] !== 5; hueList.push(disk && P['look.hues'] ? hues[Math.floor(hs / 11) % hues.length] * Math.PI / 180 : 0);
@@ -83,9 +118,9 @@ function orbLayout(w, h, inspectAll = false) {
   }
   let bigD = 0; for (const d of dia) bigD = Math.max(bigD, d);
   const fitD = Math.max(24, h - 79);
-  if (bigD > fitD) { const b0 = Math.min(base, fitD * .55), g = Math.log(fitD / b0) / Math.max(1e-6, Math.log(bigD / base)); for (let i = 0; i < n; i++) { const nd = b0 * Math.pow(Math.max(1, dia[i] / base), g), k = nd / dia[i]; dia[i] = nd; exts[i] *= k; } }
+  if (!evol && bigD > fitD) { const b0 = Math.min(base, fitD * .55), g = Math.log(fitD / b0) / Math.max(1e-6, Math.log(bigD / base)); for (let i = 0; i < n; i++) { const nd = b0 * Math.pow(Math.max(1, dia[i] / base), g), k = nd / dia[i]; dia[i] = nd; exts[i] *= k; } }
   // Inspector uses the exact per-account stage and fitted diameter, without scroll culling or position jitter.
-  if (inspectAll) return ppl.map((person,i)=>({person,x:0,y:0,d:dia[i],stage:stage[i],kind:kind[i],heat:heat[i],warm:warm[i],tilt:tilts[i],flip:flips[i],hue:hueList[i],live:person.is_live===true,strength:kind[i]===3?P['lens.grey']:kind[i]===0?P['lens.blue']:kind[i]===5?P['lens.lit']:P['lens.disk']}));
+  if (inspectAll) return ppl.map((person,i)=>({person,x:0,y:0,d:dia[i],stage:stage[i],kind:kind[i],heat:heat[i],warm:warm[i],tilt:tilts[i],flip:flips[i],hue:hueList[i],live:person.is_live===true,evo:evol?.[i],strength:evol?.[i].strength??(kind[i]===3?P['lens.grey']:kind[i]===0?P['lens.blue']:kind[i]===5?P['lens.lit']:P['lens.disk'])}));
   let maxExt = 0, total = 0; for (const e of exts) { maxExt = Math.max(maxExt, e); total += e * 2 + P['move.gap']; }
   const span = Math.max(total, w + maxExt * 2 + 24), xs = [], ys = []; let cursor = 0;
   const sw = clamp(ST.swipe, -w * .16, w * .16);
@@ -121,7 +156,7 @@ function orbLayout(w, h, inspectAll = false) {
   for (let i = 0; i < n; i++) { const minY = dia[i] / 2 + 25, maxY = Math.max(minY, h - dia[i] / 2 - 52); finalY[i] = clamp(ys[i], minY, maxY); if (xs[i] + exts[i] >= 0 && xs[i] - exts[i] <= w) shown.push(i); }
   shown.sort((a, b) => Math.abs(xs[a] - w / 2) - Math.abs(xs[b] - w / 2));
   const keep = shown.slice(0, Math.round(P['move.keep']));
-  const result = keep.map(i => ({ person: ppl[i], x: xs[i], y: finalY[i], d: dia[i], stage: stage[i], kind: kind[i], heat: heat[i], warm: warm[i], tilt: tilts[i], flip: flips[i], hue: hueList[i], live: ppl[i].is_live === true, strength: kind[i] === 3 ? P['lens.grey'] : kind[i] === 0 ? P['lens.blue'] : kind[i] === 5 ? P['lens.lit'] : P['lens.disk'] }));
+  const result = keep.map(i => ({ person: ppl[i], x: xs[i], y: finalY[i], d: dia[i], stage: stage[i], kind: kind[i], heat: heat[i], warm: warm[i], tilt: tilts[i], flip: flips[i], hue: hueList[i], live: ppl[i].is_live === true, evo:evol?.[i], strength: evol?.[i].strength??(kind[i] === 3 ? P['lens.grey'] : kind[i] === 0 ? P['lens.blue'] : kind[i] === 5 ? P['lens.lit'] : P['lens.disk']) }));
   ST.links = pairs.filter(([i, j]) => keep.includes(i) && keep.includes(j)).map(([i, j, s]) => [xs[i], finalY[i], dia[i] / 2, xs[j], finalY[j], dia[j] / 2, s]);
   return result;
 }
@@ -184,10 +219,10 @@ let gl = null, glc = null, prog = null, tex = null, lensTexDirty = true, glFail 
 function initGL() {
   glc = document.createElement('canvas'); gl = glc.getContext('webgl', { premultipliedAlpha: true, alpha: true }); if (!gl) { glFail = true; return; }
   const vs = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
-  const fs = `precision highp float;varying vec2 v;uniform sampler2D sky;uniform vec2 size;uniform int n;uniform vec4 L[7];uniform float reach,swirl,pw;
+  const fs = `precision highp float;varying vec2 v;uniform sampler2D sky;uniform vec2 size;uniform int n;uniform vec4 L[7];uniform vec3 WARP[7];uniform float reach,swirl,pw;
   void main(){vec2 q=v*size;vec4 col=vec4(0.);
-  for(int i=0;i<7;i++){if(i>=n)break;vec2 c=L[i].xy;float r=L[i].z;if(r<4.)continue;vec2 d=q-c;float rho=length(d);float ro=r*reach;
-   if(rho>=r&&rho<=ro){float u=(rho-r)/(ro-r);float fade=1.-u*u*(3.-2.*u);float te=r*L[i].w;float beta=rho-(te*te/rho)*fade;float ang=atan(d.y,d.x);float tw=swirl*fade*min(1.,te/rho);
+  for(int i=0;i<7;i++){if(i>=n)break;vec2 c=L[i].xy;float r=L[i].z;if(r<4.)continue;vec2 d=q-c;float rho=length(d);float ro=r*WARP[i].x;
+   if(rho>=r&&rho<=ro){float u=(rho-r)/(ro-r);float fade=pow(max(0.,1.-u*u*(3.-2.*u)),WARP[i].z);float te=r*L[i].w;float beta=rho-(te*te/rho)*fade;float ang=atan(d.y,d.x);float tw=WARP[i].y*fade*min(1.,te/rho);
     vec2 s=c+vec2(cos(ang+tw),sin(ang+tw))*beta;vec2 uv=s/size;uv=1.-abs(1.-mod(uv,2.));col=vec4(texture2D(sky,uv).rgb,1.);}}
   gl_FragColor=col;}`;
   const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -204,6 +239,7 @@ function lensLayer(w, h, lenses, sky) {
   gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   if (lensTexDirty || lensTexSrc !== sky) { gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sky); lensTexDirty = false; lensTexSrc = sky; }
   const arr = new Float32Array(28); const ls = lenses.slice(0, 7); ls.forEach((l, i) => arr.set([l.x, l.y, l.r, l.s], i * 4));
+  const warp=new Float32Array(21);ls.forEach((l,i)=>warp.set([Math.max(1.01,l.reach??P['lens.reach']),l.swirl??P['lens.swirl'],Math.max(.05,l.falloff??1)],i*3));gl.uniform3fv(gl.getUniformLocation(prog,'WARP'),warp);
   gl.uniform4fv(gl.getUniformLocation(prog, 'L'), arr); gl.uniform1i(gl.getUniformLocation(prog, 'n'), ls.length); gl.uniform2f(gl.getUniformLocation(prog, 'size'), w, h);
   gl.uniform1f(gl.getUniformLocation(prog, 'reach'), P['lens.reach']); gl.uniform1f(gl.getUniformLocation(prog, 'swirl'), P['lens.swirl']);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); lensOut = glc; return glc;
@@ -214,6 +250,12 @@ function lensLayer(w, h, lenses, sky) {
 const tintCache = new Map();
 function tinted(kindIdx, o) {
   const im = KIND_IMG[kindIdx]; if (!im.complete || !im.naturalWidth) return null;
+  if(o.evo){
+    const col=o.evo.color,mix=clamp(o.evo.mix,0,1),key='evo|'+kindIdx+'|'+col+'|'+mix.toFixed(2);let c=tintCache.get(key);if(c)return c;
+    c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.drawImage(im,0,0);
+    if(mix>0){const d=x.getImageData(0,0,c.width,c.height),p=d.data,rgb=[1,3,5].map(i=>parseInt(col.slice(i,i+2),16)/255);for(let k=0;k<p.length;k+=4){const y=p[k]*.2126+p[k+1]*.7152+p[k+2]*.0722;for(let j=0;j<3;j++)p[k+j]=eMix(p[k+j],Math.min(255,y*(.19+rgb[j]*1.55)),mix);}x.putImageData(d,0,0);}
+    tintCache.set(key,c);if(tintCache.size>60)tintCache.delete(tintCache.keys().next().value);return c;
+  }
   let mat = null; const warmT = clamp(o.warm, 0, 1);
   if (o.kind === 0 && o.warm > 0 && P['look.warmOn']) { const a = 1 - warmT; mat = [a, 0, warmT, 0, 1, 0, warmT * .8, 0, a]; }
   else if (o.hue !== 0) { const c = Math.cos(o.hue), s = Math.sin(o.hue); mat = [.213 + c * .787 - s * .213, .715 - c * .715 - s * .715, .072 - c * .072 + s * .928, .213 - c * .213 + s * .143, .715 + c * .285 + s * .140, .072 - c * .072 - s * .283, .213 - c * .213 - s * .787, .715 - c * .715 + s * .715, .072 + c * .928 + s * .072]; }
@@ -221,6 +263,16 @@ function tinted(kindIdx, o) {
   c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
   if (mat) { const d = x.getImageData(0, 0, c.width, c.height), p = d.data; for (let i = 0; i < p.length; i += 4) { const r = p[i], g = p[i + 1], b = p[i + 2]; p[i] = mat[0] * r + mat[1] * g + mat[2] * b; p[i + 1] = mat[3] * r + mat[4] * g + mat[5] * b; p[i + 2] = mat[6] * r + mat[7] * g + mat[8] * b; } x.putImageData(d, 0, 0); }
   tintCache.set(key, c); if (tintCache.size > 60) tintCache.delete(tintCache.keys().next().value); return c;
+}
+function paintEvolutionMatter(ctx,o,oy=0){
+ const e=o.evo;if(!e||e.tier<3||!o.live||(!e.gas&&!e.dust))return;
+ const r=o.d/2,angle=o.tilt||0;ctx.save();ctx.translate(o.x,o.y+oy);ctx.rotate(angle);
+ const rgb=[1,3,5].map(i=>parseInt(e.color.slice(i,i+2),16)),color=a=>'rgba('+rgb.join(',')+','+clamp(a,0,1)+')';
+ // Soft elliptical accretion ribbons and fine dust curve around the hole.
+ if(e.gas>0){ctx.save();ctx.globalCompositeOperation='screen';for(let k=0;k<4;k++){const R=r*(1.32+k*.31),a=e.gas*(.07-k*.011);ctx.save();ctx.scale(1,.48);const g=ctx.createRadialGradient(0,0,R*.60,0,0,R*1.3);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.52,color(a));g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(-R*1.3,-R*1.3,R*2.6,R*2.6);ctx.restore();}
+ for(let j=0;j<3;j++){ctx.beginPath();for(let k=0;k<=42;k++){const a=k/42*TAU*.82+j*TAU/3+ST.motion*TAU*.25,rr=r*(2.1-k/42*.98);const x=Math.cos(a)*rr,y=Math.sin(a)*rr*.48;if(k)ctx.lineTo(x,y);else ctx.moveTo(x,y);}ctx.lineWidth=Math.max(.4,r*.055);ctx.strokeStyle=color(e.gas*.20);ctx.shadowColor=e.color;ctx.shadowBlur=r*.10;ctx.stroke();}ctx.restore();}
+ if(e.dust>0){const n=Math.min(100,Math.round(55*e.dust));for(let j=0;j<n;j++){const f=(j*0.61803398875)%1,a=j*2.39996323+ST.motion*TAU*(.48+f*.35),rr=r*(1.2+f*1.03);ctx.fillStyle=color((.12+.32*f)*Math.min(1,e.dust));ctx.beginPath();ctx.arc(Math.cos(a)*rr,Math.sin(a)*rr*.48,Math.max(.35,Math.min(1.35,r*.017*(.5+f))),0,TAU);ctx.fill();}}
+ ctx.restore();
 }
 const maskCanvas = document.createElement('canvas');
 function drawHole(ctx, o, oy) {
@@ -876,7 +928,7 @@ function studioFollow(now) {
   if (K.viewOnly || K.cur !== sc) return;
   const part = sc.ui.part || sc.ui.group;
   if (part !== FOLLOW.part) {
-    if(INSPECT.part!==part){INSPECT.part=part;INSPECT.mode='all';INSPECT.selected=null;}
+    if(INSPECT.part!==part){INSPECT.part=part;INSPECT.mode='all';INSPECT.selected=null;INSPECT.evoSection=null;INSPECT.evoZoom=1;}
     FOLLOW.part = part; FOLLOW.at = now;
     if (FOLLOW.auto === 'share' && part !== 'Share' && SH) closeShare();
     if (FOLLOW.auto === 'flight' && part !== 'Black-hole flight') ST.flight = null;
@@ -1001,9 +1053,10 @@ function drawScene(x, W, sh, mode, horizon = sh) {
   if (!through) x.drawImage(deepSpace(W, sh, Math.min(3, k)), 0, 0, W, sh);
   const customBackground = mode==='strip' ? K.elementStripSnapshot?.('sky',W,sh,performance.now()) : null;
   const sky = customBackground || (through ? throughSnap(W, sh) : P['sky.on'] ? skySnap(W, sh) : null); if (sky && (customBackground || !through)) { x.drawImage(sky, 0, 0, W, sh); if(customBackground)lensTexDirty=true; }
-  const lensesLive = orbs.filter(o => o.live).map(o => ({ x: o.x, y: o.y + top, r: o.d / 2, s: o.strength }));
-  if (P['lens.on'] && sky && lensesLive.length) { const out = lensLayer(W, sh, lensesLive, sky); if (out) x.drawImage(out, 0, 0, W, sh); }
+  const lensesLive = orbs.filter(o => o.live).map(o => evolutionLens(o,top));
+  if ((P['evo.on'] || P['lens.on']) && sky && lensesLive.length) { const out = lensLayer(W, sh, lensesLive, sky); if (out) x.drawImage(out, 0, 0, W, sh); }
   x.save(); if (mode === 'share') { x.beginPath(); x.rect(0, 0, W, horizon); x.clip(); }
+  for(const o of orbs)paintEvolutionMatter(x,o,top);
   drawRims(x, orbs.map(o => ({ x: o.x, y: o.y + top, r: o.d / 2 })));
   drawLinks(x, top);
   for (const o of orbs) { drawOrb(x, o, top); drawName(x, o, top); }
@@ -1018,7 +1071,7 @@ function drawScene(x, W, sh, mode, horizon = sh) {
 }
 
 /* ---------- Studio-only stationary black-hole inspection ---------- */
-const INSPECT_PARTS = new Set(['Black holes','Faces and names','Test people']);
+const INSPECT_PARTS = new Set(['Black holes','Faces and names','Test people','Black hole evolution']);
 const INSPECT = {part:null,mode:'all',selected:null,hits:[],active:false};
 function inspectPart(){return sc.ui?.part || sc.ui?.group || '';}
 function inspectEnabled(studio=true){
@@ -1039,7 +1092,7 @@ function inspectButton(ctx,label,x,y,w,h,action){
   inspectRect(ctx,x,y,w,h,'#14302d','#3a827b');inspectText(ctx,label,x+w/2,y+h/2,12,'#c3fff1',700,'center');
   INSPECT.hits.push({x,y,w,h,action});
 }
-function inspectStage(o){return ['Quiet','Glow','Thin disk','Bright disk','Full disk'][o.stage]||'Quiet';}
+function inspectStage(o){return o.evo?'Tier '+o.evo.tier:(['Quiet','Glow','Thin disk','Bright disk','Full disk'][o.stage]||'Quiet');}
 function inspectSize(o){const k=KINDS[o.kind];return Math.max(k[0],k[1])/(2*k[2])*o.d;}
 function drawHoleInspection(ctx){
   const W=K.W,H=K.H,sh=Math.min(P['strip.max'],H*P['strip.share']),lh=Math.max(24,sh-P['strip.orbTop']-5);
@@ -1064,8 +1117,8 @@ function drawHoleInspection(ctx){
     const scale=Math.min((W-28)/inspectSize(focus),(available*.68)/inspectSize(focus)),d=focus.d*scale;
     const o={...focus,x:W/2,y:start+available*.37,d};
     const r={x:16,y:start,w:W-32,h:available*.75};inspectRect(ctx,r.x,r.y,r.w,r.h,'rgba(2,8,15,.72)','#376569');
-    if(P['lens.on']&&sky&&o.live){const l=lensLayer(W,H,[{x:o.x,y:o.y,r:d/2,s:o.strength}],sky);if(l){ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.drawImage(l,0,0,W,H);ctx.restore();}}
-    drawRims(ctx,[{x:o.x,y:o.y,r:d/2}]);drawOrb(ctx,o,0);if(o.live)drawHole(ctx,o,0);drawName(ctx,o,0);G.orbs=[o];
+    if(P['lens.on']&&sky&&o.live){const l=lensLayer(W,H,[evolutionLens(o)],sky);if(l){ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.drawImage(l,0,0,W,H);ctx.restore();}}
+    paintEvolutionMatter(ctx,o);drawRims(ctx,[{x:o.x,y:o.y,r:d/2}]);drawOrb(ctx,o,0);if(o.live)drawHole(ctx,o,0);drawName(ctx,o,0);G.orbs=[o];
     inspectText(ctx,focus.person.name+' · '+inspectStage(focus),W/2,start+available*.82,18,'#f3f7fb',750,'center');
     inspectText(ctx,'Followers '+focus.person.follower_count.toLocaleString('en-US')+'  ·  Viewers '+focus.person.viewer_count.toLocaleString('en-US'),W/2,start+available*.87,11,'#c6d6df',500,'center');
     inspectText(ctx,'Live diameter '+focus.d.toFixed(1)+' px · preview '+scale.toFixed(2)+'×',W/2,start+available*.92,11,'#98b9c4',500,'center');
@@ -1079,7 +1132,7 @@ function drawHoleInspection(ctx){
       inspectRect(ctx,x,y,cw,ch,'rgba(3,9,16,.78)','#294652');
       const o={...sample,x:x+cw/2,y:y+Math.max(20,(ch-43)/2),d};
       ctx.save();ctx.beginPath();ctx.roundRect(x+2,y+2,cw-4,ch-41,8);ctx.clip();
-      drawRims(ctx,[{x:o.x,y:o.y,r:d/2}]);drawOrb(ctx,o,0);if(o.live)drawHole(ctx,o,0);ctx.restore();
+      paintEvolutionMatter(ctx,o);drawRims(ctx,[{x:o.x,y:o.y,r:d/2}]);drawOrb(ctx,o,0);if(o.live)drawHole(ctx,o,0);ctx.restore();
       inspectText(ctx,sample.person.name,x+cw/2,y+ch-31,12,'#f3f7fb',700,'center');
       inspectText(ctx,inspectStage(sample)+' · '+sample.d.toFixed(0)+' px',x+cw/2,y+ch-15,10,'#a9c1ce',500,'center');
       G.orbs.push(o);INSPECT.hits.push({x,y,w:cw,h:ch,action:()=>{INSPECT.selected=sample.person.id;}});
@@ -1088,6 +1141,57 @@ function drawHoleInspection(ctx){
   }
   ctx.restore();
 }
+/* Six fixed follower samples; same art renderer and exact growth calculation as the moving feed. */
+function evolutionSamples(){
+ return evolutionBounds().map((f,i)=>{const e=evolutionAt(f);return {person:{...LIVE[0],id:'tier-'+(i+1),name:'Tier '+(i+1),follower_count:f},x:0,y:0,d:e.diameter,stage:e.stage,kind:e.kind,warm:0,heat:e.p,tilt:i===5?.12:0,flip:false,hue:0,live:true,strength:e.strength,evo:e};});
+}
+function drawEvolutionInspection(ctx){
+ const W=K.W,H=K.H,all=evolutionSamples(),sec=sc.ui?.section||'',top=55,footer=42;
+ if(INSPECT.evoSection!==sec){INSPECT.evoSection=sec;if(sec==='Smallest warping')INSPECT.selected='tier-1';else if(sec==='Largest warping')INSPECT.selected='tier-6';else if(sec==='Size & followers'||sec==='Tier thresholds'||sec==='Color spectrum'||sec==='Gas & dust')INSPECT.selected=null;}
+ let focus=all.find(o=>o.person.id===INSPECT.selected);if(!focus)INSPECT.selected=null;
+ INSPECT.hits=[];INSPECT.active=true;G.strip=null;G.posts=[];G.bar=null;G.barBtns=[];G.labels={};G.top=0;G.orbs=[];
+ ctx.save();ctx.fillStyle='#030810';ctx.fillRect(0,0,W,H);ctx.drawImage(deepSpace(W,H,1),0,0,W,H);
+ const sky=P['sky.on']?skySnap(W,H):null;if(sky){ctx.save();ctx.globalAlpha=.55;ctx.drawImage(sky,0,0,W,H);ctx.restore();}
+ inspectText(ctx,'BLACK HOLE EVOLUTION',12,top,16,'#fff',800);
+ inspectText(ctx,focus?'Tier '+focus.evo.tier+' · individual design':'Six tiers · follower-driven development',12,top+22,12,'#b0c7d3');
+ inspectButton(ctx,'All tiers',12,top+34,84,28,()=>{INSPECT.selected=null;});
+ inspectButton(ctx,'Live feed',W-96,top+34,84,28,()=>inspectGo('live'));
+ // A visible spectrum with six fully adjustable color stops.
+ const spectrum=ctx.createLinearGradient(14,0,W-14,0);for(let i=0;i<6;i++)spectrum.addColorStop(i/5,P['evo.t'+(i+1)+'.color']||EVO[i].color);
+ ctx.fillStyle=spectrum;ctx.beginPath();ctx.roundRect(14,top+73,W-28,13,6);ctx.fill();
+ for(let i=0;i<6;i++)inspectText(ctx,String(i+1),14+(W-28)*i/5,top+96,10,'#cad7df',650,i===0?'left':i===5?'right':'center');
+ const start=top+111,available=Math.max(160,H-start-footer);
+ function sampleDraw(o,box,renderLens){
+    if(renderLens&&sky&&o.strength>0){const layer=lensLayer(W,H,[evolutionLens(o)],sky);if(layer){ctx.save();ctx.beginPath();ctx.rect(box.x,box.y,box.w,box.h);ctx.clip();ctx.drawImage(layer,0,0,W,H);ctx.restore();}}
+    ctx.save();ctx.beginPath();ctx.rect(box.x,box.y,box.w,box.h);ctx.clip();paintEvolutionMatter(ctx,o);drawRims(ctx,[{x:o.x,y:o.y,r:o.d/2}]);drawOrb(ctx,o,0);drawHole(ctx,o,0);ctx.restore();G.orbs.push(o);
+ }
+ if(focus){
+   const zoom=INSPECT.evoZoom||1,scale=zoom,d=focus.d*scale,r={x:12,y:start,w:W-24,h:available*.68};
+   inspectRect(ctx,r.x,r.y,r.w,r.h,'rgba(1,7,14,.55)','#366377');
+   const o={...focus,x:W/2,y:r.y+r.h*.48,d};sampleDraw(o,r,true);
+   inspectButton(ctx,zoom===1?'Zoom 2×':'Zoom 1×',W/2-46,r.y+r.h-37,92,27,()=>{INSPECT.evoZoom=zoom===1?2:1;});
+   inspectText(ctx,(focus.evo.tier===1?'SMALLEST':focus.evo.tier===6?'LARGEST':'TIER '+focus.evo.tier)+'  ·  '+focus.d.toFixed(1)+' px',W/2,start+available*.76,17,'#fff',750,'center');
+   inspectText(ctx,focus.person.follower_count.toLocaleString('en-US')+' followers · '+zoom+'× preview',W/2,start+available*.82,12,'#c0d3dc',500,'center');
+   inspectText(ctx,'Warp '+focus.strength.toFixed(2)+' · reach '+focus.evo.reach.toFixed(1)+'× · swirl '+focus.evo.swirl.toFixed(2),W/2,start+available*.88,11,'#aac6d3',500,'center');
+   inspectText(ctx,focus.evo.tier<3?'Gas & dust: OFF': 'Gas '+focus.evo.gas.toFixed(2)+' · dust '+focus.evo.dust.toFixed(2),W/2,start+available*.94,11,focus.evo.tier<3?'#acc0ca':'#d1ffeb',600,'center');
+ }else{
+   const cw=(W-26)/2,ch=(available-12)/3,scale=.65;
+   all.forEach((sample,i)=>{
+     const x=9+(i%2)*(cw+8),y=start+Math.floor(i/2)*(ch+6);
+     inspectRect(ctx,x,y,cw,ch,'rgba(3,9,16,.76)',i===0||i===5?'#478f86':'#294652');
+     const title=i===0?'TIER 1 · SMALLEST':i===5?'TIER 6 · LARGEST':'TIER '+(i+1);
+     inspectText(ctx,title,x+cw/2,y+15,11,'#eaf6f4',750,'center');
+     const o={...sample,x:x+cw/2,y:y+Math.max(42,(ch-25)/2),d:sample.d*scale};
+     sampleDraw(o,{x:x+2,y:y+27,w:cw-4,h:Math.max(10,ch-66)},false);
+     inspectText(ctx,sample.person.follower_count.toLocaleString('en-US')+' followers',x+cw/2,y+ch-31,11,'#e2edf4',600,'center');
+     inspectText(ctx,sample.d.toFixed(1)+' px · '+(i<2?'No gas/dust':'Gas + dust'),x+cw/2,y+ch-14,10,'#a9c1ce',500,'center');
+     INSPECT.hits.push({x,y,w:cw,h:ch,action:()=>{INSPECT.selected=sample.person.id;INSPECT.evoZoom=1;}});
+   });
+   inspectText(ctx,'Tap a tier to inspect · fixed 0.65× scale',W/2,H-footer+14,10,'#a9c1ce',500,'center');
+ }
+ ctx.restore();
+}
+
 function inspectTap(p){
   const hit=INSPECT.hits.find(b=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h);
   if(hit)hit.action();return true;
@@ -1111,6 +1215,28 @@ const sc = K.screen({
   docMeta: { widget: 'Asgard', part: 'Live discovery strip (black holes)', source: 'FlutterFlow export 2026-11-19 + live_streams test accounts' },
   startGroup: 'Black holes', startSection: 'Look',
   spec(def) {
+    // Evolution preview is independent of legacy viewer-led settings until explicitly enabled.
+    const evoGroup='Black hole evolution',range='Size & followers',thresholds='Tier thresholds',spectrum='Color spectrum',matter='Gas & dust';
+    def(evoGroup,range,'holes','evo.on','Apply evolution to moving feed','bool',false,{info:'The six-tier preview always responds. Turn this on when you want the live Studio feed to use your new design. Existing native app is unchanged.'});
+    def(evoGroup,range,'holes','evo.min','Smallest black hole diameter','num',56,{min:15,max:200,step:1,unit:'px'});
+    def(evoGroup,range,'holes','evo.max','Largest black hole diameter','num',96,{min:15,max:240,step:1,unit:'px',info:'Maximum never falls below the smallest diameter. No automatic fit shrink in this model; use the strip height to make room.'});
+    def(evoGroup,range,'holes','evo.start','Followers at smallest size','int',0,{min:0,max:1000000,step:1});
+    def(evoGroup,range,'holes','evo.full','Followers at largest size / Tier 6','int',1000000,{min:5,max:10000000,step:1});
+    def(evoGroup,range,'holes','evo.curve','Growth distribution','select','log',{opts:[['log','Logarithmic · grow gradually early'],['linear','Linear · equal growth per follower']]});
+    def(evoGroup,range,'holes','evo.exponent','Growth curve','num',1,{min:.15,max:4,step:.05,info:'Adjust how early or late size grows. Endpoints remain exact.'});
+    [1000,10000,50000,250000].forEach((v,i)=>def(evoGroup,thresholds,'holes','evo.t'+(i+2)+'.followers','Tier '+(i+2)+' starts at followers','int',v,{min:1,max:10000000,step:1,info:'Thresholds are kept in ascending order between the smallest and largest follower counts. Tier 6 starts at the largest-size follower count.'}));
+    for(const [side,label,defaults] of [['Small','Smallest warping',[.65,2.5,.12,1]],['Large','Largest warping',[2.7,5.4,.65,1]]]){
+      const p='evo.warp'+side+'.';
+      def(evoGroup,label,'lens',p+'on','Enable gravitational warping','bool',true);
+      def(evoGroup,label,'lens',p+'strength','Bend strength','num',defaults[0],{min:0,max:4,step:.01});
+      def(evoGroup,label,'lens',p+'reach','Bend reach','num',defaults[1],{min:1.2,max:10,step:.1,unit:'× hole'});
+      def(evoGroup,label,'lens',p+'swirl','Swirl / direction','num',defaults[2],{min:-3,max:3,step:.02});
+      def(evoGroup,label,'lens',p+'falloff','Warp falloff','num',defaults[3],{min:.2,max:4,step:.05,info:'How sharply gravitational bending fades at its outer reach.'});
+    }
+    EVO.forEach((e,i)=>{const t='evo.t'+(i+1)+'.';def(evoGroup,spectrum,'holes',t+'color','Tier '+(i+1)+' color','color',e.color);def(evoGroup,spectrum,'holes',t+'mix','Tier '+(i+1)+' color strength','num',e.mix,{min:0,max:1,step:.01});});
+    def(evoGroup,matter,'holes','evo.gasMaster','Master gas intensity · tiers 3–6','num',1,{min:0,max:3,step:.02});
+    def(evoGroup,matter,'holes','evo.dustMaster','Master dust intensity · tiers 3–6','num',1,{min:0,max:3,step:.02});
+    EVO.slice(2).forEach((e,i)=>{const t='evo.t'+(i+3)+'.';def(evoGroup,matter,'holes',t+'gas','Tier '+(i+3)+' gas','num',e.gas,{min:0,max:2,step:.02});def(evoGroup,matter,'holes',t+'dust','Tier '+(i+3)+' dust','num',e.dust,{min:0,max:2,step:.02});});
     def('Strip', 'Size', 'strip', 'strip.max', 'Tallest strip', 'num', 229, { min: 120, max: 400, step: 1, unit: 'px' });
     def('Strip', 'Size', 'strip', 'strip.share', 'Share of screen height', 'num', .3375, { min: .15, max: .6, step: .0025 });
     def('Strip', 'Size', 'strip', 'strip.fade', 'Fade into the feed', 'num', 26, { min: 0, max: 100, step: 1, unit: 'px' });
@@ -1379,7 +1505,7 @@ const sc = K.screen({
   update(dt) { P = sc.P; studioFollow(performance.now()); if (!ST.flight) shareUpdate(dt); if (ST.flight && ST.flight.dir) { const F = ST.flight; F.t = clamp(F.t + F.dir * dt * 1000 / F.ms, 0, 1); if (F.t >= 1 && F.dir > 0) F.dir = 0; if (F.t <= 0 && F.dir < 0) ST.flight = null; } if (!ST.paused) ST.motion = (ST.motion + dt / Math.max(1, P['move.loop'])) % 1; if (ST.view && ST.view !== 'feed') { if (!ST.drag && ST.vel) { VS[ST.view] = clamp(VS[ST.view] + ST.vel * dt, 0, G.vMax || 0); ST.vel *= Math.pow(.135, dt); if (Math.abs(ST.vel) < 5) ST.vel = 0; } return; } if (!ST.drag && ST.vel) { ST.scroll += ST.vel * dt; ST.vel *= Math.pow(.135, dt); if (Math.abs(ST.vel) < 5) ST.vel = 0; } if (G.maxScroll != null) { if (ST.scroll < 0) { ST.scroll = 0; ST.vel = 0; } if (ST.scroll > G.maxScroll) { ST.scroll = G.maxScroll; ST.vel = 0; } } },
   draw(ctx, now, studio) {
     P = sc.P; sc.ty = 0; INSPECT.active=false;
-    if (inspectEnabled(studio)) { drawHoleInspection(ctx); return; }
+    if (inspectEnabled(studio)) { if(inspectPart()==='Black hole evolution')drawEvolutionInspection(ctx);else drawHoleInspection(ctx); return; }
     if (ST.flight) { drawFlight(ctx, now); if (studio) K.hl(ctx, now); return; }
     if (SH && SH.tv <= 0) { drawShare(ctx, now); if (studio) K.hl(ctx, now); return; }
     if (ST.view && ST.view !== 'feed') { drawPage(ctx, now); drawMenu(ctx); drawViewer(ctx); if (studio) K.hl(ctx, now); return; }

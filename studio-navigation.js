@@ -23,6 +23,7 @@
       component('home', 'Home / Feed', [
         whole(ASGARD, 'Whole Home / Feed', {defaultGroup: 'Black holes'}),
         screen('top-strip', 'Top space strip', ASGARD, ['Strip', 'Black holes', 'Motion', 'Faces and names', 'Black-hole flight', 'Background'], {defaultGroup: 'Black holes'}),
+        screen('hole-evolution', 'Black hole evolution', ASGARD, ['Black hole evolution'], {defaultGroup:'Black hole evolution',defaultSection:'Size & followers'}),
         screen('feed', 'Feed', ASGARD, ['Post']),
         screen('post-cards', 'Post cards', ASGARD, ['Post cards']),
         screen('topics', 'Topics / categories', 'realms', null, {defaultGroup: 'Layout'}),
@@ -61,6 +62,7 @@
       ]),
       component('live-streams', 'Live Streams', [
         screen('appearance', 'Live appearance', ASGARD, ['Black holes', 'Faces and names', 'Motion', 'Black-hole flight', 'Test people'], {defaultGroup: 'Black holes'}),
+        screen('hole-evolution', 'Black hole evolution', ASGARD, ['Black hole evolution'], {defaultGroup:'Black hole evolution',defaultSection:'Size & followers'}),
         screen('discovery', 'Live discovery strip', ASGARD, ['Strip', 'Black holes', 'Motion', 'Faces and names']),
         unavailable('broadcast', 'Broadcast page')
       ]),
@@ -71,7 +73,7 @@
       ]),
       component('friends', 'Friends & Followers', [
         action('people', 'People', 'people', {screen: ASGARD}),
-        screen('growth', 'Follower growth & appearance', ASGARD, ['Black holes'], {sections: {'Black holes': ['Who gets what', 'Size']}}),
+        screen('growth', 'Follower growth & appearance', ASGARD, ['Black hole evolution'], {defaultGroup:'Black hole evolution',defaultSection:'Size & followers'}),
         screen('names', 'Faces & names', ASGARD, ['Faces and names']),
         screen('directory', 'Raven directory', 'directory', null, {defaultGroup: 'Busts'})
       ]),
