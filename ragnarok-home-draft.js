@@ -759,11 +759,27 @@
     updateSkyReadout(true);
   }
   function previewReturn(){M.crackPreview=null;M.previewControl=null;M.motionFrame=null;updateSkyReadout(true);syncVideos();K.status?.('Returned to your saved clock mode. Test playback did not change the saved design.');}
+  function useRealTime(){
+    M.crackPreview=null;M.inspectMoonSurfaces=false;M.previewControl=null;M.motionFrame=null;
+    if(N('clock.mode')!=='live'){K.setVal('clock.mode','live');K.commit?.();}
+    updateSkyReadout(true);syncVideos();K.status?.('Real time is active (1×). Preview ended. Star travel is a separate setting; all other saved settings are unchanged.');
+  }
   function updateSkyReadout(force=false){
     const el=document.getElementById?.('celestial-clock-readout');if(!el)return;
-    const h=clockHours(),minutes=Math.floor(h*60)%1440,t=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'),p=M.previewControl;
-    const text=p?(p.mode==='orbit'?(p.example?'Binary example (unsaved)':'Orbit test'):p.paused?'Day paused':(p.speed??N('clock.speed'))+'× day preview')+' · '+t:'Sky time · '+t;
-    const shown=text+(M.crackPreview?' · Moon '+M.crackPreview+' max crack glow':'')+(p?.sceneRate?' · Scene '+p.sceneRate+'×':'')+(moonSurfaceInspection()?' · Surface inspection':'');if(force||el.textContent!==shown)el.textContent=shown;
+    const p=M.previewControl,mode=N('clock.mode'),live=!p&&mode==='live',now=new Date();
+    const fmt=h=>{const m=Math.floor(wrap(h)*60)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
+    const actual=fmt(now.getHours()+now.getMinutes()/60),sky=fmt(clockHours());
+    const text=live?'LIVE 1× · '+actual:p?(p.mode==='orbit'?'ORBIT TEST':p.paused?'PREVIEW PAUSED':'PREVIEW '+(p.speed??N('clock.speed'))+'×')+' · '+sky+' | Local '+actual:mode==='fixed'?'FIXED · '+sky+' | Local '+actual:'ACCELERATED '+N('clock.speed')+'× · '+sky+' | Local '+actual;
+    const shown=text+(!N('clock.solarPath')&&!p?' · Star parked':'')+(M.crackPreview?' · Moon '+M.crackPreview+' max crack glow':'')+(p?.sceneRate?' · Scene '+p.sceneRate+'×':'')+(moonSurfaceInspection()?' · Surface inspection':'');
+    // The home clock is reachable from every home editor, including the
+    // gas, moon and object pages. It is never a hidden pin in the toolbar.
+    const slot=document.getElementById('homePreviewBtns');
+    if(slot&&K.cur===sc){slot.hidden=false;if(el.parentNode!==slot)slot.appendChild(el);}
+    let b=document.getElementById('celestial-clock-live');
+    if(!b&&el.parentNode){b=document.createElement('button');b.id='celestial-clock-live';b.type='button';b.textContent='Real time (1×)';b.title='End every temporary time preview and use your actual device clock';b.onclick=useRealTime;el.parentNode.insertBefore(b,el);}
+    if(b){if(b.parentNode!==el.parentNode)el.parentNode.insertBefore(b,el);b.classList.toggle('on',live);b.setAttribute('aria-pressed',String(live));}
+    el.style.color=live?'#8cf0cc':'#ffc97e';el.title='Actual local device time: '+actual+' · Sky time: '+sky+'. The star can be parked independently of the clock.';
+    if(force||el.textContent!==shown)el.textContent=shown;
   }
 
   function moonState(W,H,i,hour,absolute,sun,day){
@@ -2367,15 +2383,16 @@
       num(d,'Light source','Source','hole','home.starSize','Home star diameter',.185,.06,.5);
       num(d,'Light source','Source','hole','star.diameter','Star diameter',.27,.08,.70);
       num(d,'Light source','Source','hole','star.glow','Star light bloom',.86,0,1);
-      d('Light source','Day & night preview','clock','clock.mode','Time source','select','live',{opts:[['live','Actual local time (1×)'],['fixed','Freeze at preview hour'],['preview','Accelerated preview (speed slider)']]});
+      d('Light source','Day & night preview','clock','clock.mode','Clock mode · choose explicitly','select','live',{opts:[['live','LIVE · actual local time (1×)'],['fixed','FIXED · test/frozen hour'],['preview','ACCELERATED · test clock']]});
       d('Light source','Celestial clock','clock','clock.on','Orbiting ring and inner remnant','bool',true);
-      num(d,'Light source','Day & night preview','clock','clock.hour','Preview time (24h)',10,0,23.99,.01,'h');
-      num(d,'Light source','Day & night preview','clock','clock.speed','Time acceleration · 3600× = 24 seconds/day',3600,0,14400,1,'×');
+      num(d,'Light source','Day & night preview','clock','clock.hour','Test/fixed hour (does not change LIVE)',10,0,23.99,.01,'h');
+      num(d,'Light source','Day & night preview','clock','clock.speed','Preview speed only · 3600× = 24 seconds/day',3600,0,14400,1,'×');
       d('Light source','Day & night preview','clock','preview.play','Speed up day','action',null,{onclick:previewDayStart,info:'Temporary preview: begins before sunrise and keeps cycling while you edit.'});
       d('Light source','Day & night preview','clock','preview.everything','Speed up everything','action',null,{onclick:previewEverythingStart});
       num(d,'Light source','Day & night preview','clock','preview.sceneRate','Full-scene motion acceleration (preview only)',5,1,30,.5,'×');
       d('Light source','Day & night preview','clock','preview.pause','Pause / resume day','action',null,{onclick:previewPause});
-      d('Light source','Day & night preview','clock','preview.return','Return to saved time','action',null,{onclick:previewReturn});
+      d('Light source','Day & night preview','clock','preview.return','End preview · return to saved mode','action',null,{onclick:previewReturn});
+      d('Light source','Day & night preview','clock','preview.live','Use real time now (1×)','action',null,{onclick:useRealTime,info:'End every time preview and switch explicitly to the actual device clock.'});
       d('Light source','Solar path','solarPath','clock.solarPath','Travel on local-time solar arc · off keeps star lit in place','bool',false);
       num(d,'Light source','Solar path','solarPath','clock.sunrise','Sunrise (local hour)',6,0,12,.05,'h');
       num(d,'Light source','Solar path','solarPath','clock.sunset','Sunset (local hour)',18,12,24,.05,'h');
@@ -2386,6 +2403,10 @@
       d('Light source','Solar path','solarPath','cycle.sunGuide','Show Sun path editing guide','bool',true);
       d('Light source','Day & night preview','clock','cycle.on','Day / night cycle with two moons','bool',true);
       num(d,'Light source','Day & night preview','clock','cycle.twilight','Sunrise / sunset transition duration',1.5,.05,6,.05,'h');
+      // Show real solar schedule beside the live clock, not in a hidden second subject.
+      d('Light source','Day & night preview','solarPath','clock.solarPath','Star follows real-time solar arc · Off = parked and lit','bool',false);
+      num(d,'Light source','Day & night preview','solarPath','clock.sunrise','Sunrise (local hour)',6,0,12,.05,'h');
+      num(d,'Light source','Day & night preview','solarPath','clock.sunset','Sunset (local hour)',18,12,24,.05,'h');
       const lt='Celestial illumination';
       d('Light source',lt,'clock','cycle.sunColor','Sunlight color','color','#ffcf98');
       d('Light source',lt,'clock','cycle.twilightColor','Sunset / sunrise color','color','#ff995e');
@@ -2933,10 +2954,8 @@
       if(k==='clock.speed'&&M.previewControl?.mode==='day')M.previewControl.speed=Math.max(0,N('clock.speed'));
       if(k==='clock.hour'&&M.previewControl){M.previewControl.hour=N('clock.hour');updateSkyReadout(true);}
       if(k==='home.objectMaterial')categoryPreview=null;if(/^object\.[^.]+\.labelColor$/.test(k)&&K.cur===sc&&!K.componentInstance){const source=k+'Source';if(N(source)!=='custom')K.setVal(source,'custom');}if(M.searchDialog?.open&&(k.startsWith('holo.')||k==='gaze.title'))M.applyHolo?.();if(k==='clock.mode'||k==='clock.hour'){M.previewClock=N('clock.hour');M.innerPreviewClock=N('clock.hour');}
-      // Speed and time are direct preview controls; changing the speed no longer silently
-      // leaves the editor in wall-clock mode. Resetting to the original 720x is safe.
-      if(k==='clock.speed'&&M.active&&!K.componentInstance&&!M.previewControl&&N('clock.mode')!=='preview'&&N('clock.speed')!==3600){K.setVal('clock.mode','preview');}
-      if(k==='clock.hour'&&M.active&&!K.componentInstance&&!M.previewControl&&N('clock.mode')==='live'&&N('clock.hour')!==10){K.setVal('clock.mode','fixed');}
+      // Test hour and speed never switch the saved clock mode implicitly.
+      // The owner chooses LIVE, FIXED or ACCELERATED explicitly.
       if(k==='light.source'||k==='light.kind'){M.clip=null;goClip(activeSource());}if(k==='light.motion'||k==='search.motion'||k==='search.mode')syncVideos();},
     update(dt,now){const step=Math.max(0,Math.min(dt,.10)),elapsed=M.motionFrame!=null&&Number.isFinite(now)?(now-M.motionFrame)/1000:step;M.motionFrame=Number.isFinite(now)?now:null;const sceneRate=M.previewControl?.sceneRate||1,motionStep=(elapsed>=0&&elapsed<=1?elapsed:step)*sceneRate;advanceGas(motionStep);advancePageDebris(motionStep);const celestialStep=elapsed>=0?Math.min(elapsed,30):step;advanceCelestialMotion(celestialStep*sceneRate);
       if(M.previewControl?.mode==='day'&&!M.previewControl.paused)M.previewControl.hour+=celestialStep*Math.max(0,M.previewControl.speed??N('clock.speed'))/3600;
