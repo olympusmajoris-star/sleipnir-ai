@@ -617,6 +617,28 @@ window.FastCasualSourcePhotos={
       "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
       "kind": "merchant-listed menu photo"
     }
+  },
+  "1a7783b9-8401-4775-a636-00ee9ce794cc": {
+    "c7230078-9b40-41f8-a942-d117740dce44": {
+      "photo": "https://www.pizzahut.com/images/nationalMenu/drinks/National_Drinks_Pepsi.png",
+      "source": "https://www.pizzahut.com/menu/drinks",
+      "kind": "Official menu photo"
+    },
+    "f0b84011-3e90-4a8b-ba68-9f1ae80fe763": {
+      "photo": "https://www.pizzahut.com/images/nationalMenu/drinks/National_Drinks_DietPepsi.png",
+      "source": "https://www.pizzahut.com/menu/drinks",
+      "kind": "Official menu photo"
+    },
+    "bb4c3d7d-6e9c-4b10-9008-0afcf42d2e18": {
+      "photo": "https://www.pizzahut.com/images/nationalMenu/drinks/National_Drinks_MtnDew.jpg",
+      "source": "https://www.pizzahut.com/menu/drinks",
+      "kind": "Official menu photo"
+    },
+    "a7ec38de-59e1-4061-a881-b32e36121fde": {
+      "photo": "https://www.pizzahut.com/images/nationalMenu/drinks/National_Drinks_Starry.jpg",
+      "source": "https://www.pizzahut.com/menu/drinks",
+      "kind": "Official menu photo"
+    }
   }
 };
 window.FastCasualIngredientPhotos={
