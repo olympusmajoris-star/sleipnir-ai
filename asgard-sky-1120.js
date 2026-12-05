@@ -53,7 +53,7 @@ function people() {
 }
 
 /* ---------- _orbLayout ---------- */
-function orbLayout(w, h) {
+function orbLayout(w, h, inspectAll = false) {
   const ppl = people(); const n = ppl.length; if (!n) { ST.links = []; return []; }
   const base = clamp(w * P['size.base'], P['size.min'], P['size.max']), motion = ST.motion;
   const keys = ppl.map(p => p.orb_key || p.id), views = ppl.map(p => Math.max(0, p.viewer_count | 0));
@@ -84,6 +84,8 @@ function orbLayout(w, h) {
   let bigD = 0; for (const d of dia) bigD = Math.max(bigD, d);
   const fitD = Math.max(24, h - 79);
   if (bigD > fitD) { const b0 = Math.min(base, fitD * .55), g = Math.log(fitD / b0) / Math.max(1e-6, Math.log(bigD / base)); for (let i = 0; i < n; i++) { const nd = b0 * Math.pow(Math.max(1, dia[i] / base), g), k = nd / dia[i]; dia[i] = nd; exts[i] *= k; } }
+  // Inspector uses the exact per-account stage and fitted diameter, without scroll culling or position jitter.
+  if (inspectAll) return ppl.map((person,i)=>({person,x:0,y:0,d:dia[i],stage:stage[i],kind:kind[i],heat:heat[i],warm:warm[i],tilt:tilts[i],flip:flips[i],hue:hueList[i],live:person.is_live===true,strength:kind[i]===3?P['lens.grey']:kind[i]===0?P['lens.blue']:kind[i]===5?P['lens.lit']:P['lens.disk']}));
   let maxExt = 0, total = 0; for (const e of exts) { maxExt = Math.max(maxExt, e); total += e * 2 + P['move.gap']; }
   const span = Math.max(total, w + maxExt * 2 + 24), xs = [], ys = []; let cursor = 0;
   const sw = clamp(ST.swipe, -w * .16, w * .16);
@@ -874,6 +876,7 @@ function studioFollow(now) {
   if (K.viewOnly || K.cur !== sc) return;
   const part = sc.ui.part || sc.ui.group;
   if (part !== FOLLOW.part) {
+    if(INSPECT.part!==part){INSPECT.part=part;INSPECT.mode='all';INSPECT.selected=null;}
     FOLLOW.part = part; FOLLOW.at = now;
     if (FOLLOW.auto === 'share' && part !== 'Share' && SH) closeShare();
     if (FOLLOW.auto === 'flight' && part !== 'Black-hole flight') ST.flight = null;
@@ -1014,6 +1017,81 @@ function drawScene(x, W, sh, mode, horizon = sh) {
   return orbs;
 }
 
+/* ---------- Studio-only stationary black-hole inspection ---------- */
+const INSPECT_PARTS = new Set(['Black holes','Faces and names','Test people']);
+const INSPECT = {part:null,mode:'all',selected:null,hits:[],active:false};
+function inspectPart(){return sc.ui?.part || sc.ui?.group || '';}
+function inspectEnabled(studio=true){
+  return studio && !K.viewOnly && !K.componentInstance && K.cur===sc && INSPECT_PARTS.has(inspectPart()) && INSPECT.mode!=='live' && !ST.flight && !SH && (!ST.view||ST.view==='feed');
+}
+function inspectGo(mode){
+  INSPECT.mode=mode;INSPECT.selected=null;INSPECT.hits=[];
+  if(mode==='all'){ST.flight=null;if(SH)closeShare();goFeed();if(!INSPECT_PARTS.has(inspectPart()))K.openSection('Black holes','Size');}
+  INSPECT.part=inspectPart();K.status?.(mode==='live'?'Live feed preview. No design settings changed.':'Stationary black-hole inspection. Tap any account to enlarge it.');
+}
+function inspectText(ctx,t,x,y,size=12,color='#e6edf3',weight=500,align='left'){
+  ctx.font=weight+' '+size+'px system-ui,sans-serif';ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(t,x,y);
+}
+function inspectRect(ctx,x,y,w,h,fill,stroke){
+  ctx.beginPath();ctx.roundRect(x,y,w,h,10);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
+}
+function inspectButton(ctx,label,x,y,w,h,action){
+  inspectRect(ctx,x,y,w,h,'#14302d','#3a827b');inspectText(ctx,label,x+w/2,y+h/2,12,'#c3fff1',700,'center');
+  INSPECT.hits.push({x,y,w,h,action});
+}
+function inspectStage(o){return ['Quiet','Glow','Thin disk','Bright disk','Full disk'][o.stage]||'Quiet';}
+function inspectSize(o){const k=KINDS[o.kind];return Math.max(k[0],k[1])/(2*k[2])*o.d;}
+function drawHoleInspection(ctx){
+  const W=K.W,H=K.H,sh=Math.min(P['strip.max'],H*P['strip.share']),lh=Math.max(24,sh-P['strip.orbTop']-5);
+  const all=orbLayout(W,lh,true);let focus=all.find(v=>v.person.id===INSPECT.selected);
+  if(!focus)INSPECT.selected=null;
+  INSPECT.hits=[];INSPECT.active=true;
+  G.strip=null;G.posts=[];G.bar=null;G.barBtns=[];G.labels={};G.top=0;G.orbs=[];
+  ctx.save();ctx.fillStyle='#04080e';ctx.fillRect(0,0,W,H);
+  const sky=P['sky.on']?skySnap(W,H):null;
+  ctx.drawImage(deepSpace(W,H,1),0,0,W,H);
+  if(sky){ctx.save();ctx.globalAlpha=.46;ctx.drawImage(sky,0,0,W,H);ctx.restore();}
+  ctx.fillStyle='rgba(3,9,15,.3)';ctx.fillRect(0,0,W,H);
+  const top=58,footer=84;
+  inspectText(ctx,'BLACK HOLE PREVIEW',12,top,15,'#fff',800);
+  inspectText(ctx,focus?'Individual inspection':all.length+' test accounts · stationary',12,top+23,12,'#a9bdc9',500);
+  const bw=84,bh=30,ybtn=top+36;
+  inspectButton(ctx,'All holes',12,ybtn,bw,bh,()=>{INSPECT.selected=null;});
+  inspectButton(ctx,'Live feed',W-bw-12,ybtn,bw,bh,()=>inspectGo('live'));
+  const start=top+77,available=Math.max(120,H-start-footer);
+  if(!all.length){inspectText(ctx,'No test accounts enabled',W/2,H/2,15,'#b9cad6',600,'center');ctx.restore();return;}
+  if(focus){
+    const scale=Math.min((W-28)/inspectSize(focus),(available*.68)/inspectSize(focus)),d=focus.d*scale;
+    const o={...focus,x:W/2,y:start+available*.37,d};
+    const r={x:16,y:start,w:W-32,h:available*.75};inspectRect(ctx,r.x,r.y,r.w,r.h,'rgba(2,8,15,.72)','#376569');
+    if(P['lens.on']&&sky&&o.live){const l=lensLayer(W,H,[{x:o.x,y:o.y,r:d/2,s:o.strength}],sky);if(l){ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.drawImage(l,0,0,W,H);ctx.restore();}}
+    drawRims(ctx,[{x:o.x,y:o.y,r:d/2}]);drawOrb(ctx,o,0);if(o.live)drawHole(ctx,o,0);drawName(ctx,o,0);G.orbs=[o];
+    inspectText(ctx,focus.person.name+' · '+inspectStage(focus),W/2,start+available*.82,18,'#f3f7fb',750,'center');
+    inspectText(ctx,'Followers '+focus.person.follower_count.toLocaleString('en-US')+'  ·  Viewers '+focus.person.viewer_count.toLocaleString('en-US'),W/2,start+available*.87,11,'#c6d6df',500,'center');
+    inspectText(ctx,'Live diameter '+focus.d.toFixed(1)+' px · preview '+scale.toFixed(2)+'×',W/2,start+available*.92,11,'#98b9c4',500,'center');
+    inspectText(ctx,'Adjust controls on the right; use All holes to compare.',W/2,start+available*.97,10,'#9eb0bb',500,'center');
+  }else{
+    const cols=all.length<=4?2:3,rows=Math.ceil(all.length/cols),gap=6,pad=9,cw=(W-pad*2-gap*(cols-1))/cols,ch=(available-gap*(rows-1))/rows;
+    // One common magnification preserves the actual size ratios in the comparison.
+    const maxArt=Math.max(...all.map(inspectSize)),scale=Math.min((cw-10)/maxArt,Math.max(25,ch-47)/maxArt);
+    all.forEach((sample,i)=>{
+      const x=pad+(i%cols)*(cw+gap),y=start+Math.floor(i/cols)*(ch+gap),d=sample.d*scale;
+      inspectRect(ctx,x,y,cw,ch,'rgba(3,9,16,.78)','#294652');
+      const o={...sample,x:x+cw/2,y:y+Math.max(20,(ch-43)/2),d};
+      ctx.save();ctx.beginPath();ctx.roundRect(x+2,y+2,cw-4,ch-41,8);ctx.clip();
+      drawRims(ctx,[{x:o.x,y:o.y,r:d/2}]);drawOrb(ctx,o,0);if(o.live)drawHole(ctx,o,0);ctx.restore();
+      inspectText(ctx,sample.person.name,x+cw/2,y+ch-31,12,'#f3f7fb',700,'center');
+      inspectText(ctx,inspectStage(sample)+' · '+sample.d.toFixed(0)+' px',x+cw/2,y+ch-15,10,'#a9c1ce',500,'center');
+      G.orbs.push(o);INSPECT.hits.push({x,y,w:cw,h:ch,action:()=>{INSPECT.selected=sample.person.id;}});
+    });
+    inspectText(ctx,'Tap any hole to enlarge  •  same scale in every tile',W/2,H-footer+14,10,'#a9c1ce',500,'center');
+  }
+  ctx.restore();
+}
+function inspectTap(p){
+  const hit=INSPECT.hits.find(b=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h);
+  if(hit)hit.action();return true;
+}
 /* ---------- module ---------- */
 const sc = K.screen({
   id: 'sky', title: 'Asgard feed', docId: 'asgard_sky',
@@ -1279,6 +1357,8 @@ const sc = K.screen({
     def('Test people', 'Live test accounts', 'holes', 'test.live', 'They are live', 'bool', true);
   },
   toolbar: [
+    { label: 'Inspect holes', pin:true, title: 'Show every black hole without drifting; tap one to enlarge', onclick:()=>inspectGo('all') },
+    { label: 'Live feed', pin:true, title: 'Return to the real moving feed preview', onclick:()=>inspectGo('live') },
     { label: 'Pause drift', title: 'Stop / start the drift', onclick: () => { ST.paused = !ST.paused; K.status(ST.paused ? 'Drift paused. Drag the strip sideways to move it.' : 'Drift running.'); } },
     { label: 'Re-center', title: 'Clear the swipe offset', onclick: () => { ST.swipe = 0; } },
     { label: 'Share a post', title: 'Play the share animation on the post in view (press again to return)', onclick: () => { if (SH) { closeShare(); return; } const p = (G.posts || []).find(q => q.bottomBox && q.bottomBox.y > (G.feedTop || 0)) || (G.posts || [])[0] || POSTS[0]; openShare(p); } },
@@ -1296,7 +1376,8 @@ const sc = K.screen({
     if (k.startsWith('sh.') && !SH && !ST.flight) { const p = (G.posts || []).find(q => q.bottomBox && q.bottomBox.y > (G.feedTop || 0)) || (G.posts || [])[0] || POSTS[0]; openShare(p); } },
   update(dt) { P = sc.P; studioFollow(performance.now()); if (!ST.flight) shareUpdate(dt); if (ST.flight && ST.flight.dir) { const F = ST.flight; F.t = clamp(F.t + F.dir * dt * 1000 / F.ms, 0, 1); if (F.t >= 1 && F.dir > 0) F.dir = 0; if (F.t <= 0 && F.dir < 0) ST.flight = null; } if (!ST.paused) ST.motion = (ST.motion + dt / Math.max(1, P['move.loop'])) % 1; if (ST.view && ST.view !== 'feed') { if (!ST.drag && ST.vel) { VS[ST.view] = clamp(VS[ST.view] + ST.vel * dt, 0, G.vMax || 0); ST.vel *= Math.pow(.135, dt); if (Math.abs(ST.vel) < 5) ST.vel = 0; } return; } if (!ST.drag && ST.vel) { ST.scroll += ST.vel * dt; ST.vel *= Math.pow(.135, dt); if (Math.abs(ST.vel) < 5) ST.vel = 0; } if (G.maxScroll != null) { if (ST.scroll < 0) { ST.scroll = 0; ST.vel = 0; } if (ST.scroll > G.maxScroll) { ST.scroll = G.maxScroll; ST.vel = 0; } } },
   draw(ctx, now, studio) {
-    P = sc.P; sc.ty = 0;
+    P = sc.P; sc.ty = 0; INSPECT.active=false;
+    if (inspectEnabled(studio)) { drawHoleInspection(ctx); return; }
     if (ST.flight) { drawFlight(ctx, now); if (studio) K.hl(ctx, now); return; }
     if (SH && SH.tv <= 0) { drawShare(ctx, now); if (studio) K.hl(ctx, now); return; }
     if (ST.view && ST.view !== 'feed') { drawPage(ctx, now); drawMenu(ctx); drawViewer(ctx); if (studio) K.hl(ctx, now); return; }
@@ -1321,6 +1402,7 @@ const sc = K.screen({
     if (studio) K.hl(ctx, now);
   },
   highlight(ctx, base, sub, H1) {
+    if(INSPECT.active)return;
     const W = K.W, top = G.top || 48, box = (b, pad = 3, r = 6) => () => { ctx.beginPath(); ctx.roundRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2, r); };
     if (/^(prof|cards|mk)/.test(base)) { if (base === 'prof.card' && G.profCard) H1(box(G.profCard, -2, 14)); else if (base === 'prof.head' && G.profHead) H1(box(G.profHead, 0, 10)); else if (base === 'mk.head' && G.mkHead) H1(box(G.mkHead, 0, 10)); else if ((base === 'cards' || base === 'mk.list') && G.cards) G.cards.forEach(c => H1(box(c, -2, 14))); else (G.hits || []).filter(h => h.tag === base).forEach(h => H1(box(h, 2, 8))); return; }
     if (base.startsWith('share')) { const S = SH; if (!S) return; const F = S.floor;
@@ -1346,6 +1428,7 @@ const sc = K.screen({
     else if (base === 'bar.labels' && G.barBtns) G.barBtns.forEach(b => H1(box({ x: b.x + 4, y: b.icon.y + b.icon.h + 2, w: b.w - 8, h: P['bar.labelSize'] * 1.3 + 4 }, 1, 4)));
   },
   bounds(base) {
+    if(INSPECT.active){const o=INSPECT.selected&&G.orbs[0];return o?{x:o.x-K.W/2,y:o.y-K.W/2,s:K.W}:{x:0,y:48,s:K.W};}
     if (base && /^(prof|cards|mk)/.test(base)) { const W = K.W, sq = (x, y, s) => ({ x: x - s / 2, y: y - s / 2, s }); const first = (G.hits || []).find(h => h.tag === base && h.y > 0 && h.y < K.H); if ((base === 'prof.head' || base === 'mk.head')) return sq(W / 2, 40, W); if (base === 'prof.card' && G.profCard) return sq(W / 2, Math.max(G.profCard.y + 120, W / 2), W); const c = (G.cards || []).find(c => c.y + c.h > 60 && c.y < K.H); if (first && base !== 'cards' && base !== 'mk.list') return sq(first.x + first.w / 2, first.y + first.h / 2, Math.max(W * .6, first.w + 40)); if (c) return sq(W / 2, Math.min(c.y + c.h / 2, K.H - W / 2), W); return sq(W / 2, K.H / 2, W); }
     if (base && base.startsWith('share') && SH) { const W = K.W, H = K.H, S = SH, sq = (x, y, s) => ({ x: x - s / 2, y: y - s / 2, s });
       if (base === 'share.ret' && S.ret) return sq(S.ret.x + S.ret.w / 2 + 40, S.ret.y + 40, 200);
@@ -1364,6 +1447,7 @@ const sc = K.screen({
     return sq(W / 2, sh / 2, W);
   },
   pick(p) {
+    if(INSPECT.active)return [sc.ui.group||'Black holes',sc.ui.section||'Size'];
     if (ST.view === 'profile' || ST.view === 'market') { const h = (G.hits || []).slice().reverse().find(h => p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h); const map = { 'prof.head': ['Profile page', 'Header'], 'prof.card': ['Profile page', 'Card'], 'prof.btns': ['Profile page', 'Buttons'], 'cards': ['Post cards', 'Card'], 'cards.img': ['Post cards', 'Pictures'], 'mk.head': ['Marketplace', 'Header'], 'mk.sale': ['Marketplace', 'Sale bar'] };
       if (G.bar && p.y >= G.bar.y) return ['Bottom icons', 'Layout']; if (h && map[h.tag]) return map[h.tag]; if (p.y < 60) return ST.view === 'market' ? ['Marketplace', 'Header'] : ['Profile page', 'Header']; if (G.profCard && ST.view === 'profile' && p.y >= G.profCard.y && p.y <= G.profCard.y + G.profCard.h) return ['Profile page', 'Card']; return ['Post cards', 'Card']; }
     if (SH) { const S = SH, inR = r => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
@@ -1378,11 +1462,12 @@ const sc = K.screen({
     return ['Background', null];
   },
   pointer: {
-    down(p) { if (SH && !ST.flight) { sharePointer('down', p); return; } if (ST.viewer || ST.menu) { ST.drag = { mode: ST.viewer ? 'viewer' : 'menu', x0: p.x, y0: p.y }; return; } if (ST.view && ST.view !== 'feed') { ST.vel = 0; ST.drag = { mode: 'page', y: p.y, x0: p.x, y0: p.y, t: performance.now(), t0: performance.now(), v: 0 }; return; } if (ST.flight) { ST.drag = { mode: 'flight', x0: p.x, y0: p.y }; return; } const now = performance.now(); if (G.strip && p.y < G.strip.h - (P['strip.fade'] || 0)) ST.drag = { mode: 'strip', x: p.x, x0: p.x, y0: p.y, t: now, t0: now, v: 0 }; else { ST.vel = 0; ST.drag = { mode: 'feed', y: p.y, x0: p.x, y0: p.y, t: now, t0: now, v: 0 }; } },
-    move(p) { if (SH && !ST.flight) { sharePointer('move', p); return; } const d = ST.drag; if (d && d.mode === 'page') { const now = performance.now(), dy = p.y - d.y; VS[ST.view] = clamp(VS[ST.view] - dy, 0, G.vMax || 0); d.v = -dy / Math.max(1, now - d.t) * 1000; d.y = p.y; d.t = now; return; } if (d && (d.mode === 'viewer' || d.mode === 'menu')) return; if (!d) return; const now = performance.now(); if (d.mode === 'strip') { const dx = p.x - d.x; ST.swipe += dx; d.v = dx / Math.max(1, now - d.t) * 1000; d.x = p.x; } else { const dy = p.y - d.y; ST.scroll = clamp(ST.scroll - dy, 0, G.maxScroll || 0); d.v = -dy / Math.max(1, now - d.t) * 1000; d.y = p.y; } d.t = now; },
+    down(p) { if(INSPECT.active){ST.drag={mode:'inspect',x0:p.x,y0:p.y};return;} if (SH && !ST.flight) { sharePointer('down', p); return; } if (ST.viewer || ST.menu) { ST.drag = { mode: ST.viewer ? 'viewer' : 'menu', x0: p.x, y0: p.y }; return; } if (ST.view && ST.view !== 'feed') { ST.vel = 0; ST.drag = { mode: 'page', y: p.y, x0: p.x, y0: p.y, t: performance.now(), t0: performance.now(), v: 0 }; return; } if (ST.flight) { ST.drag = { mode: 'flight', x0: p.x, y0: p.y }; return; } const now = performance.now(); if (G.strip && p.y < G.strip.h - (P['strip.fade'] || 0)) ST.drag = { mode: 'strip', x: p.x, x0: p.x, y0: p.y, t: now, t0: now, v: 0 }; else { ST.vel = 0; ST.drag = { mode: 'feed', y: p.y, x0: p.x, y0: p.y, t: now, t0: now, v: 0 }; } },
+    move(p) { if(ST.drag?.mode==='inspect')return; if (SH && !ST.flight) { sharePointer('move', p); return; } const d = ST.drag; if (d && d.mode === 'page') { const now = performance.now(), dy = p.y - d.y; VS[ST.view] = clamp(VS[ST.view] - dy, 0, G.vMax || 0); d.v = -dy / Math.max(1, now - d.t) * 1000; d.y = p.y; d.t = now; return; } if (d && (d.mode === 'viewer' || d.mode === 'menu')) return; if (!d) return; const now = performance.now(); if (d.mode === 'strip') { const dx = p.x - d.x; ST.swipe += dx; d.v = dx / Math.max(1, now - d.t) * 1000; d.x = p.x; } else { const dy = p.y - d.y; ST.scroll = clamp(ST.scroll - dy, 0, G.maxScroll || 0); d.v = -dy / Math.max(1, now - d.t) * 1000; d.y = p.y; } d.t = now; },
     up(p) {
       if (SH && !ST.flight) { sharePointer('up', p); return; }
       const d = ST.drag; ST.drag = null; if (!d) return;
+      if(d.mode==='inspect'){if(Math.hypot(p.x-d.x0,p.y-d.y0)<10)inspectTap(p);return;}
       const tap = Math.hypot(p.x - d.x0, p.y - d.y0) < 6, inB = b => b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
       const swipeX = () => { const dx = p.x - d.x0, dy = p.y - d.y0; return (performance.now() - (d.t0 || d.t || 0) < 800 && Math.abs(dx) > 110 && Math.abs(dx) > Math.abs(dy) * 2.5) ? dx : 0; };
       if (d.mode === 'viewer') { if (tap) ST.viewer = null; return; }
