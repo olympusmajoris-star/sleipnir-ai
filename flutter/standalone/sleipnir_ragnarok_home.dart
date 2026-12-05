@@ -88,8 +88,7 @@ class SleipnirRagnarokHome extends StatefulWidget {
   final double? width;
   final double? height;
 
-  /// FlutterFlow action callback: one string parameter named target.
-  /// Preserve the application's existing auth, store lists, cart and order flow.
+  /// Handles extra destinations beyond the existing HomePage routes.
   final Future Function(String target)? onNavigate;
 
   @override
@@ -335,12 +334,8 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
 
   Future<void> _openTarget(String target) async {
     if (!mounted || !sleipnirRagnarokRoutes.contains(target)) return;
-    final callback = widget.onNavigate;
-    if (callback != null) {
-      await callback(target);
-      return;
-    }
-    // Route names and query values from the existing HomePage bindings.
+    // FlutterFlow supplies an empty callback even when no action is configured.
+    // Resolve the existing HomePage destinations before handing off custom ones.
     const mapCategories = {
       'grocery': 'grocery',
       'fastfood': 'fast_food',
@@ -354,18 +349,33 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
     };
     final map = mapCategories[target];
     final browse = browseCategories[target];
+    String? routeName;
+    var query = const <String, String>{};
     if (map != null) {
-      await GoRouter.of(
-        context,
-      ).pushNamed('FastFoodMapPage', queryParameters: {'startCategory': map});
+      routeName = 'FastFoodMapPage';
+      query = {'startCategory': map};
     } else if (browse != null) {
-      await GoRouter.of(
-        context,
-      ).pushNamed('NewStoreBrowes', queryParameters: {'category': browse});
+      routeName = 'NewStoreBrowes';
+      query = {'category': browse};
     } else if (target == 'valhalla' || target == 'picscan') {
-      await GoRouter.of(
-        context,
-      ).pushNamed(target == 'valhalla' ? 'ValhallaV2' : 'OdinScan1');
+      routeName = target == 'valhalla' ? 'ValhallaV2' : 'OdinScan1';
+    }
+    final router = GoRouter.maybeOf(context);
+    if (router != null && routeName != null) {
+      String? location;
+      try {
+        location = router.namedLocation(routeName, queryParameters: query);
+      } catch (_) {
+        // An embedding app can supply its own destination via onNavigate.
+      }
+      if (location != null) {
+        await router.push<void>(location);
+        return;
+      }
+    }
+    final callback = widget.onNavigate;
+    if (callback != null) {
+      await callback(target);
     } else {
       _notice('Not available yet.');
     }
