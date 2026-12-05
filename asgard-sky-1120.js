@@ -1104,7 +1104,7 @@ function drawScene(x, W, sh, mode, horizon = sh) {
 }
 
 /* ---------- Studio-only stationary black-hole inspection ---------- */
-const INSPECT_PARTS = new Set(['Black holes','Faces and names','Test people','Black hole evolution',...Array.from({length:6},(_,i)=>'Tier '+(i+1)+' black hole')]);
+const INSPECT_PARTS = new Set(['Faces and names','Test people','Black hole evolution',...Array.from({length:6},(_,i)=>'Tier '+(i+1)+' black hole')]);
 const INSPECT = {part:null,mode:'all',selected:null,hits:[],active:false};
 function inspectPart(){return sc.ui?.part || sc.ui?.group || '';}
 function inspectEnabled(studio=true){
@@ -1112,7 +1112,7 @@ function inspectEnabled(studio=true){
 }
 function inspectGo(mode){
   INSPECT.mode=mode;INSPECT.selected=null;INSPECT.hits=[];
-  if(mode==='all'){ST.flight=null;if(SH)closeShare();goFeed();if(!INSPECT_PARTS.has(inspectPart()))K.openSection('Black holes','Size');}
+  if(mode==='all'){ST.flight=null;if(SH)closeShare();goFeed();if(!INSPECT_PARTS.has(inspectPart()))K.openSection('Tier 1 black hole','Size & artwork');}
   INSPECT.part=inspectPart();K.status?.(mode==='live'?'Live feed preview. No design settings changed.':'Stationary black-hole inspection. Tap any account to enlarge it.');
 }
 function inspectText(ctx,t,x,y,size=12,color='#e6edf3',weight=500,align='left'){
@@ -1225,7 +1225,7 @@ const sc = K.screen({
   },
   crumb: 'Asgard › Feed (black holes, posts, floating icons) <small>· Asgard Dart</small>',
   docMeta: { widget: 'Asgard', part: 'Live discovery strip (black holes)', source: 'FlutterFlow export 2026-11-19 + live_streams test accounts' },
-  startGroup: 'Black holes', startSection: 'Look',
+  startGroup: 'Tier 1 black hole', startSection: 'Size & artwork',
   spec(def) {
     // All six designs are independent; only follower interpolation in the moving feed combines them.
     const evoGroup='Black hole evolution',range='Follower ranges';

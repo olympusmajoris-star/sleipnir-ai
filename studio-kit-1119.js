@@ -350,6 +350,7 @@ async function chooseNavigation(next, options = {}) {
     const sc = K.screens[page.screen], allowed = N.visibleGroups(page, [...new Set(sc.SPEC.map(s => s.group))]);
     const preferred = page.defaultGroup || (allowed.includes(sc.ui.part) ? sc.ui.part : allowed[0]);
     await K.show(page.screen, { navigation: navSelection, navigationPick: true, group: preferred, fromPop: options.fromPop, restoreHomeURL: options.restoreHomeURL || options.fromPop });
+    if(page.screen==='sky' && page.autoSection && request===navigationRequest && cur?.id==='sky' && cur.ui.group===preferred && sectionsOf(preferred).includes(page.autoSection))openNode(preferred+' › '+page.autoSection,[[preferred,page.autoSection]]);
   } else { buildScreens(); if (!options.fromPop) writeNavigationURL(!options.push); }
   if (request !== navigationRequest || JSON.stringify(navSelection) !== JSON.stringify(selection) || (page.screen && cur.id !== page.screen)) return;
   // Cabin, scenes and post workspaces own their nested history routes.
