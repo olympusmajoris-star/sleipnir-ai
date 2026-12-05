@@ -767,8 +767,8 @@
   function updateSkyReadout(force=false){
     const el=document.getElementById?.('celestial-clock-readout');if(!el)return;
     const p=M.previewControl,mode=N('clock.mode'),live=!p&&mode==='live',now=new Date();
-    const fmt=h=>{const m=Math.floor(wrap(h)*60)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
-    const actual=fmt(now.getHours()+now.getMinutes()/60),sky=fmt(clockHours());
+    const fmt=h=>{const m=Math.floor(wrap(h)*60+1e-7)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
+    const actual=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),sky=live?actual:fmt(clockHours());
     const text=live?'LIVE 1× · '+actual:p?(p.mode==='orbit'?'ORBIT TEST':p.paused?'PREVIEW PAUSED':'PREVIEW '+(p.speed??N('clock.speed'))+'×')+' · '+sky+' | Local '+actual:mode==='fixed'?'FIXED · '+sky+' | Local '+actual:'ACCELERATED '+N('clock.speed')+'× · '+sky+' | Local '+actual;
     const shown=text+(!N('clock.solarPath')&&!p?' · Star parked':'')+(M.crackPreview?' · Moon '+M.crackPreview+' max crack glow':'')+(p?.sceneRate?' · Scene '+p.sceneRate+'×':'')+(moonSurfaceInspection()?' · Surface inspection':'');
     // The home clock is reachable from every home editor, including the
