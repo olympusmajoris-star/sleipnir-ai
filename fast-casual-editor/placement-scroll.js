@@ -149,9 +149,10 @@ function setupScene(s){$('phonename').textContent=s.name.toUpperCase();$('phoneh
  $('stage').style.setProperty('--accent',s.accent);$('stage').style.setProperty('--board-paper',s.paper);
 }
 function openDetails(){
- const dialog=$('details');if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
+ const dialog=$('details'),device=document.querySelector('.place-device'),r=device.getBoundingClientRect(),top=Math.max(8,r.top+7),left=Math.max(8,r.left+7);
+ dialog.style.setProperty('--detail-left',left+'px');dialog.style.setProperty('--detail-top',top+'px');dialog.style.setProperty('--detail-width',Math.min(r.width-14,innerWidth-left-8)+'px');dialog.style.setProperty('--detail-height',Math.min(r.height-14,innerHeight-top-8)+'px');dialog.style.setProperty('--detail-accent',store?.accent||'#8fdcc5');if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
 }
-function studioPhoto(row){return store?.id===SID?window.BurgerBrosStudioPhotos?.[row.id]||null:null}
+function studioPhoto(row){return window.FastCasualSourcePhotos?.[store?.id]?.[row.id]||(store?.id===SID?window.BurgerBrosStudioPhotos?.[row.id]||null:null)}
 function photoFor(row){return studioPhoto(row)?.photo||safePhoto(row.image_url)}
 function productPhoto(row){
  const photo=photoFor(row);if(!photo)return null;
@@ -174,65 +175,77 @@ function openCategory(cat,rows){
  };
  input.oninput=render;render();openDetails();
 }
+function optionPhoto(option){
+ const key=String(option).replace(/\s*\(\+\$[^)]*\)\s*$/,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const source=window.FastCasualIngredientPhotos?.[store?.id]?.[key];if(source)return source;
+ const match=menuRows.find(r=>r.name.toLowerCase().replace(/[^a-z0-9]/g,'')===key);return match?photoFor(match):'';
+}
 function showOptions(d,row,groups,heading='Customize'){
- if(!groups.length)return;
+ if(!groups.length)return null;
  const form=E('div','builder-form'),summary=E('p','builder-summary');
- const controls=[];
+ const controls=[],visuals=[];
+ function values(){return controls.flatMap(({name,input})=>input.type==='checkbox'?(input.checked?[name]:[]):(input.value&&input.value!=='Keep recipe'?[name+': '+input.value]:[]));}
  function update(){
   const size=controls.find(c=>c.name==='Size')?.input.value;
-  for(const control of controls.filter(c=>c.sizeOptions)){
-   const allowed=control.sizeOptions[size];
-   for(const opt of control.input.options)opt.disabled=!!(opt.value&&allowed&&!allowed.includes(opt.value));
-   if(control.input.selectedOptions[0]?.disabled)control.input.value='';
+  for(const c of controls.filter(c=>c.sizeOptions)){
+   const allowed=c.sizeOptions[size];for(const opt of c.input.options)opt.disabled=!!(opt.value&&allowed&&!allowed.includes(opt.value));
+   if(c.input.selectedOptions[0]?.disabled)c.input.value='';
   }
-  const selected=controls.flatMap(({name,input})=>{
-   if(input.type==='checkbox')return input.checked?[name]:[];
-   return input.value&&input.value!=='Keep recipe'?[name+': '+input.value]:[];
-  });
-  summary.textContent=selected.length?selected.join(' · '):'Select your options above.';
+  for(const v of visuals){const selected=v.input.type==='checkbox'?v.input.checked:v.input.value===v.option;v.button.classList.toggle('selected',selected);v.button.setAttribute('aria-pressed',String(selected));if(v.input.tagName==='SELECT'){v.button.disabled=[...v.input.options].find(o=>o.value===v.option)?.disabled||false;}}
+  const selected=values();summary.textContent=selected.length?selected.join(' · '):'Select your options above.';
+ }
+ function visualChoice(option,input,activate){
+  const b=E('button','visual-choice');b.type='button';const src=optionPhoto(option);
+  if(src){const im=E('img');im.src=src;im.alt=option;im.draggable=false;im.onerror=()=>{im.remove();b.classList.remove('with-photo')};b.classList.add('with-photo');b.append(im);}
+  b.append(E('span','choice-label',option),E('span','choice-check','✓'));b.onclick=activate;visuals.push({button:b,input,option});return b;
  }
  for(const group of groups){
   if(!group.options.length)continue;
   const field=E('fieldset','builder-group');field.append(E('legend','',group.label));
   if(group.multiple){
-   const choices=E('div','builder-checks');const inputs=[];
+   const choices=E('div','visual-choices'),inputs=[];
    for(const option of group.options){
-    const label=E('label','builder-check'),input=E('input');input.type='checkbox';input.value=option;
-    input.onchange=()=>{if(group.max&&inputs.filter(x=>x.checked).length>group.max)input.checked=false;update()};
-    inputs.push(input);controls.push({name:option,input});label.append(input,document.createTextNode(option));choices.append(label);
+    const input=E('input');input.type='checkbox';input.value=option;input.hidden=true;
+    inputs.push(input);controls.push({name:option,input});
+    const b=visualChoice(option,input,()=>{if(!input.checked&&group.max&&inputs.filter(x=>x.checked).length>=group.max)return;input.checked=!input.checked;update()});
+    b.append(input);choices.append(b);
    }
    field.append(choices);
   }else if(group.topping){
    const list=E('div','topping-list');
    for(const topping of group.options){
-    const label=E('label','topping-row',topping),input=E('select');
-    input.setAttribute('aria-label',topping);
-    for(const opt of (group.halves?(group.custom?['','Whole','Left half','Right half','Extra whole']:['','Remove','Add whole','Add left half','Add right half','Extra whole']):(group.custom?['','Add','Extra']:['','Remove','Add','Extra']))){
-     const item=E('option','',opt||(group.custom?'None':'Keep recipe'));item.value=opt;input.append(item);
-    }
+    const label=E('label','topping-row'),lead=E('span','topping-label',topping),input=E('select');const src=optionPhoto(topping);
+    if(src){const im=E('img');im.src=src;im.alt=topping;im.onerror=()=>im.remove();label.append(im);}
+    label.append(lead);input.setAttribute('aria-label',topping);
+    for(const opt of (group.halves?(group.custom?['','Whole','Left half','Right half','Extra whole']:['','Remove','Add whole','Add left half','Add right half','Extra whole']):(group.custom?['','Add','Extra']:['','Remove','Add','Extra']))){const item=E('option','',opt||(group.custom?'None':'Keep recipe'));item.value=opt;input.append(item);}
     controls.push({name:topping,input});input.onchange=update;label.append(input);list.append(label);
-   }
-   field.append(list);
+   }field.append(list);
   }else{
-   const input=E('select');input.setAttribute('aria-label',group.label);
-   for(const opt of [...new Set([group.value||'',...group.options])]){
-    const item=E('option','',opt||'Choose…');item.value=opt;input.append(item);
-   }
-   input.value=group.value||'';input.onchange=update;controls.push({name:group.label,input,sizeOptions:group.sizeOptions});field.append(input);
-  }
-  form.append(field);
+   const input=E('select');input.hidden=true;input.setAttribute('aria-label',group.label);
+   for(const opt of [...new Set([group.value||'',...group.options])]){const item=E('option','',opt||'Choose…');item.value=opt;input.append(item);}
+   input.value=group.value||'';controls.push({name:group.label,input,sizeOptions:group.sizeOptions});field.append(input);
+   const choices=E('div','visual-choices');for(const opt of [...new Set([group.value,...group.options])].filter(Boolean)){choices.append(visualChoice(opt,input,()=>{input.value=opt;update()}));}field.append(choices);
+  }form.append(field);
  }
- d.append(E('h3','builder-title',heading),form,E('h3','builder-title','Your selections'),summary,E('p','builder-footnote','Available combinations and final prices depend on the location.'));
- update();
+ d.append(E('h3','builder-title',heading),form,E('h3','builder-title','Your selections'),summary);update();return values;
+}
+const studioPreviewBag=new Map();
+function previewBag(){if(!studioPreviewBag.has(store.id))studioPreviewBag.set(store.id,[]);return studioPreviewBag.get(store.id)}
+function openPreviewBag(){const d=$('detail-body'),bag=previewBag();d.replaceChildren(E('h2','','Preview cart'),E('p','builder-footnote','Studio preview only — no real order or payment.'));
+ for(const [i,line] of bag.entries()){const item=E('div','preview-bag-line');const im=productPhoto(line.row);if(im)item.append(im);const copy=E('div','popup-menu-copy');copy.append(E('strong','',line.qty+' × '+line.row.name),E('span','popup-price',line.row.price==null?'Price to confirm':money(+line.row.price*line.qty)));if(line.options.length)copy.append(E('small','',line.options.join(' · ')));const remove=E('button','popup-back','Remove');remove.onclick=()=>{bag.splice(i,1);openPreviewBag()};item.append(copy,remove);d.append(item)}
+ if(!bag.length)d.append(E('p','','Your preview cart is empty.'));else d.append(E('p','popup-price','Catalog subtotal '+money(bag.reduce((n,x)=>n+(+x.row.price||0)*x.qty,0))));
+ d.append(E('p','builder-footnote','Options and extras may change the final price.'));openDetails();
 }
 async function openProduct(row,back){
  const d=$('detail-body');d.replaceChildren();
  if(back){const b=E('button','popup-back','‹ All items');b.type='button';b.onclick=back;d.append(b)}
- d.append(E('h2','',row.name));const im=productPhoto(row);if(im){im.className='popup-product-photo';d.append(im)}
+ d.append(E('h2','',row.name));const im=productPhoto(row);if(im){im.className='popup-product-photo';d.append(im);const kind=studioPhoto(row)?.kind;if(kind?.includes('format'))d.append(E('p','photo-source-note',kind));}
  d.append(E('p','popup-price',row.price==null?'Confirm local price':'Catalog price '+money(row.price)));
  if(row.description)d.append(E('p','',row.description));if(row.availability)d.append(E('p','builder-footnote',row.availability));
  const groups=window.FastCasualMenus.groups(store,row,menuRows);
- const optionsHost=E('div','product-options');d.append(optionsHost);showOptions(optionsHost,row,groups);openDetails();
+ const optionsHost=E('div','product-options');d.append(optionsHost);const selections=[];const first=showOptions(optionsHost,row,groups);if(first)selections.push(first);
+ const actions=E('div','product-preview-actions'),qtyRow=E('div','product-quantity'),minus=E('button','','−'),plus=E('button','','+'),amount=E('strong','','1');let qty=1;minus.type=plus.type='button';minus.setAttribute('aria-label','Decrease quantity');plus.setAttribute('aria-label','Increase quantity');minus.onclick=()=>{qty=Math.max(1,qty-1);amount.textContent=qty};plus.onclick=()=>{qty=Math.min(20,qty+1);amount.textContent=qty};qtyRow.append(E('span','','Quantity'),minus,amount,plus);
+ const add=E('button','preview-add','Add to preview cart');add.type='button';add.onclick=()=>{previewBag().push({row,qty,options:selections.flatMap(f=>f())});openPreviewBag()};const bag=E('button','preview-bag-button','View preview cart ('+previewBag().length+')');bag.type='button';bag.onclick=openPreviewBag;actions.append(qtyRow,add,bag,E('p','builder-footnote','Studio only. Catalog base price; any extras must be confirmed.'));d.append(actions);openDetails();
  const linked=[];
  if(!row.id?.startsWith('studio-')){
   try{
@@ -244,7 +257,7 @@ async function openProduct(row,back){
    }
   }catch(_){}
  }
- if(optionsHost.isConnected&&linked.length)showOptions(optionsHost,row,linked,'Catalog options');
+ if(optionsHost.isConnected&&linked.length){const more=showOptions(optionsHost,row,linked,'Catalog options');if(more)selections.push(more);}
 
 }
 function productCard(row,forcePlain=false){
