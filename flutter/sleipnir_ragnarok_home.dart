@@ -6,6 +6,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'sleipnir_ragnarok_preview_stub.dart'
+    if (dart.library.js_interop) 'sleipnir_ragnarok_preview_web.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
@@ -106,8 +108,9 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (kIsWeb || (defaultTargetPlatform != TargetPlatform.android &&
-        defaultTargetPlatform != TargetPlatform.iOS)) {
+    if (kIsWeb) return; // Browser preview uses the isolated web adapter below.
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
       _error = 'This homepage requires the Android or iOS app.';
       return;
     }
@@ -239,7 +242,16 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) {
+    if (kIsWeb) {
+      return SizedBox(width: widget.width, height: widget.height,
+        child: SleipnirRagnarokWebPreview(onNavigate: (target) async {
+          final callback = widget.onNavigate;
+          if (callback == null) { _notice('Not available yet'); return; }
+          await callback(target);
+        }));
+    }
+    return SizedBox(
     width: widget.width,
     height: widget.height,
     child: ColoredBox(
@@ -278,4 +290,5 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
       ),
     ),
   );
+  }
 }
