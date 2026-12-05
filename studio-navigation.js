@@ -266,6 +266,7 @@
       ['Speed & direction','Direction and starting point','direction phase'],
       ['Sky path','Travel and visibility','skyTravel pathSource syncVisibility'],
       ['Sky path','Orbit center','centerX centerY'],
+      ['Both moons','Master size, light and brightness','masterMoonSize masterMoonBrightness masterMoonGlow masterMoonLight masterMoonCracks'],
       ['Eclipses','Mutual moon shadows','mutualShadows'],
       ['Preview','Orbit test and paths','test guide']
     ],
