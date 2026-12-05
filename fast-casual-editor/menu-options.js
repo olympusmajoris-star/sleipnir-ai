@@ -49,8 +49,9 @@ function chipotle(row){
  const proteins=options('Chicken|Steak|Barbacoa|Carnitas|Sofritas|Veggie');
  const initial=proteins.find(p=>name.includes(p.toLowerCase()))||'';
  const groups=[choice('Protein',proteins,initial)];
+ if(name.includes('taco'))return [choice('Tortilla',options('Soft flour|Crispy corn')),...groups,choice('Included toppings · up to 5',options('White rice|Brown rice|Black beans|Pinto beans|Fresh tomato salsa|Roasted chili-corn salsa|Green chili salsa|Red chili salsa|Sour cream|Fajita vegetables|Cheese|Romaine lettuce'),'',true,5),choice('Add-ons',options('Guacamole|Queso blanco'),'',true)];
  if(name.includes('quesadilla'))return [...groups,choice('Choose up to 3 sides',chipSides,'',true,3)];
- if(name.includes('taco')||name.includes('build your own'))groups.push(choice('Tortilla',options('Soft flour|Crispy corn')));
+ if(name.includes('build your own'))groups.push(choice('Tortilla',options('Soft flour|Crispy corn')));
  if(name.includes('build your own'))return [...groups,choice('Choose 2 toppings',chipSides,'',true,2)];
  if(!name.includes('salad'))groups.push(choice('Rice',options('White rice|Brown rice|No rice')));
  groups.push(choice('Beans',options('Black beans|Pinto beans|No beans')),choice('Toppings',chipToppings,'',true));
@@ -83,6 +84,7 @@ function sub(store,row,rows){
  return groups;
 }
 function localBuilders(store,row,rows){
+ if(store.name==='Burger Bros PC'&&/build your own hot dog/i.test(row.name))return [choice('Choose up to two toppings',options('BBQ sauce|Hot sauce|Ketchup|Mayo|Mustard|Raw onions|Sweet relish|Chili (+$0.50)|Cheese (+$0.50)|Jalapeno (+$0.50)'),'',true,2)];
  if(store.name==='Dominics Deli'&&/build.your.own/i.test(row.name)){
   if(/omelet/i.test(row.name))return [choice('Meat',options('Bacon|Sausage|Ham|Turkey')),choice('Choose 2 items',options('Provolone|Cheddar|Swiss|American|Black olives|Onions|Tomatoes|Broccoli'),'',true,2),choice('Toast',options('White|Wheat|Rye|Plain bagel|Everything bagel|No bread'))];
   return [choice('Meat',options('Turkey|Ham|Roast beef|Corned beef|Pastrami')),choice('Bread',options('White|Wheat|Rye|Ciabatta|Sub roll|Wrap')),choice('Cheese',options('Swiss|Cheddar|American|Provolone|No cheese')),choice('Fixings',subVeg,'',true),choice('Sauces',subSauces,'',true)];
