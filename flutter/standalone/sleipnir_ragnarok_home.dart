@@ -110,6 +110,9 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
   web.HTMLIFrameElement? _frame;
   JSFunction? _messageListener;
   JSFunction? _frameLoadListener;
+  JSFunction? _historyListener;
+  bool _browserHistoryChanged = false;
+  int _navigationSequence = 0;
   static final String _origin = Uri.parse(sleipnirRagnarokUrl).origin;
 
   void _listenForPreview() {
@@ -149,6 +152,10 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
       );
     }).toJS;
     web.window.addEventListener('message', _messageListener);
+    _historyListener = ((web.Event _) {
+      _browserHistoryChanged = true;
+    }).toJS;
+    web.window.addEventListener('popstate', _historyListener);
   }
 
   void _attachFrame(Object element) {
@@ -305,7 +312,12 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
     final backgrounded = kIsWeb
         ? web.document.visibilityState == 'hidden'
         : !_foreground;
-    if (!_ready || _opening || backgrounded) return;
+    if (!_ready || backgrounded) return;
+    // Browser Back can restore the home route while pushNamed's Future is pending.
+    if (_opening && !(kIsWeb && _browserHistoryChanged &&
+        ModalRoute.of(context)?.isCurrent == true)) return;
+    final navigation = ++_navigationSequence;
+    _browserHistoryChanged = false;
     final target = event['target'] as String;
     _opening = true;
     try {
@@ -314,8 +326,10 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
     } catch (_) {
       _notice('This section could not be opened.');
     } finally {
-      _opening = false;
-      if (mounted && _foreground) await _setActive(true);
+      if (navigation == _navigationSequence) {
+        _opening = false;
+        if (mounted && _foreground) await _setActive(true);
+      }
     }
   }
 
@@ -391,6 +405,8 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
       _detachFrame();
       final listener = _messageListener;
       if (listener != null) web.window.removeEventListener('message', listener);
+      final history = _historyListener;
+      if (history != null) web.window.removeEventListener('popstate', history);
     }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
