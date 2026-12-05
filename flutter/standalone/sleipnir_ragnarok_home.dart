@@ -424,56 +424,58 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: widget.width,
-      height: widget.height,
-      child: ColoredBox(
-        color: const Color(0xFF14110F),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (kIsWeb)
-              HtmlElementView.fromTagName(
-                key: ValueKey(_generation),
-                tagName: 'iframe',
-                onElementCreated: _attachFrame,
-              )
-            else if (_controller != null)
-              WebViewWidget(controller: _controller!),
-            if (!_ready && _error == null)
-              const ColoredBox(
-                color: Color(0xFF14110F),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            if (_error != null)
-              ColoredBox(
-                color: const Color(0xFF14110F),
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _error!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                        if (kIsWeb ||
-                            defaultTargetPlatform == TargetPlatform.android ||
-                            defaultTargetPlatform == TargetPlatform.iOS)
-                          TextButton(
-                            onPressed: kIsWeb
-                                ? _retryWeb
-                                : () => unawaited(_load()),
-                            child: const Text('Retry'),
+    return BlockSemantics(
+      child: SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: ColoredBox(
+          color: const Color(0xFF14110F),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (kIsWeb)
+                HtmlElementView.fromTagName(
+                  key: ValueKey(_generation),
+                  tagName: 'iframe',
+                  onElementCreated: _attachFrame,
+                )
+              else if (_controller != null)
+                WebViewWidget(controller: _controller!),
+              if (!_ready && _error == null)
+                const ColoredBox(
+                  color: Color(0xFF14110F),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_error != null)
+                ColoredBox(
+                  color: const Color(0xFF14110F),
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white),
                           ),
-                      ],
+                          if (kIsWeb ||
+                              defaultTargetPlatform == TargetPlatform.android ||
+                              defaultTargetPlatform == TargetPlatform.iOS)
+                            TextButton(
+                              onPressed: kIsWeb
+                                  ? _retryWeb
+                                  : () => unawaited(_load()),
+                              child: const Text('Retry'),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
