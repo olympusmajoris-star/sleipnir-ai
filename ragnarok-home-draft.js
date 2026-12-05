@@ -236,7 +236,8 @@
     {id:'valhalla',label:'Valhalla',x:.875,y:.58,size:82,asset:'valhalla-icon.svg'},
     {id:'picscan',label:'Odin ID',x:.125,y:.73,size:82,asset:'odin-id-matte-1203.webp'},
     {id:'virtualshop',label:'Live Shop',x:.375,y:.73,size:82,asset:'live-shop-matte-1203.webp'},
-    {id:'p2p',label:'P2P',x:.625,y:.73,size:82,asset:'p2p-icon.svg'}
+    {id:'p2p',label:'P2P',x:.625,y:.73,size:82,asset:'p2p-icon.svg'},
+    {id:'talktoorder',label:'Talk to Order',x:.875,y:.73,size:82,asset:'talk-to-order-placeholder.svg'}
   ];
   const objectsById=Object.fromEntries(homeObjects.map(a=>[a.id,a]));
   const objectArt={},objectClean={},tileRockCache={};
