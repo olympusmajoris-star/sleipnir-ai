@@ -23,7 +23,7 @@
       component('home', 'Home / Feed', [
         whole(ASGARD, 'Whole Home / Feed', {defaultGroup: 'Black holes'}),
         screen('top-strip', 'Top space strip', ASGARD, ['Strip', 'Black holes', 'Motion', 'Faces and names', 'Black-hole flight', 'Background'], {defaultGroup: 'Black holes'}),
-        screen('hole-evolution', 'Black hole evolution', ASGARD, ['Black hole evolution'], {defaultGroup:'Black hole evolution',defaultSection:'Size & followers'}),
+        screen('hole-evolution', 'Black hole evolution', ASGARD, ['Black hole evolution',...Array.from({length:6},(_,i)=>'Tier '+(i+1)+' black hole')], {defaultGroup:'Black hole evolution',defaultSection:'Follower ranges'}),
         screen('feed', 'Feed', ASGARD, ['Post']),
         screen('post-cards', 'Post cards', ASGARD, ['Post cards']),
         screen('topics', 'Topics / categories', 'realms', null, {defaultGroup: 'Layout'}),
@@ -62,7 +62,7 @@
       ]),
       component('live-streams', 'Live Streams', [
         screen('appearance', 'Live appearance', ASGARD, ['Black holes', 'Faces and names', 'Motion', 'Black-hole flight', 'Test people'], {defaultGroup: 'Black holes'}),
-        screen('hole-evolution', 'Black hole evolution', ASGARD, ['Black hole evolution'], {defaultGroup:'Black hole evolution',defaultSection:'Size & followers'}),
+        screen('hole-evolution', 'Black hole evolution', ASGARD, ['Black hole evolution',...Array.from({length:6},(_,i)=>'Tier '+(i+1)+' black hole')], {defaultGroup:'Black hole evolution',defaultSection:'Follower ranges'}),
         screen('discovery', 'Live discovery strip', ASGARD, ['Strip', 'Black holes', 'Motion', 'Faces and names']),
         unavailable('broadcast', 'Broadcast page')
       ]),
@@ -73,7 +73,7 @@
       ]),
       component('friends', 'Friends & Followers', [
         action('people', 'People', 'people', {screen: ASGARD}),
-        screen('growth', 'Follower growth & appearance', ASGARD, ['Black hole evolution'], {defaultGroup:'Black hole evolution',defaultSection:'Size & followers'}),
+        screen('growth', 'Follower growth & appearance', ASGARD, ['Black hole evolution',...Array.from({length:6},(_,i)=>'Tier '+(i+1)+' black hole')], {defaultGroup:'Black hole evolution',defaultSection:'Follower ranges'}),
         screen('names', 'Faces & names', ASGARD, ['Faces and names']),
         screen('directory', 'Raven directory', 'directory', null, {defaultGroup: 'Busts'})
       ]),
@@ -205,7 +205,7 @@
   }
   function visibleGroups(page, availableGroups) {
     const available = Array.isArray(availableGroups) ? availableGroups : [];
-    if (page?.groups == null) return available.slice();
+    if (page?.groups == null) return page?.screen==='sky'?available.filter(g=>g!=='Black hole evolution'&&!/^Tier [1-6] black hole$/.test(g)):available.slice();
     return available.filter(group => page.groups.some(rule => matches(rule, group)));
   }
   function infer(screenId, group) {
