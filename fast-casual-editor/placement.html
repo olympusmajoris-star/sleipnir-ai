@@ -3,15 +3,25 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fast casual · People placement</title>
 <link rel="stylesheet" href="counter.css?v=1"><link rel="stylesheet" href="placement.css?v=6">
-<script src="../studio-transfer-config.js"></script><script defer src="menu-options.js?v=1"></script><script defer src="placement.js?v=9"></script></head>
+<script src="../studio-transfer-config.js"></script><script defer src="menu-options.js?v=1"></script><script defer src="placement-scroll.js?v=1"></script><style>
+.place-device .scene-scroll{height:auto;max-height:calc((100dvh - 174px));overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:none;touch-action:pan-x pan-y}
+.place-device .scene-scroll .place-counter{width:100%;flex:none}
+.place-device .scene-scroll .room{position:absolute;inset:auto;left:0;top:0;object-fit:fill;pointer-events:none}
+.place-device .scene-scroll .room-slice{z-index:0}
+.place-device .scene-scroll .room{z-index:0}
+.place-device .scene-scroll .boards{touch-action:pan-x pan-y}
+.place-device .scene-scroll .people-layer{inset:auto;left:0;width:100%;overflow:hidden}
+.place-device .scene-scroll .pending-guide{left:0;width:100%}
+@media(max-width:720px){.place-device .scene-scroll{max-height:calc(100dvh - 145px)}}
+</style></head>
 <body class="placement-studio">
 <header class="mast"><div><h1>Palm Coast · Fast casual</h1><p>People placement · Studio drafts only</p></div><div class="savebar"><span id="status" role="status">Loading…</span><button id="save" class="save" disabled>Save placement</button></div></header>
 <main class="place-workspace">
   <section class="stage" aria-label="Phone sized placement preview">
     <div class="device place-device">
       <div class="phone-head" id="phonehead"><button id="back" class="back" aria-label="Back to Studio">‹</button><span id="phonename">BURGER BROS</span><span class="head-right">PALM COAST</span></div>
-      <div class="counter place-counter" id="stage">
-        <img id="scene" class="room" alt="Draft restaurant interior">
+      <div id="scene-scroll" class="scene-scroll" aria-label="Scrollable restaurant scene"><div class="counter place-counter" id="stage">
+        <img id="scene" class="room" alt="Draft restaurant interior"><img id="scene-middle" class="room room-slice" aria-hidden="true" alt="" hidden><img id="scene-lower" class="room room-slice" aria-hidden="true" alt="" hidden>
         <div id="pending" class="pending-guide" hidden><div class="guide-counter">COUNTER POSITION GUIDE</div><div class="guide-floor">Scene pending · layout only</div></div>
         <div class="board-bezel" id="bezel"><div id="boards" class="boards" aria-label="Swipeable overhead menu" tabindex="0"></div></div>
         <div id="board-handles" class="board-handles" hidden aria-label="Menu board drag controls">
@@ -20,10 +30,10 @@
           <button type="button" class="board-handle board-move" data-board-drag="move" aria-label="Move entire board vertically" title="Drag to move entire board">↕ Move</button>
         </div>
         <div id="peopleLayer" class="people-layer" role="group" aria-label="Placed people"></div>
-      </div>
+      </div></div>
       <div class="phone-foot"><button id="prev" aria-label="Previous menu board">‹</button><select id="sections" aria-label="Menu category"></select><span id="pagecount">—</span><button id="next" aria-label="Next menu board">›</button></div>
     </div>
-    <p class="stage-note">Drag people by their feet. Enable board handles to resize the menu or move it vertically.</p>
+    <p class="stage-note">Enlarge the board, then scroll inside the phone to see the counter and customers.</p>
   </section>
   <aside class="inspector">
     <div class="store-head"><label for="store" class="eyebrow">RESTAURANT · PALM COAST ONLY</label><select id="store" aria-label="Choose Palm Coast restaurant"></select><p id="address"></p><div id="scene-status" class="catalog"></div><button type="button" id="scene-mode" class="scene-mode" hidden>View final scene</button>
@@ -37,7 +47,7 @@
         <label>Board height <output id="board-height-value">—</output><input type="range" id="board-height" min="12" max="100" step=".1" disabled></label>
         <label>Vertical position <output id="board-y-value">—</output><input type="range" id="board-y" min="0" max="88" step=".1" disabled></label>
       </div>
-      <p class="small-note">Drag the top or bottom edge to stretch. Drag Move to raise or lower the whole board.</p>
+      <p class="small-note">Drag the top or bottom edge to stretch. The lower scene moves down without shrinking. Scroll inside the phone. Scene length: <output id="scene-length">100%</output>.</p>
     </section>
     <div class="placement-controls">
       <div class="gallery-title"><div><h2>People gallery</h2><p>Click to add, or drag to the phone.</p></div><span id="range-count" class="count-badge">102 figures</span></div>
