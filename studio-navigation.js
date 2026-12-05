@@ -400,10 +400,11 @@
     if(group==='Commerce'){
       const icon=section.split(' · ')[0],lettering=section.endsWith(' · Lettering');
       label=icon+(lettering?' lettering':'');page=lettering?'icon-lettering':'commerce';
-      rows=specs.filter(row=>row.group===group && (row.section===section || (!lettering && row.section.startsWith(icon+' · '))));
+      rows=specs.filter(row=>row.group===group && (row.section===section || (!lettering && (row.section.startsWith(icon+' · ') || ['home.masterIconBrightness','home.nightIconBrightness','home.masterIconContrast','home.masterIconSaturation','home.masterIconOpacity','home.objectScale'].includes(row.k)))));
       describe=row=>{
         const key=row.k.split('.').pop();
-        if(row.section.endsWith(' · Icon surface'))return ['Surface','Icon surface'];
+        if(row.section==='General')return ['All icons','Master icon controls'];
+        if(row.section.endsWith(' · Icon surface'))return ['Surface','Material and brightness'];
         if(row.section.endsWith(' · Symbol & carving')){
           const topic=/^symbol(Mode|Text|Image|Pick)$/.test(key)?'Symbol source':
             /^symbol(X|Y|Size|Angle)$/.test(key)?'Symbol placement':'Symbol appearance';
@@ -417,7 +418,7 @@
         }
         if(key.startsWith('cast'))return ['Shadow',/Darkness|Softness/.test(key)?'Darkness and softness':'Shape and direction'];
         if(key.startsWith('tile'))return ['Artwork',/Brightness|Saturation|Opacity/.test(key)?'Appearance':/Relief|Follow|Squash|Slant/.test(key)?'Surface relief':'Position and size'];
-        if(key.startsWith('rock'))return ['Surface','Material and brightness'];
+        if(key.startsWith('rock'))return ['Surface','Debris rock material'];
         return ['Placement','Size, position and rotation'];
       };
     }else if(group==='Environment' && section==='Deep space' || group==='Background'){
@@ -464,7 +465,9 @@
       const pairs=gas.flatMap(part=>part.pairs);
       if(pairs.length)subjects.set('Gas & dust',{id:'gas-dust',label:'Gas & dust',pairs});
     }
-    return focus(page,label,[...subjects.values()]);
+    const ordered=[...subjects.values()];
+    if(group==='Commerce'&&subjects.has('All icons')){const master=subjects.get('All icons');ordered.splice(ordered.indexOf(master),1);ordered.unshift(master);}
+    return focus(page,label,ordered);
   }
   function defaultHomeSubject(page, subjects) {
     return subjects.find(s=>s.label===homeDefaults[page?.id]) || subjects[0];

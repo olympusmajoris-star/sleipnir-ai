@@ -1137,8 +1137,10 @@
   }
   function shadeHomeIcon(ctx,im,p,size,L){
     const C=M.lighting;if(!C?.enabled){ctx.drawImage(im,-size/2,-size/2,size,size);return;}
-    const q=litIcon.getContext('2d'),n=litIcon.width,dark=(1-C.day)*N('cycle.objectDarkness');
-    q.clearRect(0,0,n,n);q.globalCompositeOperation='source-over';q.filter='brightness('+Math.max(.18,1-dark)+')';q.drawImage(im,0,0,n,n);q.filter='none';
+    const q=litIcon.getContext('2d'),n=litIcon.width,night=clamp(1-C.day,0,1),dark=night*N('cycle.objectDarkness');
+    // Shared category-art illumination: daylight unchanged, continuous boost into night.
+    const nightGain=1+night*((N('home.nightIconBrightness')??1.55)-1);
+    q.clearRect(0,0,n,n);q.globalCompositeOperation='source-over';q.filter='brightness('+(Math.max(.18,1-dark)*nightGain)+')';q.drawImage(im,0,0,n,n);q.filter='none';
     q.globalCompositeOperation='source-atop';
     for(const source of (C.objectLights||C.lights)){const strength=clamp(lightAt({...source,power:(source.power||0)+(source.emission||0)},p.x,p.y)*N('cycle.objectLight'),0,.8);if(strength<.002)continue;const a=Math.atan2(source.y-p.y,source.x-p.x)-(L||0),x=Math.cos(a)*n*.48,y=Math.sin(a)*n*.48;
       const g=q.createLinearGradient(n/2+x,n/2+y,n/2-x,n/2-y);g.addColorStop(0,holoRGBA(source.color,strength));g.addColorStop(.65,holoRGBA(source.color,0));g.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=g;q.fillRect(0,0,n,n);
@@ -2796,7 +2798,8 @@
       num(d,'Commerce',glass,'nodes','home.glassGloss','Glass gloss',.55,0,1);
       d('Commerce','General','nodes','home.remnantShadows','Category objects cast star-lit shadows','bool',true);
       num(d,'Commerce','General','nodes','home.objectScale','MASTER · all icon sizes',1,.5,1.65,.01,'×');
-      num(d,'Commerce','General','nodes','home.masterIconBrightness','MASTER · all icon brightness',1,0,3,.01,'×');
+      num(d,'Commerce','General','nodes','home.masterIconBrightness','ALL ICONS · brightness (day and night)',1,0,3,.01,'×');
+      num(d,'Commerce','General','nodes','home.nightIconBrightness','ALL ICONS · automatic night brightness boost',1.55,0,3,.01,'×');
       num(d,'Commerce','General','nodes','home.masterIconContrast','MASTER · all icon contrast',1,0,3,.01,'×');
       num(d,'Commerce','General','nodes','home.masterIconSaturation','MASTER · all icon saturation',1,0,3,.01,'×');
       num(d,'Commerce','General','nodes','home.masterIconOpacity','MASTER · all icon opacity',1,0,1,.01,'×');
