@@ -300,7 +300,12 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
       _fail(event['message'] as String);
       return;
     }
-    if (!_ready || _opening || !_foreground) return;
+    // Focusing the embedded home makes Flutter Web report "inactive".
+    // Only a hidden browser tab should discard the tap from that iframe.
+    final backgrounded = kIsWeb
+        ? web.document.visibilityState == 'hidden'
+        : !_foreground;
+    if (!_ready || _opening || backgrounded) return;
     final target = event['target'] as String;
     _opening = true;
     try {
