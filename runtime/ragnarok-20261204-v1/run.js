@@ -4,10 +4,16 @@ const canvas=document.getElementById('scene'),targets=document.getElementById('t
 const allowed= new Set(['grocery','fastfood','restaurant','retail','convenience','fastcasual','pharmacy','valhalla','picscan','virtualshop','p2p','talktoorder','birka','track','raven','gaze']);
 const disabled=new Set(['asgard']);const buttons=new Map();
 let active=true,started=false,ready=false,frameId=0,previous=0,firstFrame=0,failed=false,statusTimer;
-function emit(type,payload={}){const msg={v:1,version:V,type,...payload};if(window.SleipnirBridge?.postMessage)window.SleipnirBridge.postMessage(JSON.stringify(msg));}
+const webPreview=window.parent!==window&&new URLSearchParams(location.search).get('preview')==='1';
+let parentOrigin='*';try{if(document.referrer)parentOrigin=new URL(document.referrer).origin;}catch(_){}
+function emit(type,payload={}){const msg={v:1,version:V,type,...payload};if(window.SleipnirBridge?.postMessage)window.SleipnirBridge.postMessage(JSON.stringify(msg));else if(webPreview)window.parent.postMessage({source:'sleipnir-ragnarok-preview',...msg},parentOrigin);}
+// Web preview has no native JavaScript channel. Allow the actual parent to request
+// a repeat readiness notification after it installs its iframe listener. No user data.
+if(webPreview)window.addEventListener('message',event=>{if(event.source!==window.parent||(parentOrigin!=='*'&&event.origin!==parentOrigin)||event.data?.source!=='sleipnir-ragnarok-preview-host'||event.data?.type!=='request-ready')return;if(ready)emit('ready',{snapshot:V});else if(failed)emit('error',{message:'The homepage renderer failed to load.'});});
+
 function notice(message){status.textContent=message;status.classList.add('visible');clearTimeout(statusTimer);statusTimer=setTimeout(()=>status.classList.remove('visible'),2600);}
 function fail(e){if(failed)return;failed=true;notice('Unable to load Sleipnir home.');emit('error',{message:String(e?.message||e).slice(0,300)});cancelAnimationFrame(frameId);}
-function navigate(id){if(disabled.has(id)){notice('Asgard is unavailable during testing.');return;}if(!allowed.has(id))return;if(window.SleipnirBridge?.postMessage)emit('navigate',{target:id});else notice('This action opens its native Sleipnir page in the app.');}
+function navigate(id){if(disabled.has(id)){notice('Asgard is unavailable during testing.');return;}if(!allowed.has(id))return;if(window.SleipnirBridge?.postMessage||webPreview)emit('navigate',{target:id});else notice('This action opens its native Sleipnir page in the app.');}
 function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),dpr=Math.min(2,window.devicePixelRatio||1);K.W=390;K.H=390*h/w;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
 function paintTargets(){
  const visible=new Set();for(const t of window.SleipnirHomeTargets()){
