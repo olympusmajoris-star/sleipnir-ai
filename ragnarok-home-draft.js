@@ -1776,7 +1776,7 @@
       if(N('cycle.sunColor')!=='#ffcf98')for(let i=0;i<3;i++)dayMaterial.colors[i]=rgbOf(N('cycle.sunColor'))[i]*N('cycle.sunPower')*.35;
       drawArms(q,W,H,C.sun,dayMaterial);
       // Keep the original daytime light haze and position, independently of the gas material.
-      if(C.sun.power>.001){q.save();q.globalCompositeOperation='screen';q.translate(C.sun.x,C.sun.y+H*.025);q.rotate(N('camera.roll')*Math.PI/180);q.scale(1,N('camera.tilt')*.49);
+      if(C.sun.power>.001){q.save();q.globalCompositeOperation='screen';q.translate(C.sun.x,C.sun.y);q.rotate(N('camera.roll')*Math.PI/180);q.scale(1,N('camera.tilt')*.49);
         const haze=N('light.haze')*N('dust.strength')*C.sun.power;
         fillRadial(q,0,0,C.sun.reach,[[0,holoRGBA(C.sun.color,clamp(haze*.55,0,1))],[.3,holoRGBA(C.sun.color,clamp(haze*.25,0,1))],[1,holoRGBA(C.sun.color,0)]]);q.restore();}
     }
