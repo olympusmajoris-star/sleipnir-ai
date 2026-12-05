@@ -7,12 +7,14 @@ const fmt=n=>String(n).padStart(2,'0'), clamp=(n,l,h)=>Math.min(h,Math.max(l,n))
 const SID='30dd81a7-bb35-4d97-bb37-51291524312c';
 let suppressMenuClick=false;
 const MIN_BOARD_HEIGHT=12;
+const PHOTO_FLOW_VERSION=1, DEFAULT_PHOTO_BOARD_HEIGHT=61.5;
+function upgradedBoard(d,preserve=false){const saved=d?.boardLayout||store.board;return (!preserve&&d?.photoFlowVersion!==PHOTO_FLOW_VERSION&&num(saved.h,store.board.h)<40)?{...saved,h:DEFAULT_PHOTO_BOARD_HEIGHT}:saved;}
 const BASE_ASPECT=941/1672;
 let sceneGrowth=0;
 function baseSceneHeight(){return $('stage').getBoundingClientRect().width/BASE_ASPECT}
 function setRoomGeometry(y,h){
  const stage=$('stage'),top=$('scene'),middle=$('scene-middle'),lower=$('scene-lower'),people=$('peopleLayer'),pending=$('pending');
- const extendedFinal=finalPreview&&store.id===SID, original=extendedFinal?finalForStore().board:store.board, end=original.y+original.h;
+ const extendedFinal=finalPreview, original=extendedFinal?finalForStore().board:store.board, end=original.y+original.h;
  const aspect=finalPreview?finalForStore().aspect[0]/finalForStore().aspect[1]:BASE_ASPECT;
  sceneGrowth=finalPreview&&!extendedFinal?0:Math.max(0,y+h-end);
  const total=100+sceneGrowth, base=10000/total, shift=sceneGrowth/total*100;
@@ -62,7 +64,7 @@ function setFinalPreview(value){
 function renderBoardLayout(){
  const draft={...store.board,...boardLayout};
  const photographed=finalPreview?finalForStore().board:null;
- const {x,w,y,h}=finalPreview?(store.id===SID?{...photographed,y:photographed.y+(draft.y-store.board.y),h:draft.h}:photographed):draft;
+ const {x,w,y,h}=finalPreview?{...photographed,h:Math.min(draft.h,100-photographed.y)}:draft;
  const total=setRoomGeometry(y,h);
  for(const id of ['bezel','board-handles']){
   const el=$(id);el.style.left=x+'%';el.style.width=w+'%';el.style.top=(y/total*100)+'%';el.style.height=(h/total*100)+'%';el.style.right='auto';
@@ -112,7 +114,7 @@ async function req(path,opt={}){const r=await fetch(SB.url+'/rest/v1/'+path,{...
 function readDoc(doc){return doc?.edits?.[PAGE]?.peoplePlacement||null}
 function draftKey(id){return 'fastcasual-placement-v1:'+id}
 function selectedPerson(){return placements.find(p=>p.instance===selected)}
-function snapshot(){return {version:1,scene:store?.scene||null,storeId:store?.id,people:placements.map(p=>({...p})),notes:storeNotes,phoneAspect:[941,1672],labels:showLabels,boardLayout:{...boardLayout}}}
+function snapshot(){return {version:1,scene:store?.scene||null,storeId:store?.id,people:placements.map(p=>({...p})),notes:storeNotes,phoneAspect:[941,1672],labels:showLabels,boardLayout:{...boardLayout},photoFlowVersion:PHOTO_FLOW_VERSION}}
 function localDraft(){if(!store)return;try{localStorage.setItem(draftKey(store.id),JSON.stringify({draft:snapshot(),baseFingerprint,dirty}));}catch(_){}}
 function changed(){dirty=true;status('Unsaved placement');localDraft();syncSave()}
 function maleIcon(f){const d=E('div','male-icon'+(f.maleAppearance==='black'?' black-marker':''));d.innerHTML='<svg viewBox="0 0 145 450" xmlns="http://www.w3.org/2000/svg"><ellipse cx="72.5" cy="420" rx="56" ry="9" fill="#0004"/><circle cx="73" cy="42" r="35" fill="#a6b5be" stroke="#edf2f5" stroke-width="2"/><path d="M37 83 Q73 70 108 83 L126 184 121 270 96 267 96 437 78 440 70 290 63 440 46 437 46 267 22 270 18 184Z" fill="#7d8f9d" stroke="#d7e1e7" stroke-width="2"/><path d="M24 159 14 252 32 256 46 164 M121 159 132 252 114 256 99 164" fill="#a6b5be" stroke="#d7e1e7" stroke-width="2"/></svg>';return d}
@@ -140,7 +142,7 @@ function galleryDrag(e,f,card){if(e.button!==0)return;e.preventDefault();card.se
 function renderGallery(){const shown=figures.filter(f=>filter==='All'||f.pose===filter||f.group===filter);$('range-count').textContent=shown.length+' / '+figures.length;
  $('gallery').replaceChildren(...shown.map(f=>{const b=E('button','gallery-card');b.type='button';b.setAttribute('aria-label','Add figure '+fmt(f.id)+' '+f.label+' '+f.pose);b.dataset.figure=f.id;const im=E('div','gallery-img');im.style.setProperty('--ratio',f.w+'/'+f.h);const pic=sprite(f);pic.style.width='100%';pic.style.height='100%';im.append(pic);b.append(E('span','card-number','#'+fmt(f.id)),im,E('span','gallery-label',f.label));b.onpointerdown=e=>galleryDrag(e,f,b);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();addFigure(f.id)}};return b}));$('filters').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.filter===filter))}
 function initial(store){if(store.name==='Burger Bros PC')return [{figure:1,x:.16,y:.83,scale:96,notes:'Woman in shorts — adjust appearance in final if desired.'},{figure:12,x:.37,y:.92,scale:100,notes:'Woman in shorts.'},{figure:8,x:.69,y:.81,scale:90,notes:''},{figure:41,x:.85,y:.91,scale:100,notes:'Male placeholder — replace with a real adult man in final.'}].map(p=>({...p,instance:crypto.randomUUID()}));if(store.name==='Subway')return [{figure:6,x:.85,y:.86,scale:100,notes:'Muted dusty pink scrubs, retain approved appearance.'},{figure:41,x:.16,y:.86,scale:102,notes:'Good-looking adult man in white polo, from approved image.'}].map(p=>({...p,instance:crypto.randomUUID()}));return []}
-function applyDraft(d){placements=(d?.people||[]).filter(p=>figureMap.has(+p.figure)).map(p=>({instance:typeof p.instance==='string'?p.instance:crypto.randomUUID(),figure:+p.figure,x:clamp(num(p.x,.5),.045,.955),y:clamp(num(p.y,.9),store.floor||.76,.98),scale:clamp(num(p.scale,100),65,140),notes:typeof p.notes==='string'?p.notes:''}));storeNotes=typeof d?.notes==='string'?d.notes:'';showLabels=d?.labels!==false;boardLayout=normalizeBoard(d?.boardLayout);renderBoardLayout();selected=null;$('store-notes').value=storeNotes;$('labels').checked=showLabels;renderPeople()}
+function applyDraft(d,preserveHeight=false){placements=(d?.people||[]).filter(p=>figureMap.has(+p.figure)).map(p=>({instance:typeof p.instance==='string'?p.instance:crypto.randomUUID(),figure:+p.figure,x:clamp(num(p.x,.5),.045,.955),y:clamp(num(p.y,.9),store.floor||.76,.98),scale:clamp(num(p.scale,100),65,140),notes:typeof p.notes==='string'?p.notes:''}));storeNotes=typeof d?.notes==='string'?d.notes:'';showLabels=d?.labels!==false;boardLayout=normalizeBoard(upgradedBoard(d,preserveHeight));renderBoardLayout();selected=null;$('store-notes').value=storeNotes;$('labels').checked=showLabels;renderPeople()}
 function setupScene(s){$('phonename').textContent=s.name.toUpperCase();$('phonehead').style.background=s.accent;$('address').textContent=s.address;$('description').textContent=s.description;$('design').textContent='Design direction (draft): '+s.design;$('source').href=s.source;$('scene-status').textContent=s.scene?'Counter scene ready for placement · '+s.product_count+' menu items':'Counter scene not yet rendered · placement guide only · '+s.product_count+' menu items';
  $('approved-link').hidden=s.name!=='Subway';$('scene').hidden=!s.scene;$('pending').hidden=!!s.scene;if(s.scene)$('scene').src=s.scene;else $('scene').removeAttribute('src');
  const t=s.menuTheme||{};const stage=$('stage');stage.dataset.theme=t.rule||'default';stage.dataset.typography=t.typography||'default';stage.style.setProperty('--board-ink',t.ink||'#2e211c');stage.style.setProperty('--board-heading',t.heading||s.accent);$('bezel').style.border='0';$('bezel').style.boxShadow='none';
@@ -245,26 +247,26 @@ async function openProduct(row,back){
  if(optionsHost.isConnected&&linked.length)showOptions(optionsHost,row,linked,'Catalog options');
 
 }
-function productCard(row){
- const b=E('button','menu-item'),w=E('div','words');b.setAttribute('aria-label',row.name+' '+displayedPrice(row));const im=productPhoto(row);if(im){b.append(im);b.classList.add('has-photo')}
+function productCard(row,forcePlain=false){
+ const b=E('button','menu-item'),w=E('div','words');b.setAttribute('aria-label',row.name+' '+displayedPrice(row));const im=forcePlain?null:productPhoto(row);if(im){b.append(im);b.classList.add('has-photo');im.onerror=()=>{const grid=b.closest('.photo-grid');if(!grid){im.remove();return;}const host=grid.parentElement;let plain=host.querySelector('.plain-menu-list');if(!plain){plain=E('div','plain-menu-list');host.append(plain);}plain.append(productCard(row,true));b.remove();if(!grid.children.length)grid.remove();};}
  const price=E('div','price',row.price==null?'Tap for options':money(row.price));
- if(store.id===SID&&!im){b.classList.add('plain-menu-item');const title=E('div','plain-title-line');title.append(E('b','',row.name),price);w.append(title);if(row.description?.trim())w.append(E('p','plain-description',row.description.trim()));}
+ if(!im){b.classList.add('plain-menu-item');const title=E('div','plain-title-line');title.append(E('b','',row.name),price);w.append(title);if(row.description?.trim())w.append(E('p','plain-description',row.description.trim()));}
  else {w.append(E('b','',row.name));if(store.style==='china')w.append(E('span','leader'));w.append(price);}
  b.append(w);
  b.onclick=()=>{if(!suppressMenuClick)openProduct(row)};return b;
 }
-function renderMenu(){const map=new Map();for(const row of menuRows){const c=row.category||'Menu';if(!map.has(c))map.set(c,[]);map.get(c).push(row)}const burger=store.id===SID,textOnly=!menuRows.some(r=>photoFor(r)),china=store.style==='china';
+function renderMenu(){const map=new Map();for(const row of menuRows){const c=row.category||'Menu';if(!map.has(c))map.set(c,[]);map.get(c).push(row)}const photoFlow=true,textOnly=!menuRows.some(r=>photoFor(r)),china=store.style==='china';
  const compact=store.board.h<21;const per=china?(compact?4:5):textOnly?(compact?4:6):4; if(china){const order=['appetizer','soup','fried rice','lo mein','chow mein','chop suey','egg foo young','pork','chicken','beef','seafood','vegetable'];const rank=c=>{const i=order.findIndex(k=>c.toLowerCase().includes(k));return i<0?99:i}; const sorted=[...map].sort((a,b)=>rank(a[0])-rank(b[0]));map.clear();for(const [k,v] of sorted)map.set(k,v);}pages=[];for(const [cat,rs] of map){
  const pizza=/pizza/i.test(cat)&&["Domino's Pizza","Pizza Hut","Rustic Dough Works"].includes(store.name);
- if(burger||rs.length>=8||pizza&&rs.length>per){pages.push({cat,rows:rs,number:1,of:1,scroll:true});continue}
+ if(photoFlow||rs.length>=8||pizza&&rs.length>per){pages.push({cat,rows:rs,number:1,of:1,scroll:true});continue}
  for(let i=0;i<rs.length;i+=per)pages.push({cat,rows:rs.slice(i,i+per),number:Math.floor(i/per)+1,of:Math.ceil(rs.length/per)});
 }
  const host=$('boards');host.replaceChildren();$('sections').replaceChildren();for(const cat of map.keys()){const o=E('option','',cat);o.value=cat;$('sections').append(o)};
- host.classList.toggle('has-scrollable-topic',pages.some(p=>p.scroll));host.classList.toggle('burger-free-flow',burger);
- for(const p of pages){const board=E('section','board'+(textOnly?' text-only':'')+(china?' china':'')+(p.scroll?' scrollable-topic':'')+(burger?' burger-photo-board':''));const head=E('div','board-heading');head.append(E('h3','',p.cat));
+ host.classList.toggle('has-scrollable-topic',pages.some(p=>p.scroll));host.classList.toggle('fast-casual-free-flow',photoFlow);
+ for(const p of pages){const board=E('section','board'+(textOnly?' text-only':'')+(china?' china':'')+(p.scroll?' scrollable-topic':'')+(photoFlow?' fast-casual-photo-board':''));const head=E('div','board-heading');head.append(E('h3','',p.cat));
  if(p.scroll){const all=E('button','topic-view-all','All '+p.rows.length+' ›');all.type='button';all.setAttribute('aria-label','View all '+p.cat);all.onclick=()=>{if(!suppressMenuClick)openCategory(p.cat,p.rows)};head.append(all)}else head.append(E('span','',p.number+'/'+p.of));
  const grid=E('div','menu-grid'+(china?' one-col':''));if(p.scroll){grid.tabIndex=0;grid.setAttribute('aria-label','Scroll '+p.cat+' items');}
- if(burger){
+ if(photoFlow){
   const photoRows=p.rows.filter(r=>photoFor(r)),plainRows=p.rows.filter(r=>!photoFor(r));
   if(photoRows.length){const photoGrid=E('div','photo-grid');for(const row of photoRows)photoGrid.append(productCard(row));grid.append(photoGrid);}
   if(plainRows.length){const plainList=E('div','plain-menu-list');for(const row of plainRows)plainList.append(productCard(row));grid.append(plainList);}
@@ -281,7 +283,7 @@ async function loadStore(id){
  try{const [rows,docs]=await Promise.all([req('products?'+new URLSearchParams({select:'id,name,description,price,image_url,category,sort_order',store_id:'eq.'+mine.id,order:'sort_order.asc.nullslast,name.asc',limit:'500'})),req('studio_designs?'+new URLSearchParams({select:'id,data,updated_at',id:'eq.store_components_'+mine.id,limit:'1'}))]);if(ticket!==rev)return;
   menuRows=window.FastCasualMenus.menu(store,rows.filter(r=>r.name));baseDoc=docs[0]?.data||null;baseStamp=docs[0]?.updated_at||null;const remote=readDoc(baseDoc);baseFingerprint=JSON.stringify(remote);ready=true;
   let local=null;try{local=JSON.parse(localStorage.getItem(draftKey(mine.id))||'null')}catch(e){}
-  if(local?.dirty&&local.baseFingerprint===baseFingerprint){applyDraft(local.draft);dirty=true;status('Unsaved placement recovered')}
+  if(local?.dirty&&local.baseFingerprint===baseFingerprint){applyDraft(local.draft,true);dirty=true;status('Unsaved placement recovered')}
   else if(remote){applyDraft(remote);status('Saved placement loaded')}
   else {applyDraft({people:initial(mine),notes:'',labels:true});dirty=placements.length>0;status(dirty?'Placement example · unsaved':'Draft ready')}
   renderMenu();setFinalPreview(!dirty&&!!finalForStore());syncSave();
@@ -300,7 +302,7 @@ function exportBrief(){if(!store)return;const d=snapshot();d.storeName=store.nam
 $('scene-mode').onclick=()=>setFinalPreview(!finalPreview);
 $('board-height').oninput=()=>setBoard({y:boardLayout.y,h:+$('board-height').value});
 $('board-y').oninput=()=>setBoard({y:+$('board-y').value,h:boardLayout.h});
-$('board-reset').onclick=()=>setBoard(store.board);
+$('board-reset').onclick=()=>setBoard({...store.board,h:DEFAULT_PHOTO_BOARD_HEIGHT});
 $('board-edit').onchange=renderBoardLayout;
 for(const handle of document.querySelectorAll('[data-board-drag]')){
  handle.onpointerdown=e=>startBoardDrag(e,handle.dataset.boardDrag);
@@ -325,7 +327,7 @@ function stopBoardGlide(){cancelAnimationFrame(glideRAF);glideRAF=0;$('boards').
 $('boards').addEventListener('pointerdown',e=>{
  if(e.pointerType!=='mouse'||e.button!==0)return;
  stopBoardGlide();
- const host=$('boards'),x=e.clientX,y=e.clientY,start=host.scrollLeft,id=e.pointerId,free=store?.id===SID;
+ const host=$('boards'),x=e.clientX,y=e.clientY,start=host.scrollLeft,id=e.pointerId,free=true;
  let moved=false,vertical=false,lastX=x,lastT=performance.now(),velocity=0,previousSnap=host.style.scrollSnapType;
  const move=ev=>{
   if(ev.pointerId!==id)return;
