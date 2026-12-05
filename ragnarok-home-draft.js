@@ -817,6 +817,9 @@
     const daytime=timeWindow(hour,rise,set,N('cycle.twilight')),lunarDay=enabled?daytime.weight:1;
     // A parked star is a persistent light, independent of the real-time lunar clock.
     const day=travelling?lunarDay:1;
+    // Gas and dust hue has its own continuous twilight clock; crossing the
+    // screen boundary never switches the palette abruptly.
+    const gasDay=travelling&&enabled?timeWindow(hour,rise,set,N('cycle.dayGasTransition')).weight:1;
     const sun=travelling?virtualSun(W,H,hour):{x:W*N('light.x'),y:H*N('home.starY')};
     const projected={...sun,z:sun.z||0};
     const sunColor=mixColor(N('cycle.sunColor'),N('cycle.twilightColor'),(1-day)*.85);
@@ -828,7 +831,7 @@
     const strongest=lights.reduce((a,b)=>(b.power||0)>(a.power||0)?b:a,sunLight);
     const shadowSun={...starShadowState(W,H,projected,day,sunLight.power),color:sunColor,reach:sunLight.reach};
     const objectLights=[{...sunLight,power:shadowSun.power},...moons].filter(m=>m.power>.001||m.emission>.001);
-    return {enabled,day,sun:sunLight,shadowSun,objectLights,starResidual:(1-day)*N('cycle.offscreenStarLight')*starDistanceFalloff(W,H,projected),moons,lights,strongest,hour,pair};
+    return {enabled,day,gasDay,sun:sunLight,shadowSun,objectLights,starResidual:(1-day)*N('cycle.offscreenStarLight')*starDistanceFalloff(W,H,projected),moons,lights,strongest,hour,pair};
   }
   function lightAt(L,x,y){const dx=x-L.x,dy=y-L.y,r=Math.max(1,L.reach);return (L.power||0)*Math.exp(-1.7*(dx*dx+dy*dy)/(r*r));}
   // Direct image textures avoid canvas image readback, which can be blocked by
@@ -1720,13 +1723,13 @@
   }
   const cloudMaterial=makeCanvas(402,874);
   function atmosphereLight(C){
-    const day=clamp(C.day,0,1),night=1-day,visibility=N('cycle.nightDustVisibility');
+    const day=clamp(C.day,0,1),night=1-day,hueDay=clamp(C.gasDay??day,0,1),hueNight=1-hueDay,visibility=N('cycle.nightDustVisibility');
     const ambient=clamp(N('cycle.nightAmbient')*.60*visibility*night,0,1);
     const tint=N('cycle.moonTint'),neutralize=(col,amount)=>{const peak=Math.max(...col,.0001);return col.map(v=>1+(v/peak-1)*amount);};
     const hue=neutralize(rgbOf(N('cycle.nightGasColor')),N('cycle.nightGasHue'));
-    const mixHue=col=>col.map((v,i)=>v*(day+night*hue[i]));
+    const mixHue=col=>col.map((v,i)=>v*(hueDay+hueNight*hue[i]));
     const residual=clamp((C.starResidual||0)*visibility,0,1);
-    return {base:[1,1,1],nightHue:N('cycle.nightGasColor'),nightHueAmount:night*N('cycle.nightGasHue'),dayHue:N('cycle.dayGasColor'),dayHueAmount:day*N('cycle.dayGasHue'),ambientColor:N('cycle.nightColor'),ambientAmount:ambient*tint,
+    return {base:[1,1,1],nightHue:N('cycle.nightGasColor'),nightHueAmount:hueNight*N('cycle.nightGasHue'),dayHue:N('cycle.dayGasColor'),dayHueAmount:hueDay*N('cycle.dayGasHue'),ambientColor:N('cycle.nightColor'),ambientAmount:ambient*tint,
       moon:C.moons.map(m=>({x:m.x,y:m.y,reach:m.reach,power:clamp((m.power+(m.emission||0))*N('cycle.dustLight')*visibility*.58,0,2),color:mixHue(neutralize(rgbOf(m.color),tint))})),
       star:{x:C.shadowSun.x,y:C.shadowSun.y,reach:C.sun.reach,power:residual*.35,color:hue}};
   }
@@ -2418,6 +2421,7 @@
       d('Light source','Solar path','solarPath','cycle.sunGuide','Show Sun path editing guide','bool',true);
       d('Light source','Day & night preview','clock','cycle.on','Day / night cycle with two moons','bool',true);
       num(d,'Light source','Day & night preview','clock','cycle.twilight','Sunrise / sunset transition duration',1.5,.05,6,.05,'h');
+      num(d,'Light source','Day & night preview','clock','cycle.dayGasTransition','Gas & dust gradual color transition',2,.10,6,.05,'h');
       // Show real solar schedule beside the live clock, not in a hidden second subject.
       d('Light source','Day & night preview','solarPath','clock.solarPath','Star follows real-time solar arc · Off = parked and lit','bool',true);
       num(d,'Light source','Day & night preview','solarPath','clock.sunrise','Sunrise (local hour)',6,0,12,.05,'h');
@@ -2433,6 +2437,7 @@
       num(d,'Light source',lt,'clock','cycle.moonTint','Moonlight color influence on the same clouds',.10,0,1,.01);
       d('Light source',lt,'clock','cycle.dayGasColor','Day gas & dust hue','color','#e6cba5');
       num(d,'Light source',lt,'clock','cycle.dayGasHue','Day hue strength',0,0,1,.01);
+      num(d,'Light source',lt,'clock','cycle.dayGasTransition','Gas & dust gradual color transition',2,.10,6,.05,'h',{info:'Total duration of gradual day-to-night and night-to-day color blending around sunset and sunrise. Brightness and saved endpoint colors are independent.'});
       d('Light source',lt,'clock','cycle.nightGasColor','Night gas & dust hue','color','#637fc2');
       num(d,'Light source',lt,'clock','cycle.nightGasHue','Night hue strength',.92,0,1,.01);
       num(d,'Light source',lt,'clock','cycle.nightGasBrightness','Night gas & dust brightness',.22,0,1,.01,'×');

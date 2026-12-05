@@ -306,6 +306,7 @@
       ['Shape','Arm stretch','arms.stretchX arms.stretchY'],
       ['Color','Day hue','cycle.dayGasColor cycle.dayGasHue'],
       ['Color','Night hue','cycle.nightGasColor cycle.nightGasHue cycle.moonTint'],
+      ['Color','Gradual transition','cycle.dayGasTransition'],
       ['Color','Night brightness','cycle.nightGasBrightness']
     ]
   };
