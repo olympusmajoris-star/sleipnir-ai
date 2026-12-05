@@ -578,9 +578,9 @@ window.FastCasualSourcePhotos={
       "kind": "merchant-listed menu photo"
     },
     "e24d1aee-9f92-4fad-a760-6c5dbefb1d11": {
-      "photo": "https://img.cdn4dd.com/p/fit=cover,width=150,height=150,format=auto,quality=90/media/photosV2/e0b17b79-c43e-4dd3-9505-1a05dafe1b19-retina-large.jpg",
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/e0b17b79-c43e-4dd3-9505-1a05dafe1b19-retina-large.jpg",
       "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
-      "kind": "merchant-listed menu photo"
+      "kind": "Merchant-listed menu photo (high resolution)"
     },
     "653f2ad6-a9e3-4fa8-aa6f-e893894d8e1a": {
       "photo": "https://img.cdn4dd.com/p/fit=cover,width=150,height=150,format=auto,quality=90/media/photosV2/e42d28fb-f868-4abe-886b-55fc481754a8-retina-large.jpg",
@@ -616,6 +616,51 @@ window.FastCasualSourcePhotos={
       "photo": "https://img.cdn4dd.com/p/fit=cover,width=150,height=150,format=auto,quality=90/media/photosV2/f398cdb1-828b-431a-be10-7d1a134317ec-retina-large.jpg",
       "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
       "kind": "merchant-listed menu photo"
+    },
+    "1da975ab-7b0a-4577-b2e8-8f43739816c1": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/39b944b6-4131-4566-972b-bf37e27bc61e-retina-large.jpg",
+      "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
+      "kind": "Merchant-listed menu photo (high resolution)"
+    },
+    "b6e9f4f5-d2cf-4097-b87d-0b608608a5be": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/4aa27663-8fc9-457b-b633-ccbbde935652-retina-large.jpg",
+      "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
+      "kind": "Merchant-listed menu photo (high resolution)"
+    },
+    "db120547-d63a-49ae-b150-8415554f34ac": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/ae2e6c2b-e2d9-424c-814a-d908ecdada51-retina-large.jpg",
+      "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
+      "kind": "Merchant-listed menu photo (high resolution)"
+    },
+    "887001dd-14b0-423b-a998-daaad4f9de6a": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/b4bff6bb-f59a-44f7-b01b-4a2bcc02374a-retina-large.jpg",
+      "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
+      "kind": "Merchant-listed menu photo (high resolution)"
+    },
+    "0f11dac7-bcc0-43a5-93e6-47bad305f9d6": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/c5be997d-ef97-4c34-b3dc-33318235a07c-retina-large.jpg",
+      "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
+      "kind": "Merchant-listed menu photo (high resolution)"
+    },
+    "17ac5d6a-a589-4488-b449-1622cf9e5553": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/e5075b8b-2823-4625-9fb4-75ae292f5e2d-retina-large.jpg",
+      "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
+      "kind": "Merchant-listed menu photo (high resolution)"
+    },
+    "a9037aa7-0cb2-49b0-aab7-b79388765f31": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/98319456-47c7-4a72-ba0e-127979b4abde-retina-large.jpg",
+      "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
+      "kind": "Merchant-listed menu photo (high resolution)"
+    },
+    "f3f5dced-39b8-4251-bd6e-fd7d2fa5c5d1": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/3ea5d664-24d1-410b-a571-869995098826-retina-large.jpg",
+      "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
+      "kind": "Merchant-listed menu photo (high resolution)"
+    },
+    "2082b58c-ec68-425f-b0f7-09a5303ca0df": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/7a053cf6-62cc-41e6-b964-cb7812f66380-retina-large.jpg",
+      "source": "https://www.doordash.com/en/store/panera-bread-palm-coast-1355668/",
+      "kind": "Merchant-listed menu photo (high resolution)"
     }
   },
   "1a7783b9-8401-4775-a636-00ee9ce794cc": {
