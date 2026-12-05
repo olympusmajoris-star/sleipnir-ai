@@ -1247,11 +1247,12 @@
     if(!count&&!preview)return null;
     let start,seed;
     if(preview){
-      const elapsed=(seconds-M.markerPreview.start)-body.index*.37;
+      // Inspection uses several quick pulses without changing the real hourly schedule.
+      const stagger=body.index*.08,elapsed=(seconds-M.markerPreview.start)-stagger;
       if(elapsed<0||elapsed>20)return null;
-      const period=9,cycle=Math.floor(elapsed/period);
+      const period=3.4,cycle=Math.floor(elapsed/period);
       seed='test:'+body.id+':'+cycle;
-      start=M.markerPreview.start+body.index*.37+cycle*period;
+      start=M.markerPreview.start+stagger+cycle*period;
     }else{
       const hour=Math.floor(seconds/3600),within=seconds-hour*3600,span=3600/count,slot=Math.min(count-1,Math.floor(within/span));
       // Keep a stable per-target schedule within each hour. Placement,
@@ -1260,7 +1261,7 @@
       start=hour*3600+slot*span+Math.max(0,span-10)*(.12+.76*markerRandom(offsetSeed+':time'));
       seed=body.id+':'+hour+':'+slot;
     }
-    const age=seconds-start,duration=markerDuration(seed);
+    const age=seconds-start,duration=preview?Math.max(markerDuration(seed),Math.min(1.8,N('markers.maxSteady'))):markerDuration(seed);
     if(age<0||age>=duration)return null;
     return {seed,age,duration,start};
   }
@@ -1277,9 +1278,9 @@
     const dip=wave<.30?Math.pow(1-wave/.30,2):0;
     return alpha*(1-amount*dip);
   }
-  function markerPreviewStart(){
-    M.markerPreview={start:Date.now()/1000};
-    K.status?.('Holographic marker preview · 20 seconds · real hourly timing and saved values unchanged.');
+  function markerPreviewStart(inspect=false){
+    M.markerPreview={start:Date.now()/1000,inspect:!!inspect};
+    K.status?.(inspect?'Marker inspection · 20 seconds · brighter preview only; saved appearance unchanged.':'Holographic marker preview · 20 seconds · real hourly timing and saved values unchanged.');
   }
   function markerPreviewStop(){M.markerPreview=null;K.status?.('Holographic marker preview ended; normal hourly timing is active.');}
   function giveMarkerControls(d){
@@ -1311,7 +1312,8 @@
     num(d,g,place,t,'markers.angle','Angled pointer inclination',43,12,78,1,'°');
     num(d,g,place,t,'markers.gap','Space before pointer touches body',2,0,16,.5,'px');
     d(g,place,t,'markers.side','Placement side','select','mixed',{opts:[['mixed','Vary near / far and left / right'],['left','Left side'],['right','Right side']]});
-    d(g,prev,t,'markers.test','Preview markers now · 20 seconds','action',null,{onclick:markerPreviewStart});
+    d(g,prev,t,'markers.test','Preview markers now · 20 seconds','action',null,{onclick:()=>markerPreviewStart(false)});
+    d(g,prev,t,'markers.inspect','Inspect markers · brighter preview only','action',null,{onclick:()=>markerPreviewStart(true),info:'Temporary brighter, larger markers for easy placement inspection. Real timing, size and opacity are unchanged.'});
     d(g,prev,t,'markers.stopTest','End marker preview','action',null,{onclick:markerPreviewStop});
     for(const body of celestialMarkerObjects){
       const k='markers.'+body.key+'.',sec=body.section;
@@ -1377,8 +1379,9 @@
     if(M.markerPreview&&!preview&&seconds-M.markerPreview.start>=20)M.markerPreview=null;
     for(const p of markerTargets(W,H,C,sun,orbits)){
       const body=markerById.get(p.id),e=markerEvent(body,seconds,preview);if(!e)continue;
-      const alpha=markerEnvelope(e)*N('markers.opacity')*clamp(p.visibility,0,1);if(alpha<=.008)continue;
-      const k='markers.'+body.key+'.',scale=N('markers.scale')*N(k+'size'),name=String(N(k+'name')||body.name).slice(0,42),serial=String(N(k+'serial')||'').slice(0,32);
+      const inspecting=preview&&M.markerPreview.inspect;
+      const alpha=markerEnvelope(e)*(inspecting?Math.max(.85,N('markers.opacity')):N('markers.opacity'))*clamp(p.visibility,0,1);if(alpha<=.008)continue;
+      const k='markers.'+body.key+'.',scale=N('markers.scale')*N(k+'size')*(inspecting?1.5:1),name=String(N(k+'name')||body.name).slice(0,42),serial=String(N(k+'serial')||'').slice(0,32);
       const fs=N('markers.nameSize')*scale,ids=N('markers.idSize')*scale,pad=N('markers.padding')*scale,showId=N('markers.showIds')&&!!serial;
       ctx.save();ctx.globalAlpha=alpha;ctx.globalCompositeOperation='source-over';ctx.lineWidth=N('markers.lineWidth')*scale;ctx.strokeStyle=N('markers.color');ctx.fillStyle=N('markers.color');ctx.lineJoin='round';ctx.lineCap='round';
       ctx.font='600 '+fs+'px ui-monospace,monospace';const nw=ctx.measureText(name).width;
