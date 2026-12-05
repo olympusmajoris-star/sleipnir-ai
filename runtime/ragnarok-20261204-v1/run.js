@@ -14,6 +14,25 @@ if(webPreview)window.addEventListener('message',event=>{if(event.source!==window
 function notice(message){status.textContent=message;status.classList.add('visible');clearTimeout(statusTimer);statusTimer=setTimeout(()=>status.classList.remove('visible'),2600);}
 function fail(e){if(failed)return;failed=true;notice('Unable to load Sleipnir home.');emit('error',{message:String(e?.message||e).slice(0,300)});cancelAnimationFrame(frameId);}
 function navigate(id){if(disabled.has(id)){notice('This section is unavailable during testing.');return;}if(!allowed.has(id))return;if(window.SleipnirBridge?.postMessage||webPreview)emit('navigate',{target:id});else notice('This action opens its native Sleipnir page in the app.');}
+// Native WebViews may lose the synthetic click after a touch release.
+// Route a completed primary touch directly, while preserving mouse/keyboard clicks.
+function bindTap(button,id){
+ let touch=null,lastTouch=-Infinity;
+ button.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'&&e.isPrimary)touch={id:e.pointerId,x:e.clientX,y:e.clientY};
+ });
+ button.addEventListener('pointercancel',e=>{if(touch?.id===e.pointerId)touch=null;});
+ button.addEventListener('pointerup',e=>{
+  const start=touch;if(!start||start.id!==e.pointerId)return;touch=null;
+  lastTouch=performance.now();
+  if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>14)return;
+  navigate(id);
+ });
+ button.addEventListener('click',e=>{
+  if(e.detail!==0&&performance.now()-lastTouch<700){lastTouch=-Infinity;return;}
+  navigate(id);
+ });
+}
 // Flutter can attach this frame at 0×0 and reveal it without a window resize.
 let canvasWidth=0,canvasHeight=0,canvasPixelRatio=0;
 function syncCanvasSize(){
@@ -30,7 +49,7 @@ function syncCanvasSize(){
 function paintTargets(){
  const visible=new Set();for(const t of window.SleipnirHomeTargets()){
   if(!allowed.has(t.id)&&!disabled.has(t.id))continue;visible.add(t.id);
-  let b=buttons.get(t.id);if(!b){b=document.createElement('button');b.className='target';b.type='button';b.dataset.target=t.id;b.setAttribute('aria-label',t.label);if(disabled.has(t.id))b.setAttribute('aria-disabled','true');b.addEventListener('click',()=>navigate(t.id));buttons.set(t.id,b);targets.appendChild(b);}
+  let b=buttons.get(t.id);if(!b){b=document.createElement('button');b.className='target';b.type='button';b.dataset.target=t.id;b.setAttribute('aria-label',t.label);if(disabled.has(t.id))b.setAttribute('aria-disabled','true');bindTap(b,t.id);buttons.set(t.id,b);targets.appendChild(b);}
   const left=Math.max(0,t.x-t.w/2),top=Math.max(0,t.y-t.h/2);
   b.style.left=left/K.W*100+'%';b.style.top=top/K.H*100+'%';b.style.width=Math.min(t.w,K.W-left)/K.W*100+'%';b.style.height=Math.min(t.h,K.H-top)/K.H*100+'%';b.hidden=false;
  }
