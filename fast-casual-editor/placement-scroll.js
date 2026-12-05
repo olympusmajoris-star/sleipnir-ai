@@ -147,9 +147,11 @@ function setupScene(s){$('phonename').textContent=s.name.toUpperCase();$('phoneh
 function openDetails(){
  const dialog=$('details');if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
 }
+function studioPhoto(row){return store?.id===SID?window.BurgerBrosStudioPhotos?.[row.id]||null:null}
+function photoFor(row){return studioPhoto(row)?.photo||safePhoto(row.image_url)}
 function productPhoto(row){
- const photo=safePhoto(row.image_url);if(!photo)return null;
- const im=E('img');im.src=photo;im.alt='';im.draggable=false;im.onerror=()=>im.remove();return im;
+ const photo=photoFor(row);if(!photo)return null;
+ const im=E('img');im.src=photo;im.alt=row.name;im.draggable=false;im.onerror=()=>im.remove();return im;
 }
 function displayedPrice(row){return row.price==null?'Check local price':money(row.price)}
 function openCategory(cat,rows){
@@ -242,19 +244,19 @@ async function openProduct(row,back){
 
 }
 function productCard(row){
- const b=E('button','menu-item'),w=E('div','words');b.setAttribute('aria-label',row.name+' '+displayedPrice(row));const im=productPhoto(row);if(im)b.append(im);
+ const b=E('button','menu-item'),w=E('div','words');b.setAttribute('aria-label',row.name+' '+displayedPrice(row));const im=productPhoto(row);if(im){b.append(im);b.classList.add('has-photo')}
  w.append(E('b','',row.name));if(store.style==='china')w.append(E('span','leader'));w.append(E('div','price',row.price==null?'Tap for options':money(row.price)));b.append(w);
  b.onclick=()=>{if(!suppressMenuClick)openProduct(row)};return b;
 }
-function renderMenu(){const map=new Map();for(const row of menuRows){const c=row.category||'Menu';if(!map.has(c))map.set(c,[]);map.get(c).push(row)}const textOnly=!menuRows.some(r=>safePhoto(r.image_url)),china=store.style==='china';
+function renderMenu(){const map=new Map();for(const row of menuRows){const c=row.category||'Menu';if(!map.has(c))map.set(c,[]);map.get(c).push(row)}const burger=store.id===SID,textOnly=!menuRows.some(r=>photoFor(r)),china=store.style==='china';
  const compact=store.board.h<21;const per=china?(compact?4:5):textOnly?(compact?4:6):4; if(china){const order=['appetizer','soup','fried rice','lo mein','chow mein','chop suey','egg foo young','pork','chicken','beef','seafood','vegetable'];const rank=c=>{const i=order.findIndex(k=>c.toLowerCase().includes(k));return i<0?99:i}; const sorted=[...map].sort((a,b)=>rank(a[0])-rank(b[0]));map.clear();for(const [k,v] of sorted)map.set(k,v);}pages=[];for(const [cat,rs] of map){
  const pizza=/pizza/i.test(cat)&&["Domino's Pizza","Pizza Hut","Rustic Dough Works"].includes(store.name);
- if(rs.length>=8||pizza&&rs.length>per){pages.push({cat,rows:rs,number:1,of:1,scroll:true});continue}
+ if(burger||rs.length>=8||pizza&&rs.length>per){pages.push({cat,rows:rs,number:1,of:1,scroll:true});continue}
  for(let i=0;i<rs.length;i+=per)pages.push({cat,rows:rs.slice(i,i+per),number:Math.floor(i/per)+1,of:Math.ceil(rs.length/per)});
 }
  const host=$('boards');host.replaceChildren();$('sections').replaceChildren();for(const cat of map.keys()){const o=E('option','',cat);o.value=cat;$('sections').append(o)};
  host.classList.toggle('has-scrollable-topic',pages.some(p=>p.scroll));
- for(const p of pages){const board=E('section','board'+(textOnly?' text-only':'')+(china?' china':'')+(p.scroll?' scrollable-topic':''));const head=E('div','board-heading');head.append(E('h3','',p.cat));
+ for(const p of pages){const board=E('section','board'+(textOnly?' text-only':'')+(china?' china':'')+(p.scroll?' scrollable-topic':'')+(burger?' burger-photo-board':''));const head=E('div','board-heading');head.append(E('h3','',p.cat));
  if(p.scroll){const all=E('button','topic-view-all','All '+p.rows.length+' ›');all.type='button';all.setAttribute('aria-label','View all '+p.cat);all.onclick=()=>{if(!suppressMenuClick)openCategory(p.cat,p.rows)};head.append(all)}else head.append(E('span','',p.number+'/'+p.of));
  const grid=E('div','menu-grid'+(china?' one-col':''));if(p.scroll){grid.tabIndex=0;grid.setAttribute('aria-label','Scroll '+p.cat+' items');}
  for(const row of p.rows)grid.append(productCard(row));const foot=E('div','screen-footer');foot.append(E('span','',store.name.toUpperCase()),E('span','','SWIPE  ›'));board.append(head,grid,foot);host.append(board)}
