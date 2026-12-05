@@ -87,7 +87,7 @@ class SleipnirRagnarokHome extends StatefulWidget {
 
   /// FlutterFlow action callback: one string parameter named target.
   /// Preserve the application's existing auth, store lists, cart and order flow.
-  final Future<void> Function(String target)? onNavigate;
+  final Future Function(String target)? onNavigate;
 
   @override
   State<SleipnirRagnarokHome> createState() => _SleipnirRagnarokHomeState();
