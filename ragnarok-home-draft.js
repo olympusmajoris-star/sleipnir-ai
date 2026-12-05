@@ -2408,7 +2408,7 @@
       d('Light source','Day & night preview','clock','preview.pause','Pause / resume day','action',null,{onclick:previewPause});
       d('Light source','Day & night preview','clock','preview.return','End preview · return to saved mode','action',null,{onclick:previewReturn});
       d('Light source','Day & night preview','clock','preview.live','Use real time now (1×)','action',null,{onclick:useRealTime,info:'End every time preview and switch explicitly to the actual device clock.'});
-      d('Light source','Solar path','solarPath','clock.solarPath','Travel on local-time solar arc · off keeps star lit in place','bool',false);
+      d('Light source','Solar path','solarPath','clock.solarPath','Travel on local-time solar arc · off keeps star lit in place','bool',true);
       num(d,'Light source','Solar path','solarPath','clock.sunrise','Sunrise (local hour)',6,0,12,.05,'h');
       num(d,'Light source','Solar path','solarPath','clock.sunset','Sunset (local hour)',18,12,24,.05,'h');
       num(d,'Light source','Solar path','solarPath','clock.solarWidth','Solar arc width',.85,.1,1.8);
@@ -2419,7 +2419,7 @@
       d('Light source','Day & night preview','clock','cycle.on','Day / night cycle with two moons','bool',true);
       num(d,'Light source','Day & night preview','clock','cycle.twilight','Sunrise / sunset transition duration',1.5,.05,6,.05,'h');
       // Show real solar schedule beside the live clock, not in a hidden second subject.
-      d('Light source','Day & night preview','solarPath','clock.solarPath','Star follows real-time solar arc · Off = parked and lit','bool',false);
+      d('Light source','Day & night preview','solarPath','clock.solarPath','Star follows real-time solar arc · Off = parked and lit','bool',true);
       num(d,'Light source','Day & night preview','solarPath','clock.sunrise','Sunrise (local hour)',6,0,12,.05,'h');
       num(d,'Light source','Day & night preview','solarPath','clock.sunset','Sunset (local hour)',18,12,24,.05,'h');
       const lt='Celestial illumination';
