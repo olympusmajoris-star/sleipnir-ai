@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:go_router/go_router.dart' show GoRouter;
@@ -440,7 +441,14 @@ class _SleipnirRagnarokHomeState extends State<SleipnirRagnarokHome>
                   onElementCreated: _attachFrame,
                 )
               else if (_controller != null)
-                WebViewWidget(controller: _controller!),
+                WebViewWidget(
+                  controller: _controller!,
+                  gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+                    Factory<OneSequenceGestureRecognizer>(
+                      () => EagerGestureRecognizer(),
+                    ),
+                  },
+                ),
               if (!_ready && _error == null)
                 const ColoredBox(
                   color: Color(0xFF14110F),
