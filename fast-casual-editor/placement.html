@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fast casual · People placement</title>
 <link rel="stylesheet" href="counter.css?v=1"><link rel="stylesheet" href="placement.css?v=6">
-<script src="../studio-transfer-config.js"></script><script defer src="menu-options.js?v=1"></script><script defer src="burger-bros-studio-photos.js?v=2"></script><script defer src="placement-scroll.js?v=4"></script><style>
+<script src="../studio-transfer-config.js"></script><script defer src="menu-options.js?v=2"></script><script defer src="burger-bros-studio-photos.js?v=2"></script><script defer src="merchant-photo-sources.js?v=1"></script><script defer src="placement-scroll.js?v=5"></script><style>
 .place-device{container-type:inline-size}.place-device .scene-scroll{height:auto;max-height:min(calc(100dvh - 174px),calc(100cqw * 1672 / 941));overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:none;touch-action:pan-x pan-y}
 .place-device .scene-scroll .place-counter{width:100%;flex:none}
 .place-device .scene-scroll .room{position:absolute;inset:auto;left:0;top:0;object-fit:fill;pointer-events:none}
@@ -31,6 +31,41 @@
 .place-counter .fast-casual-photo-board .plain-title-line{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
 .place-counter .fast-casual-photo-board .plain-title-line b{display:block;-webkit-line-clamp:unset;overflow:visible}
 .place-counter .fast-casual-photo-board .plain-description{color:var(--board-ink);font-size:clamp(8px,3cqh,11px);font-weight:400;line-height:1.25;margin:0;overflow-wrap:anywhere;opacity:.8}
+
+.placement-studio #details{position:fixed;inset:auto;left:var(--detail-left,8px);top:var(--detail-top,8px);width:var(--detail-width,370px);max-width:calc(100vw - 16px);max-height:var(--detail-height,85dvh);margin:0;padding:12px;background:#1b1917;color:#f5eadc;border:1px solid #72645a;box-shadow:0 8px 40px #0009;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.placement-studio #details .close{background:#332c26;color:#fff}
+.placement-studio #details h2{font-size:19px;line-height:1.15;margin:8px 28px 7px 0}
+.placement-studio #details p{color:#e6d8ca}
+.placement-studio #details .popup-price{color:#efc18d;font-size:16px}
+.placement-studio #details .popup-product-photo{width:100%;max-height:210px;object-fit:contain;background:#29231f;border-radius:7px;margin:7px auto}
+.placement-studio #details .photo-source-note{font-size:10px;color:#bcb0a5;margin:2px 0 4px}
+.placement-studio #details .builder-form{gap:12px}
+.placement-studio #details .builder-group{border:1px solid #594a3e;border-radius:8px;padding:9px 8px}
+.placement-studio #details .builder-group legend{color:#efc18d;font-size:13px}
+.visual-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.visual-choice{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:42px;padding:6px 6px 8px;color:#f5eadc;background:#29231f;border:1px solid #68594c;border-radius:7px;text-align:center;font-size:12px;font-weight:700}
+.visual-choice.with-photo{min-height:108px}
+.visual-choice img{width:100%;height:76px;object-fit:contain;background:transparent}
+.visual-choice.selected{border:2px solid #d9a76b;background:#433322;box-shadow:0 0 0 1px #d9a76b33}
+.visual-choice .choice-check{position:absolute;right:5px;top:3px;background:#d9a76b;color:#17130d;border-radius:12px;padding:1px 4px;font-size:11px;visibility:hidden}
+.visual-choice.selected .choice-check{visibility:visible}
+.visual-choice .choice-label{line-height:1.15;overflow-wrap:anywhere}
+.placement-studio #details .builder-summary{background:#392d25;color:#f5eadc;border:1px solid #5a4938}
+.placement-studio #details .builder-footnote{color:#bdb3a8;font-size:10px}
+.placement-studio #details .menu-search,.placement-studio #details .popup-menu-item,.placement-studio #details .popup-back{background:#312820;color:#f0e4d7;border-color:#6b5948}
+.placement-studio #details .popup-menu-copy small{color:#c8bbaa}
+.placement-studio #details .popup-menu-item img{width:86px;height:68px;object-fit:contain}
+.product-preview-actions{display:grid;gap:8px;padding:10px 0 2px;border-top:1px solid #68594c}
+.product-quantity{display:flex;align-items:center;gap:9px;justify-content:space-between}
+.product-quantity button{padding:5px 12px}
+.preview-add{background:#d9a76b;color:#21180f;font-weight:900;border:0;padding:12px 10px}
+.preview-bag-button{background:#332b24;color:#f5eadc}
+.preview-bag-line{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #68594c}
+.preview-bag-line img{width:68px;height:64px;object-fit:contain}
+.placement-studio #details .topping-row{display:flex;align-items:center;gap:7px}
+.placement-studio #details .topping-row img{width:54px;height:44px;object-fit:contain}
+.placement-studio #details .topping-label{flex:1}
+.placement-studio #details .topping-row select{max-width:112px;background:#392d25;color:#fff;border:1px solid #68594c}
 </style></head>
 <body class="placement-studio">
 <header class="mast"><div><h1>Palm Coast · Fast casual</h1><p>People placement · Studio drafts only</p></div><div class="savebar"><span id="status" role="status">Loading…</span><button id="save" class="save" disabled>Save placement</button></div></header>
