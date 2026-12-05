@@ -112,7 +112,7 @@ function positions(sc) {
 }
 function footprint(sc) { if (sc?.P?.navshow === false || !wrapped.has(sc)) return 0; return Math.max(0, K.H - Math.min(...positions(sc).map(p => p.y - p.size * .6 - Math.abs(NAV.S.rocks[p.id].drift))) + 12); }
 function hitRock(sc, p) {
-  if (sc.P.navshow === false) return null;
+  if (sc.P.navshow === false || (sc.id==='sky' && sc.holeInspectionActive?.())) return null;
   for (const q of positions(sc)) if (Math.hypot(p.x - q.x, p.y - (q.y + q.bob)) < Math.max(22, q.size * .5)) return q.id;
   return null;
 }
@@ -329,6 +329,7 @@ function attach(sc) {
   const o = { draw: sc.draw, update: sc.update, highlight: sc.highlight, bounds: sc.bounds, pick: sc.pick, pointer: sc.pointer, onSet: sc.onSet, onLoad: sc.onLoad, onShow: sc.onShow };
   sc.draw = function (ctx, now, studio) {
     if (o.draw) o.draw.call(this, ctx, now, studio);
+    if(studio && sc.id==='sky' && sc.holeInspectionActive?.())return;
     try { drawNav(ctx, sc); if (studio && String(K.currentTarget()).startsWith('nav')) { NAV_HL = true; K.hl(ctx, now); } } finally { NAV_HL = false; }
   };
   sc.update = function (dt, now) { if (o.update) o.update.call(this, dt, now); if (!NAV.S.motion.paused) NAV.t += dt * NAV.S.motion.speed; };

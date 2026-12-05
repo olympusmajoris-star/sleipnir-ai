@@ -1095,6 +1095,8 @@ function inspectTap(p){
 /* ---------- module ---------- */
 const sc = K.screen({
   id: 'sky', title: 'Asgard feed', docId: 'asgard_sky',
+  // Read-only signal for the shared dock wrapper; never edit navshow or stored values.
+  holeInspectionActive() { return INSPECT.active; },
   rockContext() { return { page: SH ? 'share' : ST.view === 'market' ? 'swap' : 'home' }; },
   rockNavigate(target) {
     ST.drag = null; ST.viewer = null; ST.menu = null; ST.flight = null;
