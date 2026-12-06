@@ -246,7 +246,7 @@ function renderDominicsOrder(host,row,onChange){
    if(hasNested)copy.append(E('small','',def?.[2]?'Adjust ingredient':'Additional adjustments awaiting verification'));
    const mark=E('span','deli-choice-mark',checked?'✓':'+');button.append(copy,mark);wrapper.append(button);list.append(wrapper);
    const choice={label,price,checked,initial:checked,button,mark,child:null};state.choices.push(choice);
-   if(def?.[2]){const sub=E('div','deli-nested');wrapper.append(sub);choice.child=sub;makeGroup(def[2],sub,()=>parentActive()&&choice.checked,path+label+' › ');}
+   if(def?.[2]){const sub=E('div','deli-nested');wrapper.append(sub);choice.child=sub;for(const spec of (Array.isArray(def[2][0])?def[2]:[def[2]]))makeGroup(spec,sub,()=>parentActive()&&choice.checked,path+label+' › ');}
    button.onclick=()=>{if(!choice.checked&&max===1)for(const other of state.choices)other.checked=false;else if(!choice.checked&&max&&state.choices.filter(c=>c.checked).length>=max)return;choice.checked=!choice.checked;update();};
   }
  }
