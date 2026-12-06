@@ -233,11 +233,11 @@ function showOptions(d,row,groups,heading='Customize'){
 function renderDominicsOrder(host,row,onChange){
  const data=window.StudioVerifiedOptionsByStore?.[store.id]||(store.id==='8f6550fd-4bcc-4f4e-9b42-dfd1297a257b'?window.JpsVerifiedOptions:window.DominicsVerifiedOptions),record=data?.items?.[row.id],states=[];
  if(!record){host.append(E('p','deli-unverified','Item-specific options awaiting verification.'));return {verified:false,values:()=>[],total:()=>0,valid:()=>false};}
- const summary=E('p','builder-summary'),form=E('div','deli-options-form');host.append(E('h3','builder-title','Make it yours'),form,summary);
+ const summary=E('p','builder-summary'),form=E('div','deli-options-form');if(data.sourcePriceNotes?.[row.id])host.append(E('p','deli-unverified',data.sourcePriceNotes[row.id]));host.append(E('h3','builder-title','Make it yours'),form,summary);
  const fmt=c=>(c<0?'−':'+')+'$'+(Math.abs(c)/100).toFixed(2);
  function makeGroup(spec,container,parentActive=()=>true,path=''){
   const [gid,defs]=spec,[name,min,max,ids]=data.groups[gid],field=E('fieldset','deli-option-group'),legend=E('legend','',name);
-  const rule=E('div','deli-group-rule',min?'Required · '+(max===1?'Choose one':'Choose at least '+min):max?'Optional · Up to '+max:'Optional');
+  const rule=E('div','deli-group-rule',min?'Required · '+(max===1?'Choose one':max===min?'Choose exactly '+min:'Choose at least '+min):max?'Optional · Up to '+max:'Optional');
   const list=E('div','deli-choice-list'),state={name,min,max,choices:[],active:parentActive,path,field};states.push(state);field.append(legend,rule,list);container.append(field);
   for(const oid of ids){
    const [label,price,hasNested]=data.options[oid],def=defs.find(x=>x[0]===oid),checked=!!def?.[1],wrapper=E('div','deli-choice-wrapper'),button=E('button','deli-choice');button.type='button';
