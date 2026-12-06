@@ -24,9 +24,9 @@ const menu=(store,rows)=>{
  return list;
 };
 const pizzaToppings=options('Pepperoni|Italian Sausage|Bacon|Ham|Beef|Chicken|Philly Steak|Mushrooms|Onions|Bell Peppers|Black Olives|Banana Peppers|Jalapeños|Tomatoes|Pineapple|Spinach|Feta|Provolone|Parmesan Asiago|Cheddar|American Cheese');
-const hutToppings=options('Pepperoni|Italian Sausage|Ham|Bacon|Beef|Pork|Chicken|Mushrooms|Green Peppers|Red Onions|Black Olives|Tomatoes|Pineapple|Jalapeños');
+const hutToppings=options('Pepperoni|Crispy Cupped Pepperoni|Italian Sausage|Ham|Bacon|Beef|Pork|Chicken|Mushrooms|Green Peppers|Red Onions|Black Olives|Tomatoes|Pineapple|Jalapeños');
 const pizza=(store,row)=>{
- const isDomino=store.name===domino,custom=row.builder;
+ const isDomino=store.name===domino,custom=row.builder||/1-topping pizza/i.test(row.name);
  const crusts=isDomino?{
  'Small (10")':['Hand Tossed','Gluten Free Crust'],
  'Medium (12")':['Hand Tossed','Parmesan Stuffed Crust','Handmade Pan','Crunchy Thin Crust','New York Style'],
@@ -35,8 +35,9 @@ const pizza=(store,row)=>{
  }:null;
  return [
   choice('Size',isDomino?options('Small (10")|Medium (12")|Large (14")|Extra large (16")'):options('Medium|Large'),/large/i.test(row.name)?(isDomino?'Large (14")':'Large'):''),
-  {...choice('Crust',isDomino?options('Hand Tossed|Parmesan Stuffed Crust|Handmade Pan|Crunchy Thin Crust|New York Style|Gluten Free Crust'):options('New Hand Tossed|Tavern|Thin ’N Crispy|Crispy Parm Pan|Stuffed Crust')),sizeOptions:crusts},
-  choice('Sauce',isDomino?options('Robust Tomato|Alfredo|Garlic Parmesan|Honey BBQ|Hot Buffalo|Ranch|No sauce'):options('Tomato|Creamy Alfredo|BBQ|No sauce'),custom?'':'Keep recipe'),
+  {...choice('Crust',isDomino?options('Hand Tossed|Parmesan Stuffed Crust|Handmade Pan|Crunchy Thin Crust|New York Style|Gluten Free Crust'):options('Hand Tossed|Original Pan|Thin ’N Crispy|Original Stuffed Crust|Tavern')),sizeOptions:crusts},
+  choice('Sauce',isDomino?options('Robust Tomato|Alfredo|Garlic Parmesan|Honey BBQ|Hot Buffalo|Ranch|No sauce'):options('Classic Marinara|Creamy Garlic Parmesan|Sweet Marinara|Barbeque|No Sauce'),custom?'':'Keep recipe'),
+  ...(!isDomino?[choice('Sauce amount',options('None|Light|Regular|Extra'),'Regular'),choice('Crust finisher',options('Garlic-Parm Hut Blend|No finisher'))]:[]),
   choice('Cheese amount',options('Normal|Light|Extra|No cheese'),custom?'Normal':'Keep recipe'),
   {label:custom?'Choose toppings':'Adjust toppings',options:isDomino?pizzaToppings:hutToppings,topping:true,halves:true,custom},
   choice('Bake',options('Regular|Well done'))
