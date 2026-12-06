@@ -406,6 +406,6 @@ $('back').onclick=()=>{if(window.parent!==window&&window.parent.SleipnirCounterW
 new ResizeObserver(()=>{if(pages.length)jump(current,'instant')}).observe($('boards'));
 Promise.all([fetch('placement-roster.json?v=2').then(r=>{if(!r.ok)throw Error('Could not load store profiles');return r.json()}),fetch('people-gallery.json?v=5').then(r=>{if(!r.ok)throw Error('Could not load gallery');return r.json()}),fetch('final-scenes.json?v=3').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([stores,people,finals])=>{
  finalScenes=finals;
- roster=stores;figures=people;figureMap=new Map(people.map(f=>[f.id,f]));$('store').replaceChildren(...roster.map(s=>{const o=E('option','',s.name+(s.scene?'':' · scene pending'));o.value=s.id;return o}));renderGallery();loadStore(new URLSearchParams(location.search).get('store')||SID)
+ roster=stores.filter(s=>s.id!=='5e3bd22e-d702-4752-b07a-5ead492d7764');figures=people;figureMap=new Map(people.map(f=>[f.id,f]));$('store').replaceChildren(...roster.map(s=>{const o=E('option','',s.name+(s.scene?'':' · scene pending'));o.value=s.id;return o}));renderGallery();loadStore(new URLSearchParams(location.search).get('store')||SID)
 }).catch(e=>status(e.message,true));
 })();
