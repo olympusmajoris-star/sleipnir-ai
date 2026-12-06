@@ -529,19 +529,29 @@ window.FastCasualSourcePhotos={
   },
   "8f6550fd-4bcc-4f4e-9b42-dfd1297a257b": {
     "811c33f0-96fe-7208-79ad-cbf032570bce": {
-      "photo": "https://img.cdn4dd.com/p/fit=cover,width=150,height=150,format=auto,quality=90/media/photosV2/609ab380-b326-4f69-9079-61308e9533eb-retina-large.png",
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/609ab380-b326-4f69-9079-61308e9533eb-retina-large.png",
       "source": "https://www.doordash.com/store/jps-italian-american-bistro-31809517/",
-      "kind": "merchant-listed menu photo"
+      "kind": "Merchant menu image"
     },
     "5cef0e36-51f3-da03-f54d-ad20ed539039": {
-      "photo": "https://img.cdn4dd.com/p/fit=cover,width=150,height=150,format=auto,quality=90/media/photosV2/ec264b7a-8452-4dba-951a-10147b460719-retina-large.jpg",
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=600,format=auto,quality=50/media/photosV2/ec264b7a-8452-4dba-951a-10147b460719-retina-large.jpg",
       "source": "https://www.doordash.com/store/jps-italian-american-bistro-31809517/",
-      "kind": "merchant-listed menu photo"
+      "kind": "Merchant menu image"
     },
     "4ce14f81-4a30-3acd-7ec0-ecfad4dcde66": {
-      "photo": "https://img.cdn4dd.com/p/fit=cover,width=150,height=150,format=auto,quality=90/media/photosV2/2497858e-c14d-4449-95f5-b74594bc73c3-retina-large.png",
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=600,format=auto,quality=50/media/photosV2/2497858e-c14d-4449-95f5-b74594bc73c3-retina-large.png",
       "source": "https://www.doordash.com/store/jps-italian-american-bistro-31809517/",
-      "kind": "merchant-listed menu photo"
+      "kind": "Merchant menu image"
+    },
+    "3a993884-b57b-c2f3-49b5-db7298b64070": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=600,format=auto,quality=50/media/ugc/8cc78c77-86bc-47ae-a196-87a8660edefe.jpeg",
+      "source": "https://www.doordash.com/store/jps-italian-american-bistro-31809517/",
+      "kind": "Merchant menu image"
+    },
+    "2d45e8b2-b8c5-ec98-6fe2-792f053efb98": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=600,format=auto,quality=50/media/ugc/f6127bf5-da94-42a2-9c8a-1ac1d548762e.jpeg",
+      "source": "https://www.doordash.com/store/jps-italian-american-bistro-31809517/",
+      "kind": "Merchant menu image"
     }
   },
   "a05ff3fe-1a45-4f6d-a1e5-170094f9b3e7": {
