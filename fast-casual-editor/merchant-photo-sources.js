@@ -222,6 +222,46 @@ window.FastCasualSourcePhotos={
       "photo": "https://img.cdn4dd.com/p/fit=cover,width=150,height=150,format=auto,quality=90/media/photosV2/c62ad196-7de3-4558-a6e6-4840e736170c-retina-large.jpeg",
       "source": "https://www.doordash.com/en/store/35742821",
       "kind": "merchant-listed menu photo"
+    },
+    "6c525b90-108d-4ff5-8987-d2b54315ee15": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/b64a6e35-9723-4e7e-93f5-f28268e57c74-retina-large.jpeg",
+      "source": "https://www.doordash.com/en/store/35742821",
+      "kind": "Original merchant-listed menu photo; enhancement pending"
+    },
+    "3aaf1d91-595c-41b9-815d-d78ca5a028bf": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/12b5a7e0-539e-4a0c-928d-e3ee970573a6-retina-large.png",
+      "source": "https://www.doordash.com/en/store/35742821",
+      "kind": "Original merchant-listed menu photo; enhancement pending"
+    },
+    "89acecc9-713a-4f45-8083-8164d5ccff1b": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/9d7e64ba-af89-49c6-8a4f-5de9c88109b5-retina-large.jpeg",
+      "source": "https://www.doordash.com/en/store/35742821",
+      "kind": "Original merchant-listed menu photo; enhancement pending"
+    },
+    "0e287400-4009-48a9-ac7c-2f96ab00e0dd": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/a9326485-9d4a-4f23-9a4c-93d40814c661-e1c28936-483d-4b2b-bc21-311585aa58e4-retina-large.jpg",
+      "source": "https://www.doordash.com/en/store/35742821",
+      "kind": "Original merchant-listed menu photo; enhancement pending"
+    },
+    "3e35b9f7-a95a-4c47-a5da-a92c5713ed8c": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/f6909f0b-c191-4d03-8bad-af40a34da9f2-retina-large.jpeg",
+      "source": "https://www.doordash.com/en/store/35742821",
+      "kind": "Original merchant-listed menu photo; enhancement pending"
+    },
+    "8dca1988-4aaf-4fcd-af3b-d468faa36056": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/4f131a87-a656-4eaf-a536-3e8c60eca464-retina-large.jpeg",
+      "source": "https://www.doordash.com/en/store/35742821",
+      "kind": "Original merchant-listed menu photo; enhancement pending"
+    },
+    "c1a7f54c-ef49-474f-9479-5c1569b17435": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/f8f799db-ff19-4e01-b246-037dae6472ca-66726cc7-9b66-4dde-8049-40687db88605-retina-large.jpg",
+      "source": "https://www.doordash.com/en/store/35742821",
+      "kind": "Original merchant-listed menu photo; enhancement pending"
+    },
+    "48dd4344-25a5-4993-98c1-abc7f7bfab74": {
+      "photo": "https://img.cdn4dd.com/p/fit=cover,width=1200,height=1200,format=auto,quality=90/media/photosV2/cd6c173e-27a2-4bb9-a7eb-2b9e0b2f748f-retina-large.jpeg",
+      "source": "https://www.doordash.com/en/store/35742821",
+      "kind": "Original merchant-listed menu photo; enhancement pending"
     }
   },
   "019a74b8-78c9-495b-9212-20da3f0d54eb": {
