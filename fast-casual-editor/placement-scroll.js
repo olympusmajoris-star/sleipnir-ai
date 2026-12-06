@@ -274,7 +274,7 @@ function openPreviewBag(){const d=$('detail-body'),bag=previewBag();d.replaceChi
 async function openProduct(row,back){
  const d=$('detail-body');d.replaceChildren();
  if(back){const b=E('button','popup-back','‹ All items');b.type='button';b.onclick=back;d.append(b)}
- d.append(E('h2','',row.name));const im=productPhoto(row);if(im){im.className='popup-product-photo';d.append(im);const kind=studioPhoto(row)?.kind;if(kind?.includes('format'))d.append(E('p','photo-source-note',kind));}
+ d.append(E('h2','',row.name));const im=productPhoto(row);if(im){im.className='popup-product-photo';d.append(im);const kind=studioPhoto(row)?.kind;if(kind?.includes('format')||kind?.includes('AI-enhanced'))d.append(E('p','photo-source-note',kind));}
  d.append(E('p','popup-price',row.price==null?'Confirm local price':'Catalog price '+money(row.price)));
  if(row.description)d.append(E('p','',row.description));if(row.availability)d.append(E('p','builder-footnote',row.availability));
  const groups=window.FastCasualMenus.groups(store,row,menuRows);
