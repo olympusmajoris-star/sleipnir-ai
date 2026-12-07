@@ -12,7 +12,7 @@
 </header>
 <main>
  <section class="viewer-card">
-  <div class="viewer-head"><div><span class="eyebrow">3D MECHANICAL ASSEMBLY</span><h2>Explore the engine</h2></div><span class="pill">Prototype</span></div>
+  <div class="viewer-head"><div><span class="eyebrow">3D MECHANICAL ASSEMBLY</span><h2>Explore the engine</h2></div><span class="pill">Detailed prototype</span></div>
   <div class="scene" id="scene">
    <div id="canvasHost"></div><div id="tags" aria-label="Selectable parts"></div>
    <div class="scene-info"><span id="sceneStatus">Loading 3D engine…</span><span>Drag to rotate · pinch / scroll to zoom · tap a part to select</span></div>
@@ -36,7 +36,7 @@
    <label class="toggle"><input id="showReference" type="checkbox" checked> Reference geometry</label>
    <details class="appearance"><summary>Tag &amp; highlight controls</summary><div><label><input type="checkbox" id="tintEnabled"> Selected-part tint</label><label>Tint <input type="color" id="tintColor" value="#5ea8ed"></label><label>Intensity <input type="range" id="tintIntensity" min="0" max="100" value="25"></label><label>Tag size <input type="range" id="tagSize" min="75" max="150" value="100"></label><label>Tag background <input type="color" id="tagColor" value="#0c151f"></label><label>Tag text <input type="color" id="tagText" value="#edf6ff"></label></div></details>
   </div>
-  <div class="disclaimer">Illustrative generic inline-four assembly, not a manufacturer-specific model or repair diagram. Catalog matches are by part type; exact vehicle fitment and live stock are not verified. No order or cart is enabled in this prototype.</div>
+  <div class="disclaimer"><span id="modelSource">Loading detailed model…</span> <a href="https://www.innerscene.com/tools/library/3d-parts/inline-4-petrol-engine-2-0-l-c76a9a17" target="_blank" rel="noopener">Original CC0 geometry: Innerscene</a>. Illustrative generic inline-four assembly, not a manufacturer-specific model or repair diagram. Catalog matches are by part type; exact vehicle fitment and live stock are not verified. No order or cart is enabled in this prototype.</div>
  </section>
  <aside class="catalog-card"><div class="catalog-head"><span class="eyebrow">ADVANCE CATALOG</span><h2>Engine components</h2><p>Choose the part you are looking for. Only that component receives a floating name-and-price tag. Tap the tag to see product details.</p></div><label class="search-label">Find a part<input id="search" type="search" placeholder="Spark plug, alternator…"></label><div id="list" class="part-list"></div><div class="catalog-foot"><div id="catalogState">Connect the Studio owner account to see actual Advance product records and prices.</div><button id="connectCatalog" type="button" class="primary">Connect Advance catalog</button></div></aside>
 </main>
@@ -44,5 +44,5 @@
 <script src="../studio-transfer-config.js"></script>
 <script src="../studio-auth-core.js"></script>
 <script src="../studio-jobs.js"></script>
-<script type="module" src="engine.js?v=2"></script>
+<script type="module" src="engine.js?v=3"></script>
 </body></html>

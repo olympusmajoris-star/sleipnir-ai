@@ -1,0 +1,18 @@
+{
+  "format": "engine-mesh-pack-v1",
+  "quantization": 6000,
+  "chunks": [
+    "engine-1.json.gz.b64",
+    "engine-2.json.gz.b64",
+    "engine-3.json.gz.b64",
+    "engine-4.json.gz.b64",
+    "engine-5.json.gz.b64",
+    "engine-6.json.gz.b64",
+    "engine-7.json.gz.b64",
+    "engine-8.json.gz.b64"
+  ],
+  "pieces": 82,
+  "triangles": 42197,
+  "source": "Innerscene CC0 inline-4 petrol engine and inline-4 cutaway; mixed and adapted for generic visualization.",
+  "compression": "gzip-base64"
+}
