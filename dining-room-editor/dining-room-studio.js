@@ -28,7 +28,7 @@ function defaultsFor(catalog, preset) {
   const wx=weatherIds.includes(preset.weather)?preset.weather:'clear';
   return {scene:first.id,view:preset.view||first.view,menu:preset.menu||catalog.menus[0].id,table:family.id,finish:preset.finish||first.finish||family.finishes[0].id,
     weather:wx,intensity:55,wind:-10,windSpeed:30,fog:preset.fog===true,skyMessage:false,skyStreams:false,
-    skyTone:'original',storeWeather:false,weatherTown:'',diningGuests:true,motion:true,menuLayout:'single',tableHeight:65,menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4,menuPhotoSlots:'{}',menuTextSlots:'{}',menuNameWeight:600,menuPriceWeight:600,menuNameColor:'#2a2018',menuPriceColor:'#784528',menuPhotoLift:7,menuShadowX:0,menuShadowY:3,menuShadowBlur:8,menuShadowOpacity:32,menuShadowWidth:80,menuRuneOpacity:9,menuRuneSpeed:35,menuRuneDirection:'right',skyPosition:24,runes:false};
+    skyTone:'original',storeWeather:false,weatherTown:'',diningGuests:true,motion:true,menuLayout:'single',tableHeight:42,menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4,menuPhotoSlots:'{}',menuTextSlots:'{}',menuNameWeight:600,menuPriceWeight:600,menuNameColor:'#2a2018',menuPriceColor:'#784528',menuPhotoLift:7,menuShadowX:0,menuShadowY:3,menuShadowBlur:8,menuShadowOpacity:32,menuShadowWidth:80,menuRuneOpacity:9,menuRuneSpeed:35,menuRuneDirection:'right',skyPosition:24,runes:false};
 }
 function spreadPages(rows) {
   const sections=new Map();
@@ -176,7 +176,7 @@ function effective(s){
    // anything until the owner actually saves.
    const wasSpread=o.menuLayout==='spread';
    o.menuLayout='single';
-   if(wasSpread){o.menuHeight=Math.max(Number(o.menuHeight)||34,65);o.tableHeight=Math.max(Number(o.tableHeight)||42,65);o.menuPosition=100;}
+   if(wasSpread){o.menuHeight=Math.max(Number(o.menuHeight)||34,65);o.menuPosition=100;}
    o.menuDescriptions=false;
    o.menuNameSize=valid(o.menuNameSize,16,10,30);
    o.menuPriceSize=valid(o.menuPriceSize,16,10,30);
@@ -261,7 +261,7 @@ function change(patch){
    const s=selected;if(!s)return;
    const layoutKeys=['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRuneSpeed','menuRuneDirection'];
    if(s.values.menuLayout==='spread'&&Object.keys(patch).some(k=>layoutKeys.includes(k))){
-     patch={menuLayout:'single',menuDescriptions:false,menuHeight:renderOptions.menuHeight,tableHeight:renderOptions.tableHeight,menuPosition:renderOptions.menuPosition,...patch};
+     patch={menuLayout:'single',menuDescriptions:false,menuHeight:renderOptions.menuHeight,menuPosition:renderOptions.menuPosition,...patch};
    }
   for(const [key,value] of Object.entries(patch)){
     if(!editable.includes(key))continue;
@@ -459,7 +459,7 @@ function options(){
     host.append(el('h3','section-title','Table & menu layout'),el('p','layout-note','Adjust the actual phone view. Table height, book size, vertical position, tilt and typography are independent. Menu layout edits are saved privately in this browser for this restaurant. Existing room controls save as before.'));
      const readable=el('button','choice','Readable single-page menu');
      readable.type='button';
-     on(readable,'click',()=>change({menuLayout:'single',tableHeight:65,menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4}));
+     on(readable,'click',()=>change({menuLayout:'single',menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4}));
      host.append(readable,
        el('p','layout-note','One menu page at a time. Turn left or right. Tap a dish to view its larger photo and description.'),
        range('Table height',20,80,'tableHeight','%'),
