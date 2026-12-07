@@ -100,3 +100,31 @@ body.phone-only{min-height:100svh;background:#161a19}.phone-only .mast,.phone-on
  .studio-embedded .device{width:auto;height:100%;min-width:0}
  .studio-embedded .layout-presets{grid-template-columns:1fr}
 }
+
+/* Single-page menu inspector: preserve the photographed room, table and phone. */
+.single-photo-row{display:flex;flex-direction:row;align-items:center;min-height:0;gap:9px;padding:6px 0;border-bottom:1px solid #a78a6633}
+.single-photo-row[data-photo-side=right]{flex-direction:row-reverse}
+.single-photo-row .reader-image-square{width:min(var(--dish-square,var(--reader-photo,105px)),65%);height:auto;flex:0 0 min(var(--dish-square,var(--reader-photo,105px)),65%);aspect-ratio:1;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:4px}
+.single-photo-row .reader-image-square .reader-food-photo{width:100%;height:100%;max-width:100%;flex:0 0 auto;object-fit:contain;mix-blend-mode:normal;border-radius:4px}
+.single-photo-row .reader-name-line{display:flex;flex-direction:column;gap:5px;align-items:flex-start;justify-content:center}
+.single-photo-row .reader-name-line strong{font-family:Arial,system-ui,sans-serif;font-size:var(--reader-name,16px);font-weight:var(--reader-name-weight,600);line-height:1.2;overflow-wrap:anywhere}
+.single-photo-row .reader-name-line b{font-size:var(--reader-price,16px);font-weight:var(--reader-price-weight,600);line-height:1.2;color:#784528;white-space:nowrap}
+.missing-image-square{border:1px dashed #88715a;background:#d4bc9440}
+.image-square-caption{color:#765b40;font:11px Arial;text-align:center;padding:3px}
+
+/* Independent movable name, price and food artwork. Transforms stay on paper
+   and do not alter the photographed dining room or menu dimensions. */
+.movable-dish-part{transform:translate(var(--dish-dx,0px),var(--dish-dy,0px));position:relative;z-index:2}
+.studio-draggable{cursor:grab;touch-action:none;user-select:none}
+.studio-draggable:active{cursor:grabbing;z-index:6}
+.studio-draggable img{pointer-events:none;-webkit-user-drag:none}
+.single-photo-row .reader-name-line strong{color:var(--reader-name-color,#2a2018)}
+.single-photo-row .reader-name-line b{color:var(--reader-price-color,#784528)}
+
+/* Floating food and global shadow controls, behind the artwork only. */
+.single-photo-row .floating-photo{overflow:visible;isolation:isolate}
+.floating-photo:before{content:"";position:absolute;left:50%;bottom:1%;width:var(--shadow-width,80%);height:17%;border-radius:50%;background:rgba(56,34,17,var(--shadow-opacity,.32));filter:blur(var(--shadow-blur,8px));transform:translate(calc(-50% + var(--shadow-x,0px)),var(--shadow-y,3px));pointer-events:none;z-index:-1}
+.single-photo-row .floating-photo .reader-food-photo{transform:translateY(calc(-1 * var(--dish-lift,7px)));position:relative;z-index:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
+.reader-rune-rolling{inset:0;opacity:var(--rune-opacity,.09);background-repeat:repeat-x;background-size:80% auto;background-position:0% center;animation:sdRuneRoll var(--rune-duration,70s) linear infinite;animation-direction:var(--rune-direction,normal);animation-play-state:var(--rune-play,running)}
+@keyframes sdRuneRoll{from{background-position:0% center}to{background-position:400% center}}
+@media(prefers-reduced-motion:reduce){.reader-rune-rolling{animation:none}}
