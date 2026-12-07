@@ -5,7 +5,8 @@ const PAGE = 'native-page:sit_down';
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi,n));
 const states = ['Clear sky','Passing clouds','Overcast','Drizzle','Steady rain','Thunderstorm','Snow flurries','Steady snowfall','Sleet','Patchy fog'];
 const weatherIds = ['clear','clouds','overcast','drizzle','rain','storm','flurries','snow','sleet','fog'];
-const editable = ['scene','view','menu','table','finish','weather','intensity','wind','windSpeed','fog','skyMessage','skyStreams','motion','menuScale','menuTilt','skyPosition','skyTone','storeWeather','weatherTown','diningGuests','runes','menuLayout','tableHeight','menuHeight','menuPosition','menuTextSize','menuDescriptions'];
+const editable = ['scene','view','menu','table','finish','weather','intensity','wind','windSpeed','fog','skyMessage','skyStreams','motion','menuScale','menuTilt','skyPosition','skyTone','storeWeather','weatherTown','diningGuests','runes','menuLayout','tableHeight','menuHeight','menuPosition','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRuneSpeed','menuRuneDirection'];
+const privateLayoutKeys=new Set(['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','runes','menuRuneOpacity','menuRuneSpeed','menuRuneDirection']);
 const hash = text => Array.from(String(text)).reduce((n,c)=>Math.imul(n ^ c.charCodeAt(0),16777619) >>> 0,2166136261);
 function settingsIn(doc) { return doc?.edits?.[PAGE]?.diningRoom || {}; }
 function mergeSettings(doc, store, current, touched) {
@@ -27,7 +28,7 @@ function defaultsFor(catalog, preset) {
   const wx=weatherIds.includes(preset.weather)?preset.weather:'clear';
   return {scene:first.id,view:preset.view||first.view,menu:preset.menu||catalog.menus[0].id,table:family.id,finish:preset.finish||first.finish||family.finishes[0].id,
     weather:wx,intensity:55,wind:-10,windSpeed:30,fog:preset.fog===true,skyMessage:false,skyStreams:false,
-    skyTone:'original',storeWeather:false,weatherTown:'',diningGuests:true,motion:true,menuLayout:'spread',tableHeight:42,menuHeight:34,menuPosition:92,menuTextSize:11,menuDescriptions:false,menuScale:100,menuTilt:14,skyPosition:24,runes:false};
+    skyTone:'original',storeWeather:false,weatherTown:'',diningGuests:true,motion:true,menuLayout:'single',tableHeight:65,menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4,menuPhotoSlots:'{}',menuTextSlots:'{}',menuNameWeight:600,menuPriceWeight:600,menuNameColor:'#2a2018',menuPriceColor:'#784528',menuPhotoLift:7,menuShadowX:0,menuShadowY:3,menuShadowBlur:8,menuShadowOpacity:32,menuShadowWidth:80,menuRuneOpacity:9,menuRuneSpeed:35,menuRuneDirection:'right',skyPosition:24,runes:false};
 }
 function spreadPages(rows) {
   const sections=new Map();
@@ -159,6 +160,9 @@ async function menuItems(id){
   }
 }
 function loadDoc(id){return api('studio_designs?'+new URLSearchParams({id:'eq.store_components_'+id,select:'id,data,updated_at',limit:1})).then(rows=>rows[0]||null);}
+function localLayoutKey(id){return 'asgard.dining-room.private-layout.v2.'+id;}
+function readLocalLayout(id){try{const v=JSON.parse(localStorage.getItem(localLayoutKey(id))||'{}');return Object.fromEntries(Object.entries(v).filter(([k])=>privateLayoutKeys.has(k)));}catch{return {};}}
+function saveLocalLayout(id,values,keys){const saved=readLocalLayout(id);for(const k of keys){if(values[k]===undefined)delete saved[k];else saved[k]=values[k];}localStorage.setItem(localLayoutKey(id),JSON.stringify(saved));return saved;}
 function backupKey(id){return 'asgard.dining-room.v1.'+id}
 function readBackup(id){try{return JSON.parse(localStorage.getItem(backupKey(id))||'null');}catch{return null;}}
 function keepBackup(s){try{if(!s.touched.size){localStorage.removeItem(backupKey(s.preset.id));return;}
@@ -167,7 +171,32 @@ function keepBackup(s){try{if(!s.touched.size){localStorage.removeItem(backupKey
 function effective(s){
   const o={...defaultsFor(catalog,s.preset),...s.values};
   const valid=(v,d,lo,hi)=>Number.isFinite(Number(v))?clamp(Number(v),lo,hi):d;
-  o.menuLayout=o.menuLayout==='single'?'single':'spread';
+  // Existing room photographs, table controls and menu bindings are retained.
+   // Migrate saved spread presets for the one-page reader without writing
+   // anything until the owner actually saves.
+   const wasSpread=o.menuLayout==='spread';
+   o.menuLayout='single';
+   if(wasSpread){o.menuHeight=Math.max(Number(o.menuHeight)||34,65);o.tableHeight=Math.max(Number(o.tableHeight)||42,65);o.menuPosition=100;}
+   o.menuDescriptions=false;
+   o.menuNameSize=valid(o.menuNameSize,16,10,30);
+   o.menuPriceSize=valid(o.menuPriceSize,16,10,30);
+   o.menuPhotoSize=valid(o.menuPhotoSize,84,24,190);
+   o.menuItemsPerPage=Math.round(valid(o.menuItemsPerPage,4,1,8));
+   o.menuNameWeight=Math.round(valid(o.menuNameWeight,600,400,800)/100)*100;
+   o.menuPriceWeight=Math.round(valid(o.menuPriceWeight,600,400,800)/100)*100;
+   o.menuPhotoSlots=typeof o.menuPhotoSlots==='string'?o.menuPhotoSlots:'{}';
+   o.menuTextSlots=typeof o.menuTextSlots==='string'?o.menuTextSlots:'{}';
+   o.menuNameColor=/^#[0-9a-f]{6}$/i.test(o.menuNameColor)?o.menuNameColor:'#2a2018';
+   o.menuPriceColor=/^#[0-9a-f]{6}$/i.test(o.menuPriceColor)?o.menuPriceColor:'#784528';
+   o.menuPhotoLift=valid(o.menuPhotoLift,7,0,32);
+   o.menuShadowX=valid(o.menuShadowX,0,-40,40);
+   o.menuShadowY=valid(o.menuShadowY,3,-12,40);
+   o.menuShadowBlur=valid(o.menuShadowBlur,8,0,30);
+   o.menuShadowOpacity=valid(o.menuShadowOpacity,32,0,100);
+   o.menuShadowWidth=valid(o.menuShadowWidth,80,25,100);
+   o.menuRuneOpacity=valid(o.menuRuneOpacity,9,0,100);
+   o.menuRuneSpeed=valid(o.menuRuneSpeed,35,0,100);
+   o.menuRuneDirection=o.menuRuneDirection==='left'?'left':'right';
   o.tableHeight=valid(o.tableHeight,42,20,80);
   o.menuHeight=valid(o.menuHeight,34,22,86);
   o.menuPosition=valid(o.menuPosition,92,0,100);
@@ -178,7 +207,7 @@ function effective(s){
 }
 function applyBackup(s, remote) {
   const local=phone?null:readBackup(s.preset.id);
-  s.base={...remote};s.values={...remote};s.touched=new Set();
+  const localSaved=readLocalLayout(s.preset.id);s.base={...remote,...localSaved};s.values={...s.base};s.touched=new Set();
   if(local && Array.isArray(local.keys)){
     for(const k of local.keys.filter(k=>editable.includes(k))){
       s.base[k]=local.base?.[k];
@@ -192,13 +221,21 @@ function syncStatus(){
   if(!s)return;
   if(s.error){status(s.error,true);return;}
   if(s.saving){status('Saving…');return;}
-  status(s.touched.size?'Unsaved changes':s.ready?(s.snapshot?'Saved menu catalog':'Store settings loaded'):'Loading store…');
+  status(s.touched.size?'Unsaved changes':s.ready?(s.snapshot?'Saved menu catalog':Object.keys(readLocalLayout(s.preset.id)).length?'Private menu layout saved in this browser':'Store settings loaded'):'Loading store…');
 }
 async function save(){
   const s=selected;if(!s||s.saving||!s.ready||!s.touched.size)return;
   s.saving=true;s.error='';syncStatus();
-  const id=s.preset.id, keys=[...s.touched], values={...s.values},base={...s.base};
+  const id=s.preset.id, allKeys=[...s.touched],keys=allKeys.filter(k=>!privateLayoutKeys.has(k)),
+    localKeys=allKeys.filter(k=>privateLayoutKeys.has(k)),values={...s.values},base={...s.base};
   try{
+    let localSaved=readLocalLayout(id);
+    if(localKeys.length){
+      localSaved=saveLocalLayout(id,values,localKeys);
+      for(const k of localKeys){if(s.values[k]===values[k])s.touched.delete(k);if(values[k]===undefined)delete s.base[k];else s.base[k]=values[k];}
+      keepBackup(s);
+    }
+    if(!keys.length)return;
     let saved;
     for(let attempt=0;attempt<3;attempt++){
       const current=await loadDoc(id), remote=settingsIn(current?.data);
@@ -216,12 +253,16 @@ async function save(){
     if(!saved)throw Error('A newer edit reached Studio first. Your changes are still here; save again.');
     const remote=settingsIn(saved.data), pending={...s.values};
     for(const k of keys){if(pending[k]===values[k])s.touched.delete(k);}
-    s.base={...remote};s.values={...remote};for(const k of s.touched){if(pending[k]===undefined)delete s.values[k];else s.values[k]=pending[k];}
+    s.base={...remote,...localSaved};s.values={...s.base};for(const k of s.touched){if(pending[k]===undefined)delete s.values[k];else s.values[k]=pending[k];}
     keepBackup(s);
   }catch(err){s.error=err.message;}finally{s.saving=false;if(s===selected){renderOptions=effective(s);syncStatus();if(s.error)options();}}
 }
 function change(patch){
-  const s=selected;if(!s)return;
+   const s=selected;if(!s)return;
+   const layoutKeys=['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRuneSpeed','menuRuneDirection'];
+   if(s.values.menuLayout==='spread'&&Object.keys(patch).some(k=>layoutKeys.includes(k))){
+     patch={menuLayout:'single',menuDescriptions:false,menuHeight:renderOptions.menuHeight,tableHeight:renderOptions.tableHeight,menuPosition:renderOptions.menuPosition,...patch};
+   }
   for(const [key,value] of Object.entries(patch)){
     if(!editable.includes(key))continue;
     if(value===undefined)delete s.values[key];else s.values[key]=value;
@@ -253,7 +294,7 @@ function syncMenuOrigin(state){
   link.textContent='Classic menu-book tools';link.removeAttribute('target');
 }
 async function selectStore(preset){
-  const ticket=++revision;menuIndex=0;
+  const ticket=++revision;menuIndex=0;selectedPhotoKey="";
   const s=dataCache.get(preset.id)||existingRow(preset);dataCache.set(preset.id,s);selected=s;renderOptions=effective(s);
   $('#stores').value=preset.id;$('#restaurantName').textContent=preset.name;document.title=preset.name+' · Dining rooms';
   $('#phoneLink').href=(isBooth()?'houligans.html?':'dining-room-studio.html?')+new URLSearchParams({store:preset.id,view:'phone'});
@@ -262,12 +303,12 @@ async function selectStore(preset){
     if(link.dataset.id===preset.id)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
   }
   setStoreUrl(preset.id);if($('#dish').open)$('#dish').close();
-  options();preview();syncStatus();manageStoreWeather();
+  preview();options();syncStatus();manageStoreWeather();
   if(s.ready && s.catalogReady)return;
   if(!s.pending){
     function redraw(){
       if(selected!==s)return;
-      renderOptions=effective(s);syncMenuOrigin(s);syncStatus();options();preview();manageStoreWeather();
+      renderOptions=effective(s);syncMenuOrigin(s);syncStatus();preview();options();manageStoreWeather();
     }
     const cached=(async()=>{
       const snapshot=cachedMenu(preset.catalogStoreId||preset.id);
@@ -315,31 +356,147 @@ function group(host,title,list,value,handler,swatch){
   host.append(wrap);
 }
 function swatch(color1,color2,cls=''){const s=el('span','chip-swatch '+cls);s.style.background='linear-gradient(115deg,'+color1+' 0% 45%,'+color2+' 100%)';return s;}
+
+ let selectedPhotoKey='';
+ let visibleMenuPages=[];
+ const photoKey=row=>String(row.id||row.name+'|'+row.category);
+ function photoSlots(){
+   try{const data=JSON.parse(renderOptions.menuPhotoSlots||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?Object.assign(Object.create(null),data):Object.create(null);}catch{return Object.create(null);}
+ }
+ function photoSlot(row){
+   const override=photoSlots()[photoKey(row)]||{};
+   return {enabled:typeof override.enabled==='boolean'?override.enabled:!!productPhoto(row),
+     size:Number.isFinite(Number(override.size))?clamp(Number(override.size),24,190):renderOptions.menuPhotoSize,
+     side:override.side==='right'?'right':'left',dx:clamp(Number(override.dx)||0,-350,350),dy:clamp(Number(override.dy)||0,-700,700)};
+ }
+ function editPhotoSlot(row,patch){
+   const slots=photoSlots(),key=photoKey(row);
+   slots[key]={...(slots[key]||{}),...patch};
+   change({menuPhotoSlots:JSON.stringify(slots)});
+ }
+
+ function currentDish(){
+   const rows=(visibleMenuPages[menuIndex]?.blocks||[]).filter(b=>b.row).map(b=>b.row);
+   if(!rows.some(r=>photoKey(r)===selectedPhotoKey))selectedPhotoKey=rows.length?photoKey(rows[0]):'';
+   return rows.find(r=>photoKey(r)===selectedPhotoKey)||null;
+ }
+ function textSlots(){
+   try{const data=JSON.parse(renderOptions.menuTextSlots||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?Object.assign(Object.create(null),data):Object.create(null);}catch{return Object.create(null);}
+ }
+ function textSlot(row,kind){const v=textSlots()[photoKey(row)]?.[kind]||{};return {dx:clamp(Number(v.dx)||0,-350,350),dy:clamp(Number(v.dy)||0,-700,700)};}
+ function editTextSlot(row,kind,patch){const slots=textSlots(),key=photoKey(row),entry=slots[key]||{};slots[key]={...entry,[kind]:{...(entry[kind]||{}),...patch}};change({menuTextSlots:JSON.stringify(slots)});}
+ function colorField(label,key){
+   const input=el('input');input.type='color';input.value=renderOptions[key];input.setAttribute('aria-label',label);
+   on(input,'input',()=>{renderOptions[key]=input.value;for(const n of document.querySelectorAll('.reader-book'))applyMenuText(n);});
+   on(input,'change',()=>change({[key]:input.value}));return field(label,input);
+ }
+ function positionFields(host,row,kind){
+   if(!row)return;
+   const isImage=kind==='image',v=isImage?photoSlot(row):textSlot(row,kind);
+   for(const [axis,label,limit] of [['dx','Left / right',350],['dy','Up / down',700]]){
+     const line=el('div','slider-line'),input=el('input'),out=el('output','',Math.round(v[axis])+' px');
+     input.type='range';input.min=-limit;input.max=limit;input.step=1;input.value=v[axis];input.setAttribute('aria-label',kind+' '+label);
+     on(input,'input',()=>{out.textContent=input.value+' px';const n=document.querySelector('.sit-book-leaf [data-dish-part="'+kind+'"][data-dish-key="'+CSS.escape(photoKey(row))+'"]');if(n){n.style.setProperty(axis==='dx'?'--dish-dx':'--dish-dy',input.value+'px');}});
+     on(input,'change',()=>isImage?editPhotoSlot(row,{[axis]:+input.value}):editTextSlot(row,kind,{[axis]:+input.value}));
+     line.append(input,out);host.append(field(label,line));
+   }
+   const reset=el('button','reset','Reset '+kind+' position');on(reset,'click',()=>isImage?editPhotoSlot(row,{dx:0,dy:0}):editTextSlot(row,kind,{dx:0,dy:0}));host.append(reset);
+ }
+ let suppressDishUntil=0;
+ function movableDishPart(node,row,kind,slot){
+   node.dataset.dishKey=photoKey(row);node.dataset.dishPart=kind;
+   node.classList.add('movable-dish-part');
+   node.style.setProperty('--dish-dx',(slot.dx||0)+'px');node.style.setProperty('--dish-dy',(slot.dy||0)+'px');
+   if(phone)return;
+   node.classList.add('studio-draggable');
+   let drag=null;
+   on(node,'pointerdown',e=>{
+     if(e.button!==0)return;
+     e.stopPropagation();selectedPhotoKey=photoKey(row);
+     const paper=node.closest('.reader-paper'),bounds=paper?.getBoundingClientRect(),box=node.getBoundingClientRect();
+     const sx=bounds&&paper.clientWidth?bounds.width/paper.clientWidth:1,sy=bounds&&paper.clientHeight?bounds.height/paper.clientHeight:1;
+     drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:slot.dx||0,startY:slot.dy||0,sx:sx||1,sy:sy||1,bounds,box,moved:false,dx:slot.dx||0,dy:slot.dy||0};
+     try{node.setPointerCapture(e.pointerId);}catch{}
+     options();
+   });
+   on(node,'pointermove',e=>{
+     if(!drag||e.pointerId!==drag.id)return;e.stopPropagation();
+     const x=e.clientX-drag.x,y=e.clientY-drag.y;if(!drag.moved&&Math.abs(x)+Math.abs(y)<5)return;
+     drag.moved=true;e.preventDefault();
+     const b=drag.bounds,r=drag.box,dx=b?clamp(x,b.left-r.left,b.right-r.right):x,dy=b?clamp(y,b.top-r.top,b.bottom-r.bottom):y;
+     drag.dx=clamp(Math.round(drag.startX+dx/drag.sx),-350,350);drag.dy=clamp(Math.round(drag.startY+dy/drag.sy),-700,700);
+     node.style.setProperty('--dish-dx',drag.dx+'px');node.style.setProperty('--dish-dy',drag.dy+'px');
+   });
+   const finish=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;e.stopPropagation();if(d.moved){suppressDishUntil=Date.now()+500;const v={dx:d.dx,dy:d.dy};kind==='image'?editPhotoSlot(row,v):editTextSlot(row,kind,v);}};
+   on(node,'pointerup',finish);on(node,'pointercancel',()=>{if(drag){drag=null;preview();options();}});
+ }
+ function photoInspector(host){
+   host.append(el('h3','section-title','Image squares'),el('p','layout-note','Select a dish on the visible page. Drag the image anywhere on the page, or use its size and position sliders. Add or remove squares for the selected dish.'));
+   const current=visibleMenuPages[menuIndex],rows=(current?.blocks||[]).filter(b=>b.row).map(b=>b.row);
+   if(!rows.length){host.append(el('p','note','No dishes on this page.'));return;}
+   if(!rows.some(r=>photoKey(r)===selectedPhotoKey))selectedPhotoKey=photoKey(rows[0]);
+   const row=rows.find(r=>photoKey(r)===selectedPhotoKey),slot=photoSlot(row);
+   host.append(dropdown('Dish image square',rows.map(r=>({id:photoKey(r),label:r.name})),selectedPhotoKey,value=>{selectedPhotoKey=value;options();}));
+   const actions=el('div','layout-presets'),add=el('button','choice',slot.enabled?'Image square added':'+ Add image square'),remove=el('button','choice','Remove image square');
+   add.type=remove.type='button';add.disabled=slot.enabled;remove.disabled=!slot.enabled;
+   on(add,'click',()=>editPhotoSlot(row,{enabled:true}));on(remove,'click',()=>editPhotoSlot(row,{enabled:false}));actions.append(add,remove);host.append(actions);
+   if(slot.enabled){
+     const line=el('div','slider-line'),slider=el('input'),value=el('output','',Math.round(slot.size)+' px');
+     slider.type='range';slider.min=24;slider.max=190;slider.step=1;slider.value=slot.size;slider.setAttribute('aria-label','Selected image square size');
+     on(slider,'input',()=>{value.textContent=slider.value+' px';const slots=photoSlots();slots[photoKey(row)]={...(slots[photoKey(row)]||{}),enabled:true,size:+slider.value};renderOptions.menuPhotoSlots=JSON.stringify(slots);if(draftFrame)cancelAnimationFrame(draftFrame);draftFrame=requestAnimationFrame(()=>{draftFrame=0;preview();});});
+     on(slider,'change',()=>{if(draftFrame){cancelAnimationFrame(draftFrame);draftFrame=0;}editPhotoSlot(row,{enabled:true,size:+slider.value});});
+     line.append(slider,value);host.append(field('Selected image size',line),
+       dropdown('Image position',[{id:'left',label:'Left of name and price'},{id:'right',label:'Right of name and price'}],slot.side,side=>editPhotoSlot(row,{side})));
+   }
+   if(slot.enabled)positionFields(host,row,'image');
+   const reset=el('button','reset','Use default image square');on(reset,'click',()=>{const slots=photoSlots();delete slots[photoKey(row)];change({menuPhotoSlots:JSON.stringify(slots)});});host.append(reset);
+ }
 function options(){
   if(phone || !selected)return;
   const host=$('#options');host.replaceChildren();
   const scene=sceneFor(), o=renderOptions;
   if(tab==='layout'){
-    host.append(el('h3','section-title','Table & menu layout'),el('p','layout-note','Adjust the actual phone view. Table height, book size, vertical position, tilt and typography are independent. Changes are saved for this restaurant.'));
-    const presets=el('div','layout-presets');
-    const tabletop=el('button','choice','Reference tabletop spread');
-    tabletop.type='button';
-    on(tabletop,'click',()=>change({menuLayout:'spread',tableHeight:42,menuHeight:34,menuPosition:92,menuTextSize:11,menuDescriptions:false,menuScale:100,menuTilt:14,runes:false}));
-    const readable=el('button','choice','Readable single-page book');
-    readable.type='button';
-    on(readable,'click',()=>change({menuLayout:'single',tableHeight:68,menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:true,menuScale:100,menuTilt:8,runes:true}));
-    presets.append(tabletop,readable);host.append(presets);
-    host.append(
-      dropdown('Menu view',[{id:'spread',label:'Two-page open book'},{id:'single',label:'Single full-width page'}],o.menuLayout,menuLayout=>change({menuLayout})),
-      range('Table height',20,80,'tableHeight','%'),
-      range('Menu vertical position (up / down)',0,100,'menuPosition','%'),
-      range('Menu height',22,86,'menuHeight','%',{reflow:true}),
-      range('Menu width',55,105,'menuScale','%',{reflow:true}),
-      range('Menu forward tilt',-15,28,'menuTilt','°'),
-      range('Menu text size',8,20,'menuTextSize',' px',{reflow:true}),
-      toggle('Show meal descriptions','menuDescriptions'),
-      el('p','layout-note','Meal names are one point larger than the menu text. Table height moves the foreground independently. The room stays proportional; lowering the table beyond the photographed edge uses a natural camera crop. Use the arrow buttons or swipe the book to review other pages.')
-    );
+    host.append(el('h3','section-title','Table & menu layout'),el('p','layout-note','Adjust the actual phone view. Table height, book size, vertical position, tilt and typography are independent. Menu layout edits are saved privately in this browser for this restaurant. Existing room controls save as before.'));
+     const readable=el('button','choice','Readable single-page menu');
+     readable.type='button';
+     on(readable,'click',()=>change({menuLayout:'single',tableHeight:65,menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4}));
+     host.append(readable,
+       el('p','layout-note','One menu page at a time. Turn left or right. Tap a dish to view its larger photo and description.'),
+       range('Table height',20,80,'tableHeight','%'),
+       range('Menu vertical position (up / down)',0,100,'menuPosition','%'),
+       range('Menu height',22,86,'menuHeight','%',{reflow:true}),
+       range('Menu width',55,105,'menuScale','%',{reflow:true}),
+       range('Menu forward tilt',-15,28,'menuTilt','°'),
+       range('Dishes per page',1,8,'menuItemsPerPage','',{reflow:true}),
+       el('h3','section-title','Name controls'),
+       dropdown('Selected dish',(visibleMenuPages[menuIndex]?.blocks||[]).filter(b=>b.row).map(b=>({id:photoKey(b.row),label:b.row.name})),currentDish()?photoKey(currentDish()):'',value=>{selectedPhotoKey=value;options();}),
+       range('Dish name size',10,30,'menuNameSize',' px',{reflow:true}),
+       range('Dish name weight',400,800,'menuNameWeight','',{reflow:true,step:100}),colorField('Name color','menuNameColor')
+     );
+     positionFields(host,currentDish(),'name');
+     host.append(el('h3','section-title','Price controls'),
+       range('Price size',10,30,'menuPriceSize',' px',{reflow:true}),
+       range('Price weight',400,800,'menuPriceWeight','',{reflow:true,step:100}),colorField('Price color','menuPriceColor')
+     );
+     positionFields(host,currentDish(),'price');
+     host.append(el('h3','section-title','Default photo size'),
+       range('Image square size',24,190,'menuPhotoSize',' px',{reflow:true})
+     );
+     photoInspector(host);
+     host.append(el('h3','section-title','Floating dishes · all images'),el('p','layout-note','One set of controls moves the height and shadow for every dish together. Individual image position and size are independent.'),
+       range('Dish height above paper',0,32,'menuPhotoLift',' px',{reflow:true}),
+       range('Shadow left / right',-40,40,'menuShadowX',' px',{reflow:true}),
+       range('Shadow up / down',-12,40,'menuShadowY',' px',{reflow:true}),
+       range('Shadow blur',0,30,'menuShadowBlur',' px',{reflow:true}),
+       range('Shadow opacity',0,100,'menuShadowOpacity','%',{reflow:true}),
+       range('Shadow width',25,100,'menuShadowWidth','%',{reflow:true}));
+     const all=el('button','choice','Apply height and shadow to all dishes');all.type='button';
+     on(all,'click',()=>change(Object.fromEntries(['menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth'].map(k=>[k,renderOptions[k]]))));host.append(all);
+     host.append(el('h3','section-title','Rolling Norse background'),
+       toggle('Show Norse artwork','runes'),
+       range('Norse opacity',0,100,'menuRuneOpacity','%',{reflow:true}),
+       range('Rolling speed',0,100,'menuRuneSpeed','%',{reflow:true}),
+       dropdown('Rolling direction',[{id:'right',label:'Left to right'},{id:'left',label:'Right to left'}],o.menuRuneDirection,menuRuneDirection=>change({menuRuneDirection})));
   }else if(tab==='scene'){
     const views=catalog.views.filter(v=>Object.hasOwn(scene.views||{},v.id)||v.id===scene.view);
     host.append(el('h3','section-title',scene.label));
@@ -347,7 +504,7 @@ function options(){
     if(scene.quietImage && scene.activeView===scene.view)host.append(toggle('Diners and staff','diningGuests'));
   }else if(tab==='menu'){
     group(host,'Menu case and binding',catalog.menus,o.menu,id=>change({menu:id}),m=>swatch(m.cover||m.accent,m.accent,'mini-page'));
-    host.append(toggle('Floating Norse artwork','runes'),el('p','layout-note','Book dimensions, tilt and text size are under Layout.'));
+    host.append(toggle('Rolling Norse artwork','runes'),range('Norse opacity',0,100,'menuRuneOpacity','%',{reflow:true}),range('Rolling speed',0,100,'menuRuneSpeed','%',{reflow:true}),el('p','layout-note','Book dimensions, tilt, names, prices, image squares and shadow controls are under Layout.'));
   }else if(tab==='table'){
     host.append(dropdown('Table material',catalog.tables,o.table,id=>{const t=idIn(catalog.tables,id);change({table:id,finish:t.finishes[0].id});}));
     const family=idIn(catalog.tables,o.table);group(host,family.label+' finishes',family.finishes,o.finish,id=>change({finish:id}),f=>swatch(f.color,f.accent||f.color));
@@ -365,7 +522,7 @@ function options(){
     updateWeatherStatus();
   }
   const reset=el('button','reset','Restore this store’s '+({layout:'menu layout',scene:'room',menu:'menu style',table:'table',weather:'weather and sky'}[tab]));
-  const keys={layout:['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuTextSize','menuDescriptions'],scene:['scene','view','diningGuests'],menu:['menu','runes'],table:['table','finish'],weather:['weather','fog','intensity','wind','windSpeed','skyPosition','skyStreams','skyMessage','motion','skyTone','storeWeather','weatherTown']}[tab];on(reset,'click',()=>change(Object.fromEntries(keys.map(k=>[k,undefined]))));host.append(reset);
+  const keys={layout:['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRuneSpeed','menuRuneDirection'],scene:['scene','view','diningGuests'],menu:['menu','runes','menuRuneOpacity','menuRuneSpeed','menuRuneDirection'],table:['table','finish'],weather:['weather','fog','intensity','wind','windSpeed','skyPosition','skyStreams','skyMessage','motion','skyTone','storeWeather','weatherTown']}[tab];on(reset,'click',()=>change(Object.fromEntries(keys.map(k=>[k,undefined]))));host.append(reset);
   if(selected.error || selected.menuError){
     const retry=el('button','reset',selected.ready?'Reload saved settings':'Retry loading');
     on(retry,'click',async()=>{const s=selected;if(s.ready && s.touched.size && !confirm('Replace unsaved room edits for this restaurant with the saved settings?'))return;
@@ -392,34 +549,50 @@ function readerGeometry(w,h){
   return {width,height,top,roomH:h*readerFraction()};
 }
 function applyMenuText(node){
-  const body=clamp(Number(renderOptions.menuTextSize),8,20);
-  node.style.setProperty('--reader-text',body+'px');
-  node.style.setProperty('--reader-name',(body+1)+'px');
-  node.style.setProperty('--reader-heading',Math.max(10,body)+'px');
-  node.style.setProperty('--reader-photo',Math.max(25,body*3.1)+'px');
-}
-
-function readerRow(item,measure=false,spread=false){
-  const b=el('button','reader-item reference-item-words'+(spread?' spread-reader-item':''));b.type='button';
-  if(!measure)b.setAttribute('aria-label',item.name+' '+price(item.price));
-  const source=productPhoto(item);
-  if(source){
-    const im=el(measure?'span':'img','reader-food-photo');
-    if(!measure){im.loading='lazy';im.alt='';im.src=source;on(im,'error',()=>im.style.visibility='hidden');}
-    b.append(im);
-  }
-  const words=el('div','reader-words'),heading=el('div','reader-name-line'),cost=price(item.price);
-  heading.append(el('strong','',item.name));if(cost)heading.append(el('b','',cost.replace(/^\$/, '')));
-  words.append(heading);if(renderOptions.menuDescriptions&&item.description)words.append(el('p','reader-description',item.description));b.append(words);
-  if(!measure)on(b,'click',()=>dishDetail(item));return b;
-}
+   const body=clamp(Number(renderOptions.menuTextSize),8,20);
+   node.style.setProperty('--reader-text',body+'px');
+   node.style.setProperty('--reader-name',renderOptions.menuNameSize+'px');
+   node.style.setProperty('--reader-price',renderOptions.menuPriceSize+'px');
+   node.style.setProperty('--reader-name-weight',String(renderOptions.menuNameWeight));
+   node.style.setProperty('--reader-price-weight',String(renderOptions.menuPriceWeight));
+   node.style.setProperty('--reader-name-color',renderOptions.menuNameColor);
+   node.style.setProperty('--reader-price-color',renderOptions.menuPriceColor);
+   node.style.setProperty('--reader-heading',Math.max(10,body)+'px');
+   node.style.setProperty('--reader-photo',renderOptions.menuPhotoSize+'px');
+   node.style.setProperty('--dish-lift',renderOptions.menuPhotoLift+'px');
+   node.style.setProperty('--shadow-x',renderOptions.menuShadowX+'px');
+   node.style.setProperty('--shadow-y',renderOptions.menuShadowY+'px');
+   node.style.setProperty('--shadow-blur',renderOptions.menuShadowBlur+'px');
+   node.style.setProperty('--shadow-opacity',renderOptions.menuShadowOpacity/100);
+   node.style.setProperty('--shadow-width',renderOptions.menuShadowWidth+'%');
+   node.style.setProperty('--rune-opacity',renderOptions.menuRuneOpacity/100);
+   node.style.setProperty('--rune-duration',Math.max(6,105-renderOptions.menuRuneSpeed)+'s');
+   node.style.setProperty('--rune-play',renderOptions.menuRuneSpeed===0?'paused':'running');
+   node.style.setProperty('--rune-direction',renderOptions.menuRuneDirection==='left'?'reverse':'normal');
+ }
+ function readerRow(item,measure=false,spread=false){
+   const b=el('button','reader-item reference-item-words single-photo-row');b.type='button';
+   if(!measure)b.setAttribute('aria-label',item.name+' '+price(item.price));
+   const source=productPhoto(item),slot=photoSlot(item);
+   if(slot.enabled&&(source||!phone)){
+     const square=el('span','reader-image-square floating-photo'+(!source?' missing-image-square':''));
+     square.style.setProperty('--dish-square',slot.size+'px');
+     if(source){const im=el(measure?'span':'img','reader-food-photo');if(!measure){im.loading='lazy';im.alt=item.name;im.src=source;on(im,'error',()=>im.style.visibility='hidden');}square.append(im);}
+     else if(!measure)square.append(el('span','image-square-caption','Image square'));
+     if(!measure)movableDishPart(square,item,'image',slot);b.append(square);b.dataset.photoSide=slot.side;
+   }
+   const words=el('div','reader-words'),heading=el('div','reader-name-line'),cost=price(item.price);
+   const title=el('strong','',item.name);heading.append(title);if(!measure)movableDishPart(title,item,'name',textSlot(item,'name'));if(cost){const value=el('b','',cost);heading.append(value);if(!measure)movableDishPart(value,item,'price',textSlot(item,'price'));}
+   words.append(heading);b.append(words);
+   if(!measure)on(b,'click',()=>{if(Date.now()>suppressDishUntil)dishDetail(item);});return b;
+ }
 function focusPages(rows,w,h){
   const groups=new Map();
   for(const row of rows){const name=row.category||'Menu';if(!groups.has(name))groups.set(name,[]);groups.get(name).push(row);}
-  const spread=renderOptions.menuLayout==='spread',geometry=readerGeometry(w,h);
+  const spread=false,geometry=readerGeometry(w,h);
   const measure=el('div','reader-measure');applyMenuText(measure);
   document.body.append(measure);
-  const leaves=[];let blocks=[],used=0,first='';
+  const leaves=[];let blocks=[],used=0,first='',dishCount=0;
   function dimensions(){
     const right=leaves.length%2===0;
     const cover=right?[.075,.075,.856,.961]:[.226,.077,.958,.945],paper=right?[.089,.093,.824,.920]:[.252,.093,.939,.920];
@@ -436,17 +609,17 @@ function focusPages(rows,w,h){
   }
   const rowH=row=>measureBlock(readerRow(row,true,spread));
   const headH=name=>measureBlock(el('h3',spread?'spread-reader-section':'reader-section',name));
-  const flush=()=>{if(blocks.length)leaves.push({name:first,blocks,labels:blocks.filter(b=>b.header).map(b=>b.header)});blocks=[];used=0;first='';};
+  const flush=()=>{if(blocks.length)leaves.push({name:first,blocks,labels:blocks.filter(b=>b.header).map(b=>b.header)});blocks=[];used=0;first='';dishCount=0;};
   try{
     let height=dimensions();
     for(const [name,items] of groups){
-      if(used&&used+headH(name)+rowH(items[0])>height){flush();height=dimensions();}
+      if(used&&dishCount>=renderOptions.menuItemsPerPage){flush();height=dimensions();}
       if(!first)first=name;blocks.push({header:name});used+=headH(name);
       let firstRow=true;
       for(const row of items){
         let rh=rowH(row);
-        if(!firstRow&&used+rh>height){flush();height=dimensions();first=name;const cont=name+' (cont.)';blocks.push({header:cont});used+=headH(cont);rh=rowH(row);}
-        blocks.push({row});used+=rh;firstRow=false;
+        if(!firstRow&&dishCount>=renderOptions.menuItemsPerPage){flush();height=dimensions();first=name;const cont=name+' (cont.)';blocks.push({header:cont});used+=headH(cont);rh=rowH(row);}
+        blocks.push({row});used+=rh;dishCount++;firstRow=false;
       }
     }
     flush();
@@ -482,7 +655,7 @@ function singlePaperFor(page,idx){
   paper.style.top=(paperCrop[1]-t)/(b-t)*100+'%';paper.style.bottom=(b-paperCrop[3])/(b-t)*100+'%';
   if(o.runes){
     const art=['ancient-norse-valknut','ancient-viking-runestone','ancient-viking-carving','ancient-runic-circle'];
-    const rune=el('span','reader-rune');rune.style.backgroundImage='url("'+SB.url+'/storage/v1/object/public/Vahalla%20bg/'+art[(hash(selected.preset.id)+idx)%4]+'-stockcake.jpg")';paper.append(rune);
+    const rune=el('span','reader-rune reader-rune-rolling');rune.style.backgroundImage='url("'+SB.url+'/storage/v1/object/public/Vahalla%20bg/'+art[(hash(selected.preset.id)+idx)%4]+'-stockcake.jpg")';paper.append(rune);
   }
   const content=el('div','reader-paper-scroll');
   if(selected.preset.logoUrl){
@@ -524,7 +697,7 @@ function spreadPaperFor(page,idx){
   }
   return book;
 }
-function paperFor(page,idx){return renderOptions.menuLayout==='spread'?spreadPaperFor(page,idx):singlePaperFor(page,idx);}
+function paperFor(page,idx){return singlePaperFor(page,idx);}
 function observedWeather(properties,now=Date.now()){
   const observed=Date.parse(properties?.timestamp);
   if(!Number.isFinite(observed)||observed>now+600000||now-observed>3*3600000)return null;
@@ -842,12 +1015,12 @@ function preview(){
   if(!selected||!catalog)return;
   if(weatherStop){weatherStop();weatherStop=null;}if(resize){resize.disconnect();resize=null;}
   const body=$('#reader'),bar=$('#bar');body.replaceChildren();bar.replaceChildren();
-  const pages=focusPages(selected.rows,body.clientWidth||390,body.clientHeight||650);
+  const pages=focusPages(selected.rows,body.clientWidth||390,body.clientHeight||650);visibleMenuPages=pages;
   menuIndex=clamp(menuIndex,0,pages.length-1);
-  G.SitDownBook.mount({body,root:bar,pages,current:menuIndex,tilt:0,memoryKey:'dining:'+selected.preset.id,makePage:i=>paperFor(pages[i],i,i===0),onPage:i=>{menuIndex=i;preview();}});
+  G.SitDownBook.mount({body,root:bar,pages,current:menuIndex,tilt:0,memoryKey:'dining:'+selected.preset.id,makePage:i=>paperFor(pages[i],i,i===0),onPage:i=>{menuIndex=i;selectedPhotoKey='';preview();options();}});
   const pick=el('select','section-picker');pick.setAttribute('aria-label','Menu sections');const seen=new Set(),placeholder=el('option','','Sections');placeholder.value='';placeholder.selected=true;placeholder.disabled=true;pick.append(placeholder);
   pages.forEach((p,i)=>{for(const section of p.sectionLinks||p.labels||[p.name]){if(!section||seen.has(section))continue;seen.add(section);const opt=el('option','',section);opt.value=String(i);pick.append(opt);}});
-  on(pick,'change',()=>{menuIndex=Number(pick.value);preview();});bar.firstElementChild.prepend(pick);
+  on(pick,'change',()=>{menuIndex=Number(pick.value);selectedPhotoKey='';preview();options();});bar.firstElementChild.prepend(pick);
   const plane=body.querySelector('.sit-book-plane'),scene=sceneFor(),src=photoPath(renderOptions.diningGuests===false && scene.activeView===scene.view && scene.quietImage?scene.quietImage:selectedArtwork(selected.preset,scene));
   const photo=el('img','room-photo');photo.alt=scene.label+', seen from your table';photo.draggable=false;
   if(src)photo.src=src;
