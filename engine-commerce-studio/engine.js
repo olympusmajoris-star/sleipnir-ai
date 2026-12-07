@@ -43,7 +43,7 @@ try{
 }catch(error){console.error(error);$('sceneStatus').textContent='3D unavailable';$('fail').hidden=false;for(const id of ['explode','freeze','separation','reassemble','flick','hideSelected','isolate','restore','reset','rotateX','rotateY','rotateZ','showTags','showReference'])$(id).disabled=true;}
 function build3D(T){
  const host=$('canvasHost'),view=$('scene'),tags=$('tags');
- const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
+ let renderer;try{renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});}catch(e){renderer=makeSoftwareRenderer(T);}
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.8));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.45;host.append(renderer.domElement);
  const camera=new T.PerspectiveCamera(37,1,.1,100);camera.position.set(8,5.6,8.5);camera.lookAt(0,0,0);
  const world=new T.Scene(),root=new T.Group();world.add(root);
@@ -66,13 +66,13 @@ function build3D(T){
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
  function mesh(parent,g,m,x=0,y=0,z=0,rx=0,ry=0,rz=0){const o=new T.Mesh(g,m.clone());o.userData.baseColor=o.material.color.clone();o.position.set(x,y,z);o.rotation.set(rx,ry,rz);parent.add(o);return o;}
  const box=(p,x,y,z,w,h,d,m)=>mesh(p,new T.BoxGeometry(w,h,d),m,x,y,z);
- const cyl=(p,x,y,z,r,h,m,rx=0,rz=0,r2=r,seg=32)=>mesh(p,new T.CylinderGeometry(r,r2,h,seg),m,x,y,z,rx,0,rz);
- const tor=(p,x,y,z,r,t,m,rx=0,ry=0)=>mesh(p,new T.TorusGeometry(r,t,10,56),m,x,y,z,rx,ry);
- function pipe(p,pts,r,m){const curve=new T.CatmullRomCurve3(pts.map(a=>V(...a)));return mesh(p,new T.TubeGeometry(curve,40,r,12,false),m);}
+ const cyl=(p,x,y,z,r,h,m,rx=0,rz=0,r2=r,seg=32)=>mesh(p,new T.CylinderGeometry(r,r2,h,renderer.isSoftware?Math.min(seg,16):seg),m,x,y,z,rx,0,rz);
+ const tor=(p,x,y,z,r,t,m,rx=0,ry=0)=>mesh(p,new T.TorusGeometry(r,t,renderer.isSoftware?5:10,renderer.isSoftware?24:56),m,x,y,z,rx,ry);
+ function pipe(p,pts,r,m){const curve=new T.CatmullRomCurve3(pts.map(a=>V(...a)));return mesh(p,new T.TubeGeometry(curve,renderer.isSoftware?18:40,r,renderer.isSoftware?7:12,false),m);}
  function bolt(p,x,y,z,s=.08){cyl(p,x,y,z,s,.06,materials.steel,0,0,s,6);cyl(p,x,y-.045,z,s*.56,.08,materials.machined);}
  function plate(p,w,d,h,holes,mat){const sh=new T.Shape(),r=.12;sh.moveTo(-w/2+r,-d/2);sh.lineTo(w/2-r,-d/2);sh.quadraticCurveTo(w/2,-d/2,w/2,-d/2+r);sh.lineTo(w/2,d/2-r);sh.quadraticCurveTo(w/2,d/2,w/2-r,d/2);sh.lineTo(-w/2+r,d/2);sh.quadraticCurveTo(-w/2,d/2,-w/2,d/2-r);sh.lineTo(-w/2,-d/2+r);sh.quadraticCurveTo(-w/2,-d/2,-w/2+r,-d/2);
   for(const [x,z,radius] of holes){const h=new T.Path();h.absarc(x,-z,radius,0,Math.PI*2,true);sh.holes.push(h);}
-  const geo=new T.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false,curveSegments:30});return mesh(p,geo,mat,0,-h/2,0,-Math.PI/2);}
+  const geo=new T.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false,curveSegments:renderer.isSoftware?12:30});return mesh(p,geo,mat,0,-h/2,0,-Math.PI/2);}
  const bore=[-1.35,-.45,.45,1.35],holes=bore.map(x=>[x,0,.36]);
  function add(name,key,sys,pos,dir,build){const g=new T.Group();g.position.set(...pos);root.add(g);const item={name,key,sys,group:g,base:V(...pos),direction:V(...dir),hidden:false,offset:V(),tag:null};g.userData.part=item;build(g);g.traverse(o=>{if(o.isMesh){o.userData.part=item;nodes.push(o);}});parts.push(item);if(key){byKey.set(key,item);const b=E('button','part-tag');b.type='button';b.append(E('span','',names[key]||name),E('strong','',priceOf(key)));b.onclick=()=>{focusPart(key);openPart(key);};tags.append(b);item.tag=b;}return item;}
  // Cylinder block: open bores, machined deck, cast ribs and bolt points.
@@ -130,8 +130,43 @@ function build3D(T){
  $('flick').onclick=()=>{flickMode=!flickMode;$('flick').setAttribute('aria-pressed',String(flickMode));$('flick').textContent=flickMode?'Swipe mode ON':'Swipe parts away';};
  for(const [id,axis] of [['rotateX',V(1,0,0)],['rotateY',V(0,1,0)],['rotateZ',V(0,0,1)]])$(id).onclick=()=>root.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,Math.PI/8));
  stopMotion=()=>{playing=false;target=sep;};focusPart=key=>{selection=byKey.get(key)||null;if(selection){selection.hidden=false;if($('system').value!=='all'&&$('system').value!==selection.sys){$('system').value=selection.sys;renderList();}}};
- let last=performance.now(),raf=0;
+ let last=performance.now(),raf=0,lastRender=0,renderKey='';
  function paintTags(){const w=host.clientWidth,h=host.clientHeight,sys=$('system').value,shown=[];for(const p of parts){if(!p.tag)continue;const b=p.tag;const visible=$('showTags').checked&&p.group.visible&&p===selection&&(!catalogConnected||(catalog[p.key]||[]).length>0);if(!visible){b.hidden=true;continue;}const v=p.group.getWorldPosition(V());v.project(camera);let x=(v.x*.5+.5)*w,y=(-v.y*.5+.5)*h-24;if(v.z>1||v.z<-1){b.hidden=true;continue;}y=Math.max(25,Math.min(h-52,y));const bw=Math.min(w<500?110:145,w*.37);x=Math.max(bw/2+3,Math.min(w-bw/2-3,x));if(shown.some(q=>Math.abs(q.x-x)<bw*.8&&Math.abs(q.y-y)<44)){b.hidden=true;continue;}b.hidden=false;b.style.left=x+'px';b.style.top=y+'px';const price=priceOf(p.key);if(b.lastElementChild.textContent!==price)b.lastElementChild.textContent=price;shown.push({x,y});}}
- function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing){const delta=target-sep;sep+=Math.sign(delta)*Math.min(Math.abs(delta),dt*.37);if(Math.abs(target-sep)<.001){sep=target;playing=false;}}$('separation').value=Math.round(sep*100);$('separationValue').textContent=Math.round(sep*100)+'%';$('sceneStatus').textContent=(flickMode?'Swipe mode · drag a part to hide it':playing?'Assembly moving':sep>0?'Frozen exploded assembly':'Assembled engine')+' · '+parts.filter(p=>!p.hidden).length+' components'+(selection?' · '+selection.name:'');$('hideSelected').disabled=!selection;$('isolate').disabled=!selection;updateCamera();updateParts();renderer.render(world,camera);paintTags();raf=requestAnimationFrame(frame);}
+ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing){const delta=target-sep;sep+=Math.sign(delta)*Math.min(Math.abs(delta),dt*.37);if(Math.abs(target-sep)<.001){sep=target;playing=false;}}$('separation').value=Math.round(sep*100);$('separationValue').textContent=Math.round(sep*100)+'%';$('sceneStatus').textContent=(flickMode?'Swipe mode · drag a part to hide it':playing?'Assembly moving':sep>0?'Frozen exploded assembly':'Assembled engine')+' · '+parts.filter(p=>!p.hidden).length+' components'+(selection?' · '+selection.name:'');$('hideSelected').disabled=!selection;$('isolate').disabled=!selection;updateCamera();updateParts();const key=[sep.toFixed(3),root.quaternion.toArray().map(v=>v.toFixed(4)).join(','),zoom.toFixed(3),$('system').value,$('showReference').checked,$('tintEnabled').checked,$('tintColor').value,$('tintIntensity').value,selection?.name,isolated,parts.map(p=>p.hidden?1:0).join(''),host.clientWidth,host.clientHeight].join('|');if(!renderer.isSoftware||key!==renderKey&&now-lastRender>35){renderer.render(world,camera);renderKey=key;lastRender=now;}paintTags();raf=requestAnimationFrame(frame);}
  geometryReady=true;raf=requestAnimationFrame(frame);window.addEventListener('pagehide',()=>{cancelAnimationFrame(raf);resizeObserver.disconnect();renderer.dispose();},{once:true});
+}
+
+// Software fallback uses the exact same indexed 3D meshes, world matrices, camera and raycasting.
+// It is not a sprite simulation: each triangle is transformed, depth-sorted and shaded on the CPU.
+function makeSoftwareRenderer(T){
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:true});
+ if(!ctx)throw Error('Canvas rendering unavailable');
+ let w=1,h=1,dpr=1;
+ const modelView=new T.Matrix4(),proj=new T.Matrix4(),pv=new T.Vector3(),normal=new T.Vector3();
+ const va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3(),edge1=new T.Vector3(),edge2=new T.Vector3(),light=new T.Vector3(.35,.65,1).normalize();
+ const convert=x=>Math.round(255*Math.max(0,Math.min(1,x<=.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-.055)));
+ function render(scene,camera){
+  scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  const faces=[];
+  scene.traverseVisible(m=>{
+   if(!m.isMesh||!m.geometry?.attributes?.position)return;
+   const geo=m.geometry,pos=geo.attributes.position,ix=geo.index,mat=m.material;if(!mat||Array.isArray(mat)||mat.opacity===0)return;
+   modelView.multiplyMatrices(camera.matrixWorldInverse,m.matrixWorld);proj.multiplyMatrices(camera.projectionMatrix,modelView);
+   const xyz=new Float32Array(pos.count*3),scr=new Float32Array(pos.count*2);
+   for(let i=0;i<pos.count;i++){va.fromBufferAttribute(pos,i);vb.copy(va).applyMatrix4(modelView);pv.copy(va).applyMatrix4(proj);xyz[i*3]=vb.x;xyz[i*3+1]=vb.y;xyz[i*3+2]=vb.z;scr[i*2]=(pv.x*.5+.5)*w;scr[i*2+1]=(-pv.y*.5+.5)*h;}
+   const n=ix?ix.count:pos.count,c=mat.color||new T.Color(0x9ba2a8),alpha=mat.opacity??1;
+   for(let i=0;i+2<n;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,d=ix?ix.getX(i+2):i+2;
+    va.fromArray(xyz,a*3);vb.fromArray(xyz,b*3);vc.fromArray(xyz,d*3);if(va.z>-.1||vb.z>-.1||vc.z>-.1)continue;
+    normal.crossVectors(edge1.subVectors(vb,va),edge2.subVectors(vc,va));if(normal.z<=0&&mat.side!==T.DoubleSide)continue;normal.normalize();if(normal.z<0)normal.negate();
+    const dot=Math.max(0,normal.dot(light)),shade=.38+.86*dot,shine=(mat.metalness||0)*Math.pow(Math.max(0,normal.z),10)*.21;
+    const color='rgb('+convert(c.r*shade+shine)+','+convert(c.g*shade+shine)+','+convert(c.b*shade+shine)+')';
+    faces.push([ (va.z+vb.z+vc.z)/3,scr[a*2],scr[a*2+1],scr[b*2],scr[b*2+1],scr[d*2],scr[d*2+1],color,alpha]);
+   }
+  });
+  faces.sort((a,b)=>a[0]-b[0]);
+  let old='',oldAlpha=-1;for(const f of faces){if(old!==f[7]){ctx.fillStyle=f[7];ctx.strokeStyle=f[7];old=f[7];}if(oldAlpha!==f[8]){ctx.globalAlpha=f[8];oldAlpha=f[8];}ctx.beginPath();ctx.moveTo(f[1],f[2]);ctx.lineTo(f[3],f[4]);ctx.lineTo(f[5],f[6]);ctx.closePath();ctx.fill();if(f[8]>.99){ctx.lineWidth=.35;ctx.stroke();}}
+  ctx.globalAlpha=1;
+ }
+ return{isSoftware:true,domElement:canvas,setPixelRatio(v){dpr=Math.min(v,1.5);},setSize(width,height){w=width;h=height;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+'px';canvas.style.height=h+'px';},render,dispose(){canvas.remove();}};
 }
