@@ -5,8 +5,8 @@ const PAGE = 'native-page:sit_down';
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi,n));
 const states = ['Clear sky','Passing clouds','Overcast','Drizzle','Steady rain','Thunderstorm','Snow flurries','Steady snowfall','Sleet','Patchy fog'];
 const weatherIds = ['clear','clouds','overcast','drizzle','rain','storm','flurries','snow','sleet','fog'];
-const editable = ['scene','view','menu','table','finish','weather','intensity','wind','windSpeed','fog','skyMessage','skyStreams','motion','menuScale','menuTilt','skyPosition','skyTone','storeWeather','weatherTown','diningGuests','runes','menuLayout','tableHeight','menuHeight','menuPosition','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRuneSpeed','menuRuneDirection'];
-const privateLayoutKeys=new Set(['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','runes','menuRuneOpacity','menuRuneSpeed','menuRuneDirection']);
+const editable = ['scene','view','menu','table','finish','weather','intensity','wind','windSpeed','fog','skyMessage','skyStreams','motion','menuScale','menuTilt','skyPosition','skyTone','storeWeather','weatherTown','diningGuests','runes','menuLayout','tableHeight','menuHeight','menuPosition','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos'];
+const privateLayoutKeys=new Set(['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','runes','menuRuneOpacity','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos']);
 const hash = text => Array.from(String(text)).reduce((n,c)=>Math.imul(n ^ c.charCodeAt(0),16777619) >>> 0,2166136261);
 function settingsIn(doc) { return doc?.edits?.[PAGE]?.diningRoom || {}; }
 function mergeSettings(doc, store, current, touched) {
@@ -28,7 +28,7 @@ function defaultsFor(catalog, preset) {
   const wx=weatherIds.includes(preset.weather)?preset.weather:'clear';
   return {scene:first.id,view:preset.view||first.view,menu:preset.menu||catalog.menus[0].id,table:family.id,finish:preset.finish||first.finish||family.finishes[0].id,
     weather:wx,intensity:55,wind:-10,windSpeed:30,fog:preset.fog===true,skyMessage:false,skyStreams:false,
-    skyTone:'original',storeWeather:false,weatherTown:'',diningGuests:true,motion:true,menuLayout:'single',tableHeight:42,menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4,menuPhotoSlots:'{}',menuTextSlots:'{}',menuNameWeight:600,menuPriceWeight:600,menuNameColor:'#2a2018',menuPriceColor:'#784528',menuPhotoLift:7,menuShadowX:0,menuShadowY:3,menuShadowBlur:8,menuShadowOpacity:32,menuShadowWidth:80,menuRuneOpacity:9,menuRuneSpeed:35,menuRuneDirection:'right',skyPosition:24,runes:false};
+    skyTone:'original',storeWeather:false,weatherTown:'',diningGuests:true,motion:true,menuLayout:'single',tableHeight:42,menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4,menuPhotoSlots:'{}',menuTextSlots:'{}',menuNameWeight:600,menuPriceWeight:600,menuNameColor:'#2a2018',menuPriceColor:'#784528',menuPhotoLift:7,menuShadowX:0,menuShadowY:3,menuShadowBlur:8,menuShadowOpacity:32,menuShadowWidth:80,menuRuneOpacity:9,menuRuneSpeed:35,menuRuneDirection:'right',menuShowOriginalPhotos:false,skyPosition:24,runes:false};
 }
 function spreadPages(rows) {
   const sections=new Map();
@@ -106,6 +106,18 @@ function productPhoto(row){
   if(!source)return '';
   try{const url=new URL(source,SB.url+'/storage/v1/object/public/menu-images/');return url.protocol==='https:'?url.href:'';}catch{return '';}
 }
+// Menu-only transparent cutouts. Original catalog photographs remain in
+// dishDetail. Only exact SKU IDs with completed cutouts are mapped.
+const menuCutoutIds=new Set([
+  '31cb905f-098f-4163-9b13-34b61c8c5caa',
+  'a65cb1d0-df0b-4e73-89d4-e4c3976d896b',
+  '54c4653e-3719-4dd1-806b-c5b4594b9a6a',
+  'c6deb82a-25d7-4245-b2ab-0da20dc10d04'
+]);
+function menuCutoutPhoto(row){
+  return menuCutoutIds.has(String(row.id))?SB.url+'/storage/v1/object/public/menu-images/restaurant-menu-cutouts/'+row.id+'.webp':'';
+}
+function menuArtwork(row){return menuCutoutPhoto(row)||(renderOptions.menuShowOriginalPhotos?productPhoto(row):'');}
 async function api(path, opt={}){
   const response=await fetch(SB.url+'/rest/v1/'+path,{signal:AbortSignal.timeout(14000),...opt,headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json',...opt.headers}});
   if(!response.ok){const error=new Error('Studio data request failed ('+response.status+').');error.status=response.status;throw error;}
@@ -197,6 +209,7 @@ function effective(s){
    o.menuRuneOpacity=valid(o.menuRuneOpacity,9,0,100);
    o.menuRuneSpeed=valid(o.menuRuneSpeed,35,0,100);
    o.menuRuneDirection=o.menuRuneDirection==='left'?'left':'right';
+   o.menuShowOriginalPhotos=o.menuShowOriginalPhotos===true;
   o.tableHeight=valid(o.tableHeight,42,20,80);
   o.menuHeight=valid(o.menuHeight,34,22,86);
   o.menuPosition=valid(o.menuPosition,92,0,100);
@@ -259,7 +272,7 @@ async function save(){
 }
 function change(patch){
    const s=selected;if(!s)return;
-   const layoutKeys=['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRuneSpeed','menuRuneDirection'];
+   const layoutKeys=['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos'];
    if(s.values.menuLayout==='spread'&&Object.keys(patch).some(k=>layoutKeys.includes(k))){
      patch={menuLayout:'single',menuDescriptions:false,menuHeight:renderOptions.menuHeight,menuPosition:renderOptions.menuPosition,...patch};
    }
@@ -365,7 +378,7 @@ function swatch(color1,color2,cls=''){const s=el('span','chip-swatch '+cls);s.st
  }
  function photoSlot(row){
    const override=photoSlots()[photoKey(row)]||{};
-   return {enabled:typeof override.enabled==='boolean'?override.enabled:!!productPhoto(row),
+   return {enabled:typeof override.enabled==='boolean'?override.enabled:!!menuArtwork(row),
      size:Number.isFinite(Number(override.size))?clamp(Number(override.size),24,190):renderOptions.menuPhotoSize,
      side:override.side==='right'?'right':'left',dx:clamp(Number(override.dx)||0,-350,350),dy:clamp(Number(override.dy)||0,-700,700)};
  }
@@ -431,7 +444,7 @@ function swatch(color1,color2,cls=''){const s=el('span','chip-swatch '+cls);s.st
    on(node,'pointerup',finish);on(node,'pointercancel',()=>{if(drag){drag=null;preview();options();}});
  }
  function photoInspector(host){
-   host.append(el('h3','section-title','Image squares'),el('p','layout-note','Select a dish on the visible page. Drag the image anywhere on the page, or use its size and position sliders. Add or remove squares for the selected dish.'));
+   host.append(el('h3','section-title','Image squares'),el('p','layout-note','Only finished transparent cutouts float. Original photography remains in the item popup. Select a dish on the visible page. Drag the image anywhere on the page, or use its size and position sliders. Add or remove squares for the selected dish.'));
    const current=visibleMenuPages[menuIndex],rows=(current?.blocks||[]).filter(b=>b.row).map(b=>b.row);
    if(!rows.length){host.append(el('p','note','No dishes on this page.'));return;}
    if(!rows.some(r=>photoKey(r)===selectedPhotoKey))selectedPhotoKey=photoKey(rows[0]);
@@ -480,7 +493,8 @@ function options(){
      );
      positionFields(host,currentDish(),'price');
      host.append(el('h3','section-title','Default photo size'),
-       range('Image square size',24,190,'menuPhotoSize',' px',{reflow:true})
+       range('Image square size',24,190,'menuPhotoSize',' px',{reflow:true}),
+       toggle('Show original photos while cutouts are pending','menuShowOriginalPhotos')
      );
      photoInspector(host);
      host.append(el('h3','section-title','Floating dishes · all images'),el('p','layout-note','One set of controls moves the height and shadow for every dish together. Individual image position and size are independent.'),
@@ -522,7 +536,7 @@ function options(){
     updateWeatherStatus();
   }
   const reset=el('button','reset','Restore this store’s '+({layout:'menu layout',scene:'room',menu:'menu style',table:'table',weather:'weather and sky'}[tab]));
-  const keys={layout:['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRuneSpeed','menuRuneDirection'],scene:['scene','view','diningGuests'],menu:['menu','runes','menuRuneOpacity','menuRuneSpeed','menuRuneDirection'],table:['table','finish'],weather:['weather','fog','intensity','wind','windSpeed','skyPosition','skyStreams','skyMessage','motion','skyTone','storeWeather','weatherTown']}[tab];on(reset,'click',()=>change(Object.fromEntries(keys.map(k=>[k,undefined]))));host.append(reset);
+  const keys={layout:['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos'],scene:['scene','view','diningGuests'],menu:['menu','runes','menuRuneOpacity','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos'],table:['table','finish'],weather:['weather','fog','intensity','wind','windSpeed','skyPosition','skyStreams','skyMessage','motion','skyTone','storeWeather','weatherTown']}[tab];on(reset,'click',()=>change(Object.fromEntries(keys.map(k=>[k,undefined]))));host.append(reset);
   if(selected.error || selected.menuError){
     const retry=el('button','reset',selected.ready?'Reload saved settings':'Retry loading');
     on(retry,'click',async()=>{const s=selected;if(s.ready && s.touched.size && !confirm('Replace unsaved room edits for this restaurant with the saved settings?'))return;
@@ -573,9 +587,9 @@ function applyMenuText(node){
  function readerRow(item,measure=false,spread=false){
    const b=el('button','reader-item reference-item-words single-photo-row');b.type='button';
    if(!measure)b.setAttribute('aria-label',item.name+' '+price(item.price));
-   const source=productPhoto(item),slot=photoSlot(item);
+   const source=menuArtwork(item),cutout=!!menuCutoutPhoto(item),slot=photoSlot(item);
    if(slot.enabled&&(source||!phone)){
-     const square=el('span','reader-image-square floating-photo'+(!source?' missing-image-square':''));
+     const square=el('span','reader-image-square'+(cutout?' floating-photo':'')+(!source?' missing-image-square':''));
      square.style.setProperty('--dish-square',slot.size+'px');
      if(source){const im=el(measure?'span':'img','reader-food-photo');if(!measure){im.loading='lazy';im.alt=item.name;im.src=source;on(im,'error',()=>im.style.visibility='hidden');}square.append(im);}
      else if(!measure)square.append(el('span','image-square-caption','Image square'));
