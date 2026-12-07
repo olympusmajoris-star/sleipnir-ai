@@ -137,6 +137,9 @@
         action('fast-casual', 'Fast casual', 'counter'),
         action('sit-down', 'Sit-down restaurants', 'dining')
       ]),
+      component('commerce-3d', '3D Commerce', [
+        external('engine-lab', 'Engine lab', 'engine-commerce-studio/index.html')
+      ]),
       component('menus', 'Menus', [
         external('boards', 'Menu boards & books', 'store-directory.html?type=menus'),
         action('fast-food', 'Fast food menus', 'store:fast_food'),

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3D Commerce — Engine Lab</title>
+<link rel="stylesheet" href="engine.css?v=1">
+</head>
+<body>
+<header class="top">
+ <div><span class="eyebrow">SLEIPNIR STUDIO · INDEPENDENT EXPERIMENT</span><h1>Engine lab</h1><p>Advance Auto Parts · Palm Coast Parkway</p></div>
+ <a href="../sleipnir-studio-1120.html" target="_top" class="button">Back to Studio</a>
+</header>
+<main>
+ <section class="viewer-card">
+  <div class="viewer-head"><div><span class="eyebrow">3D MECHANICAL ASSEMBLY</span><h2>Explore the engine</h2></div><span class="pill">Prototype</span></div>
+  <div class="scene" id="scene">
+   <div id="canvasHost"></div><div id="tags" aria-label="Selectable parts"></div>
+   <div class="scene-info"><span id="sceneStatus">Loading 3D engine…</span><span>Drag to rotate · pinch / scroll to zoom · tap a part to select</span></div>
+   <div id="fail" hidden role="status">3D rendering could not load. The parts catalog remains available below.</div>
+  </div>
+  <div class="transport">
+    <button id="explode" type="button" class="primary">Explode</button>
+    <button id="freeze" type="button">Freeze</button>
+    <label class="range">Separation <input type="range" id="separation" min="0" max="100" value="0"><output id="separationValue">0%</output></label>
+    <button id="reassemble" type="button">Reassemble</button>
+  </div>
+  <div class="controls">
+   <label>System <select id="system"><option value="all">Whole engine</option><option value="internal">Internal assembly</option><option value="ignition">Ignition</option><option value="air">Air & fuel</option><option value="cooling">Cooling & timing</option><option value="oil">Lubrication</option><option value="electric">Starting & charging</option><option value="sensor">Sensors</option></select></label>
+   <button id="flick" type="button" aria-pressed="false">Swipe parts away</button>
+   <button id="hideSelected" type="button">Hide selected</button>
+   <button id="isolate" type="button" aria-pressed="false">Isolate part</button>
+   <button id="restore" type="button">Restore parts</button>
+   <button id="reset" type="button">Reset view</button>
+   <div class="axes" aria-label="Rotate on each axis"><button id="rotateX" title="Rotate on X axis">X ↻</button><button id="rotateY" title="Rotate on Y axis">Y ↻</button><button id="rotateZ" title="Rotate on Z axis">Z ↻</button></div>
+   <label class="toggle"><input id="showTags" type="checkbox" checked> Selected-part tag</label>
+   <label class="toggle"><input id="showReference" type="checkbox" checked> Reference geometry</label>
+   <details class="appearance"><summary>Tag &amp; highlight controls</summary><div><label><input type="checkbox" id="tintEnabled"> Selected-part tint</label><label>Tint <input type="color" id="tintColor" value="#5ea8ed"></label><label>Intensity <input type="range" id="tintIntensity" min="0" max="100" value="25"></label><label>Tag size <input type="range" id="tagSize" min="75" max="150" value="100"></label><label>Tag background <input type="color" id="tagColor" value="#0c151f"></label><label>Tag text <input type="color" id="tagText" value="#edf6ff"></label></div></details>
+  </div>
+  <div class="disclaimer">Illustrative generic inline-four assembly, not a manufacturer-specific model or repair diagram. Catalog matches are by part type; exact vehicle fitment and live stock are not verified. No order or cart is enabled in this prototype.</div>
+ </section>
+ <aside class="catalog-card"><div class="catalog-head"><span class="eyebrow">ADVANCE CATALOG</span><h2>Engine components</h2><p>Choose the part you are looking for. Only that component receives a floating name-and-price tag. Tap the tag to see product details.</p></div><label class="search-label">Find a part<input id="search" type="search" placeholder="Spark plug, alternator…"></label><div id="list" class="part-list"></div><div class="catalog-foot"><div id="catalogState">Connect the Studio owner account to see actual Advance product records and prices.</div><button id="connectCatalog" type="button" class="primary">Connect Advance catalog</button></div></aside>
+</main>
+<dialog id="productDialog"><div class="dialog-head"><div><span class="eyebrow">CATALOG PART</span><h2 id="partTitle">Component</h2></div><button id="closeDialog" type="button">Close</button></div><div id="productBody"></div></dialog>
+<script src="../studio-transfer-config.js"></script>
+<script src="../studio-auth-core.js"></script>
+<script src="../studio-jobs.js"></script>
+<script type="module" src="engine.js?v=1"></script>
+</body></html>
