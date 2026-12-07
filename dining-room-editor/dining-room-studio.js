@@ -112,8 +112,33 @@ const menuCutoutIds=new Set([
   '31cb905f-098f-4163-9b13-34b61c8c5caa',
   'a65cb1d0-df0b-4e73-89d4-e4c3976d896b',
   '54c4653e-3719-4dd1-806b-c5b4594b9a6a',
-  'c6deb82a-25d7-4245-b2ab-0da20dc10d04'
+  'c6deb82a-25d7-4245-b2ab-0da20dc10d04',
+  'e7f1f419-d319-4d2c-9d23-a1e9e8cab487',
+  '9ce9aff9-9c90-4d3a-bbd2-830f04369fa7',
+  'edb6e060-d980-49b9-8555-9f17e6f63dea',
+  'f8dbc843-4b66-4bf4-b049-f9ad8af51221'
 ]);
+// Only read the existing shopper-facing cutout asset directory; no catalog writes.
+async function loadMenuCutoutIds(){
+  try {
+    const limit=500;
+    for(let offset=0;offset<20000;offset+=limit){
+      const response=await fetch(SB.url+'/storage/v1/object/list/menu-images',{
+        method:'POST',signal:AbortSignal.timeout(10000),
+        headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json'},
+        body:JSON.stringify({prefix:'restaurant-menu-cutouts',limit,offset,sortBy:{column:'name',order:'asc'}})
+      });
+      if(!response.ok)break;
+      const files=await response.json();
+      if(!Array.isArray(files))break;
+      for(const file of files){
+        const match=/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$/i.exec(file.name||'');
+        if(match && file.metadata?.mimetype==='image/webp')menuCutoutIds.add(match[1]);
+      }
+      if(files.length<limit)break;
+    }
+  }catch(error){console.warn('Menu cutout directory unavailable; retaining known cutouts.');}
+}
 function menuCutoutPhoto(row){
   return menuCutoutIds.has(String(row.id))?SB.url+'/storage/v1/object/public/menu-images/restaurant-menu-cutouts/'+row.id+'.webp':'';
 }
@@ -1066,7 +1091,7 @@ async function start(){
   for(const b of document.querySelectorAll('[data-tab]'))on(b,'click',()=>{
     tab=b.dataset.tab;for(const other of document.querySelectorAll('[data-tab]'))other.setAttribute('aria-pressed',String(other===b));options();
   });
-  const response=await fetch('dining-room-catalog.json');if(!response.ok)throw Error('The dining room catalog could not be loaded.');
+  const [response]=await Promise.all([fetch('dining-room-catalog.json'),loadMenuCutoutIds()]);if(!response.ok)throw Error('The dining room catalog could not be loaded.');
   catalog=await response.json();if(booth)catalog=booth.configure(catalog);
   if(!catalog.stores?.length||!catalog.scenes?.length||!catalog.menus?.length||!catalog.tables?.length)throw Error('The Palm Coast dining room catalog is empty.');
   const choices=[...catalog.stores].sort((a,b)=>a.name.localeCompare(b.name));
