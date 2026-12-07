@@ -587,7 +587,7 @@ function options(){
 }
 function dishDetail(row){
   const content=$('#dishBody');content.replaceChildren(el('h2','',row.name),el('b','',price(row.price)));
-  const source=productPhoto(row);
+  const source=productPhoto(row)||menuCutoutPhoto(row);
   if(source){const im=el('img');im.src=source;im.alt=row.name;on(im,'error',()=>im.remove());content.append(im);}
   if(row.description)content.append(el('p','',row.description));
   if(selected.preset.menuFile){
