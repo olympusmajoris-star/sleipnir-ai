@@ -145,3 +145,9 @@ body.phone-only{min-height:100svh;background:#161a19}.phone-only .mast,.phone-on
 .reader-scroll-cue{border:0;border-radius:0;width:100%;cursor:default}
 .reader-scroll-cue.room-hint{pointer-events:auto;cursor:pointer;font-size:10px}
 .reader-room-back{position:absolute;z-index:9;bottom:8px;left:50%;transform:translateX(-50%);border:1px solid #bda88477;border-radius:16px;background:#27211ce0;color:#fff4df;font:500 12px Arial,sans-serif;padding:7px 14px;white-space:nowrap;cursor:pointer}
+
+/* Reuse the existing Norse motifs as many small drifting pieces, not a large repeating panel. */
+.reader-rune-field{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:var(--rune-opacity,.09);mix-blend-mode:multiply}
+.reader-rune-piece{position:absolute;width:calc(var(--rune-size,13%) * var(--piece-size,1));aspect-ratio:1;display:block;background-repeat:no-repeat;background-size:contain;background-position:center;mask-image:radial-gradient(ellipse,black 50%,transparent 77%);animation:sdRunePiece calc(var(--rune-duration,70s) * var(--piece-speed,1)) linear infinite;animation-delay:calc(var(--rune-duration,70s) * var(--piece-speed,1) * var(--piece-delay,0));animation-direction:var(--rune-direction,normal);animation-play-state:var(--rune-play,running)}
+@keyframes sdRunePiece{from{left:-25%;transform:translateY(3px)}to{left:105%;transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.reader-rune-piece{animation:none}}
