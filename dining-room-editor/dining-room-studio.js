@@ -121,8 +121,7 @@ function productPhoto(row){
   if(!source)return '';
   try{const url=new URL(source,SB.url+'/storage/v1/object/public/menu-images/');return url.protocol==='https:'?url.href:'';}catch{return '';}
 }
-// Menu-only transparent cutouts. Original catalog photographs remain in
-// dishDetail. Only exact SKU IDs with completed cutouts are mapped.
+// Shared menu and popup transparent cutouts. Only exact SKU IDs with completed cutouts are mapped.
 const menuCutoutIds=new Set([
   '31cb905f-098f-4163-9b13-34b61c8c5caa',
   'a65cb1d0-df0b-4e73-89d4-e4c3976d896b',
@@ -510,7 +509,7 @@ function swatch(color1,color2,cls=''){const s=el('span','chip-swatch '+cls);s.st
    on(node,'pointerup',finish);on(node,'pointercancel',()=>{if(drag){drag=null;preview();options();}});
  }
  function photoInspector(host){
-   host.append(el('h3','section-title','Image squares'),el('p','layout-note','Only finished transparent cutouts float. Original photography remains in the item popup. Select a dish on the visible page. Drag the image anywhere on the page, or use its size and position sliders. Add or remove squares for the selected dish.'));
+   host.append(el('h3','section-title','Image squares'),el('p','layout-note','Only finished transparent cutouts float and appear in the item popup. Select a dish on the visible page. Drag the image anywhere on the page, or use its size and position sliders. Add or remove squares for the selected dish.'));
    const current=visibleMenuPages[menuIndex],rows=(current?.blocks||[]).filter(b=>b.row).map(b=>b.row);
    if(!rows.length){host.append(el('p','note','No dishes on this page.'));return;}
    if(!rows.some(r=>photoKey(r)===selectedPhotoKey))selectedPhotoKey=photoKey(rows[0]);
@@ -613,7 +612,7 @@ function options(){
 }
 function dishDetail(row){
   const content=$('#dishBody');content.replaceChildren(el('h2','',row.name),el('b','',price(row.price)));
-  const source=productPhoto(row);
+  const source=menuCutoutPhoto(row);
   if(source){const im=el('img');im.src=source;im.alt=row.name;on(im,'error',()=>im.remove());content.append(im);}
   if(row.description)content.append(el('p','',row.description));
   if(selected.preset.menuFile){
