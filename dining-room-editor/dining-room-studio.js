@@ -68,6 +68,19 @@ function perspectiveMatrix(quad, width, height, paperWidth, paperHeight) {
   const g=det?(dx3*dy2-dx2*dy3)/det:0, h=det?(dx1*dy3-dx3*dy1)/det:0;
   return [(x1-x0+g*x1)/paperWidth,(y1-y0+g*y1)/paperWidth,0,g/paperWidth,(x3-x0+h*x3)/paperHeight,(y3-y0+h*y3)/paperHeight,0,h/paperHeight,0,0,1,0,x0,y0,0,1];
 }
+// A hinged upright menu and a physically flat tabletop projection, in the same viewport.
+function laydownMenuQuad(w,h,geometry,tilt,tableTop,progress){
+  const d=Math.max(400,w*1.65),theta=tilt*Math.PI/180;
+  const bottom=geometry.top+geometry.height,half=geometry.width/2;
+  const scale=d/(d+geometry.height*Math.sin(theta));
+  const top=bottom-geometry.height*Math.cos(theta)*scale;
+  const upright=[[w/2-half*scale,top],[w/2+half*scale,top],[w/2+half,bottom],[w/2-half,bottom]];
+  const near=h*.955, depth=clamp(geometry.height*.36,h*.17,h*.27);
+  const far=Math.min(near-h*.105,Math.max(tableTop+h*.025,near-depth));
+  const nearHalf=Math.min(half,w*.46),farHalf=nearHalf*.70;
+  const flat=[[w/2-farHalf,far],[w/2+farHalf,far],[w/2+nearHalf,near],[w/2-nearHalf,near]];
+  return upright.map((p,i)=>[(p[0]+(flat[i][0]-p[0])*progress)/w,(p[1]+(flat[i][1]-p[1])*progress)/h]);
+}
 function activeRoom(scene, view) {
   const id=Object.hasOwn(scene.views||{},view)?view:scene.view;
   const art=scene.views?.[id];
@@ -91,7 +104,7 @@ function hasMoreMenuBelow(top,total,height) {
   return height>0 && total-top-height>3;
 }
 function sceneScrollProgress(current,delta){return clamp(current+delta/320,0,1);}
-const publicApi={categoryPages,hasMoreMenuBelow,sceneScrollProgress,settingsIn,mergeSettings,changedByOthers,defaultsFor,spreadPages,tabletopMenuQuad,perspectiveMatrix,selectedArtwork,activeRoom};
+const publicApi={categoryPages,hasMoreMenuBelow,sceneScrollProgress,laydownMenuQuad,settingsIn,mergeSettings,changedByOthers,defaultsFor,spreadPages,tabletopMenuQuad,perspectiveMatrix,selectedArtwork,activeRoom};
 if(typeof module!=='undefined')module.exports=publicApi;
 if(!G.document)return;
 const $=s=>document.querySelector(s);
@@ -785,7 +798,7 @@ function singlePaperFor(page,idx){
     content.append(readerRow(block.row));
   }
   if(!page.blocks.length)content.append(el('p','reader-description',selected.catalogReady?'No menu items for this restaurant yet.':selected.menuError||'Loading dishes…'));
-  const cue=el('button','reader-scroll-cue','More below  ▾');cue.type='button';cue.hidden=true;cue.setAttribute('aria-hidden','true');on(cue,'click',()=>{if(!hasMoreMenuBelow(content.scrollTop,content.scrollHeight,content.clientHeight)){const plane=content.closest('.sit-book-plane');if(plane)setSceneReveal(plane,1);}});
+  const cue=el('button','reader-scroll-cue','More below  ▾');cue.type='button';cue.hidden=true;cue.setAttribute('aria-hidden','true');on(cue,'click',()=>{if(!hasMoreMenuBelow(content.scrollTop,content.scrollHeight,content.clientHeight)){const plane=content.closest('.sit-book-plane');if(plane)animateSceneReveal(plane,1);}});
   paper.append(content,cue);on(content,'scroll',()=>syncMenuScrollCue(content),{passive:true});requestAnimationFrame(()=>syncMenuScrollCue(content));article.append(paper);
   if(['brass-post','field-guide'].includes(chosen.binding))article.append(el('span','reader-rivets'));
   if(chosen.binding==='clipboard')article.append(el('span','reader-clip'));
@@ -1092,10 +1105,11 @@ function setSceneReveal(plane,value){
   const a=clamp(value,0,1),mix=(x,y)=>x+(y-x)*a;
   plane.dataset.sceneReveal=String(a);
   const pages=plane.querySelector('.sit-book-pages'),band=plane.querySelector('.reader-room-band');
-  const {w,h,geometry,roomH,sourceW,sourceH,left,offset,aspect,tilt}=base;
-  // Same original room pixels and sky/window layer, expanding to fit the
-  // entire reference photograph rather than stretching or cropping people.
-  const fullW=Math.min(w,h*aspect),fullH=fullW/aspect;
+  const {w,h,geometry,roomH,sourceW,sourceH,left,offset,aspect,tilt,tableEdge}=base;
+  // Raise the view into a single, full-height original photograph. The image
+  // keeps its aspect ratio and covers the entire viewport, with no extra
+  // tabletop pasted onto its bottom edge.
+  const fullH=Math.max(h,w/aspect),fullW=fullH*aspect;
   band.style.height=mix(roomH,h)+'px';
   for(const layer of band.children){
     layer.style.left=mix(left,(w-fullW)/2)+'px';
@@ -1103,17 +1117,42 @@ function setSceneReveal(plane,value){
     layer.style.width=mix(sourceW,fullW)+'px';
     layer.style.height=mix(sourceH,fullH)+'px';
   }
-  pages.style.top=mix(geometry.top,Math.max(0,h-geometry.height))+'px';
-  pages.style.transform='perspective('+Math.max(400,w*1.65)+'px) rotateX('+mix(tilt,78)+'deg)';
+  if(a===0){
+    pages.style.left=((w-geometry.width)/2)+'px';pages.style.top=geometry.top+'px';
+    pages.style.transformOrigin='bottom center';
+    pages.style.transform='perspective('+Math.max(400,w*1.65)+'px) rotateX('+tilt+'deg)';
+  }else{
+    // Project the same menu onto the actual tabletop as a flat trapezoid.
+    // Both lower corners stay close to the customer while the far edge
+    // recedes. Interpolate all four corners instead of pushing the book
+    // offscreen with an extreme rotateX.
+    const quad=laydownMenuQuad(w,h,geometry,tilt,tableEdge*fullH,a);
+    pages.style.left='0px';pages.style.top='0px';pages.style.transformOrigin='top left';
+    pages.style.transform='matrix3d('+perspectiveMatrix(quad,w,h,geometry.width,geometry.height).join(',')+')';
+  }
   pages.style.pointerEvents=a>.5?'none':'';
   const back=plane.querySelector('.reader-room-back');if(back){back.hidden=false;back.textContent=a>=.4?'↑ Back to menu':'↓ Lower menu';back.setAttribute('aria-label',a>=.4?'Back to menu':'Lower menu to see room');}
+}
+function stopSceneAnimation(plane){if(plane._sceneAnimation)cancelAnimationFrame(plane._sceneAnimation);plane._sceneAnimation=0;delete plane.dataset.sceneRevealTarget;}
+function animateSceneReveal(plane,target){
+  stopSceneAnimation(plane);const from=Number(plane.dataset.sceneReveal)||0;
+  if(Math.abs(from-target)<.001||G.matchMedia('(prefers-reduced-motion: reduce)').matches){setSceneReveal(plane,target);return;}
+  plane.dataset.sceneRevealTarget=String(target);
+  const start=performance.now();
+  function frame(now){
+    if(!plane.isConnected)return;
+    const t=clamp((now-start)/460,0,1),ease=t*t*(3-2*t);
+    setSceneReveal(plane,from+(target-from)*ease);
+    if(t<1)plane._sceneAnimation=requestAnimationFrame(frame);else stopSceneAnimation(plane);
+  }
+  plane._sceneAnimation=requestAnimationFrame(frame);
 }
 function installSceneScroll(viewport,plane){
   const active=()=>Number(plane.dataset.sceneReveal)||0;
   const content=()=>plane.querySelector('.sit-book-leaf .reader-paper-scroll');
   const zoomed=()=>Number(viewport.dataset.zoom||1)>1.001;
   const atEnd=()=>{const c=content();return c&& !hasMoreMenuBelow(c.scrollTop,c.scrollHeight,c.clientHeight);};
-  const change=delta=>setSceneReveal(plane,sceneScrollProgress(active(),delta));
+  const change=delta=>{stopSceneAnimation(plane);setSceneReveal(plane,sceneScrollProgress(active(),delta));};
   on(viewport,'wheel',e=>{
     if(e.ctrlKey||zoomed()||Math.abs(e.deltaY)<Math.abs(e.deltaX)*1.15)return;
     if(active()>0||(e.deltaY>0&&atEnd())){
@@ -1179,7 +1218,7 @@ function visualUpdate(){
   }
   paintTable(lower.querySelector('.surface'),scene,selected.preset,o,lowerSourceW,lowerSourceH,ratio);
   if(weatherStop)weatherStop();weatherStop=effectLayer(band.querySelector('.sky-canvas'),scene,o,sourceW,sourceH,ratio);
-  plane._menuRoomGeometry={w,h,geometry,roomH,sourceW,sourceH,left,offset,aspect,tilt:o.menuTilt};setSceneReveal(plane,Number(plane.dataset.sceneReveal)||0);
+  plane._menuRoomGeometry={w,h,geometry,roomH,sourceW,sourceH,left,offset,aspect,tableEdge,tilt:o.menuTilt};setSceneReveal(plane,Number(plane.dataset.sceneReveal)||0);
 }
 function preview(){
   if(!selected||!catalog)return;
@@ -1187,14 +1226,14 @@ function preview(){
   const body=$('#reader'),bar=$('#bar');
   const previousArticle=body.querySelector('.sit-book-leaf .reader-book');
   const previousContent=previousArticle?.querySelector('.reader-paper-scroll');
-  const previousScroll=previousContent?{store:previousArticle.dataset.readerStore,category:previousArticle.dataset.readerCategory,top:previousContent.scrollTop,reveal:Number(body.querySelector('.sit-book-plane')?.dataset.sceneReveal)||0}:null;
+  const previousScroll=previousContent?{store:previousArticle.dataset.readerStore,category:previousArticle.dataset.readerCategory,top:previousContent.scrollTop,reveal:Number(body.querySelector('.sit-book-plane')?.dataset.sceneRevealTarget??body.querySelector('.sit-book-plane')?.dataset.sceneReveal)||0}:null;
   body.replaceChildren();bar.replaceChildren();
   const pages=focusPages(selected.rows,body.clientWidth||390,body.clientHeight||650);visibleMenuPages=pages;
   menuIndex=clamp(menuIndex,0,pages.length-1);
-  G.SitDownBook.mount({body,root:bar,pages,current:menuIndex,tilt:0,memoryKey:'dining:'+selected.preset.id,makePage:i=>paperFor(pages[i],i,i===0),onPage:i=>{const old=body.querySelector('.sit-book-plane');if(old)old.dataset.sceneReveal='0';menuIndex=i;selectedPhotoKey='';preview();options();}});
+  G.SitDownBook.mount({body,root:bar,pages,current:menuIndex,tilt:0,memoryKey:'dining:'+selected.preset.id,makePage:i=>paperFor(pages[i],i,i===0),onPage:i=>{const old=body.querySelector('.sit-book-plane');if(old){stopSceneAnimation(old);old.dataset.sceneReveal='0';}menuIndex=i;selectedPhotoKey='';preview();options();}});
   const pick=el('select','section-picker');pick.setAttribute('aria-label','Menu sections');const seen=new Set(),placeholder=el('option','','Sections');placeholder.value='';placeholder.selected=true;placeholder.disabled=true;pick.append(placeholder);
   pages.forEach((p,i)=>{for(const section of p.sectionLinks||p.labels||[p.name]){if(!section||seen.has(section))continue;seen.add(section);const opt=el('option','',section);opt.value=String(i);pick.append(opt);}});
-  on(pick,'change',()=>{const old=body.querySelector('.sit-book-plane');if(old)old.dataset.sceneReveal='0';menuIndex=Number(pick.value);selectedPhotoKey='';preview();options();});bar.firstElementChild.prepend(pick);
+  on(pick,'change',()=>{const old=body.querySelector('.sit-book-plane');if(old){stopSceneAnimation(old);old.dataset.sceneReveal='0';}menuIndex=Number(pick.value);selectedPhotoKey='';preview();options();});bar.firstElementChild.prepend(pick);
   const plane=body.querySelector('.sit-book-plane'),scene=sceneFor(),src=photoPath(renderOptions.diningGuests===false && scene.activeView===scene.view && scene.quietImage?scene.quietImage:selectedArtwork(selected.preset,scene));
   const photo=el('img','room-photo');photo.alt=scene.label+', seen from your table';photo.draggable=false;
   if(src)photo.src=src;
@@ -1212,7 +1251,7 @@ function preview(){
   band.append(bandPhoto,effects);
   const lower=el('div','reader-table-band');lower.append(...layers);
   lower.append(surface);plane.prepend(lower,band);
-  const returnButton=el('button','reader-room-back','↓ Lower menu');returnButton.type='button';returnButton.setAttribute('aria-label','Lower menu to see room');on(returnButton,'click',()=>setSceneReveal(plane,Number(plane.dataset.sceneReveal)>=.4?0:1));plane.append(returnButton);
+  const returnButton=el('button','reader-room-back','↓ Lower menu');returnButton.type='button';returnButton.setAttribute('aria-label','Lower menu to see room');on(returnButton,'click',()=>animateSceneReveal(plane,Number(plane.dataset.sceneRevealTarget??plane.dataset.sceneReveal)>=.4?0:1));plane.append(returnButton);
   installSceneScroll(body.querySelector('.sit-book-viewport'),plane);
   resize=new ResizeObserver(visualUpdate);resize.observe(plane);visualUpdate();
   const currentArticle=body.querySelector('.sit-book-leaf .reader-book');
