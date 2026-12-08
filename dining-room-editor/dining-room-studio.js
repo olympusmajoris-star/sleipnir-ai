@@ -76,7 +76,22 @@ function activeRoom(scene, view) {
 function selectedArtwork(preset, scene) {
   return preset.scene===scene.id && scene.activeView===scene.view && preset.sceneImage ? preset.sceneImage : scene.image;
 }
-const publicApi={settingsIn,mergeSettings,changedByOthers,defaultsFor,spreadPages,tabletopMenuQuad,perspectiveMatrix,selectedArtwork,activeRoom};
+// One complete scrollable leaf per menu category; never split a category into "cont." pages.
+function categoryPages(rows) {
+  const groups=new Map();
+  for(const row of rows){
+    const name=String(row.category||'Menu').trim()||'Menu';
+    if(!groups.has(name))groups.set(name,[]);
+    groups.get(name).push(row);
+  }
+  const pages=Array.from(groups,([name,items])=>({name,labels:[name],blocks:[{header:name},...items.map(row=>({row}))]}));
+  return pages.length?pages:[{name:'Menu',labels:[],blocks:[]}];
+}
+function hasMoreMenuBelow(top,total,height) {
+  return height>0 && total-top-height>3;
+}
+function sceneScrollProgress(current,delta){return clamp(current+delta/320,0,1);}
+const publicApi={categoryPages,hasMoreMenuBelow,sceneScrollProgress,settingsIn,mergeSettings,changedByOthers,defaultsFor,spreadPages,tabletopMenuQuad,perspectiveMatrix,selectedArtwork,activeRoom};
 if(typeof module!=='undefined')module.exports=publicApi;
 if(!G.document)return;
 const $=s=>document.querySelector(s);
@@ -523,13 +538,13 @@ function options(){
      readable.type='button';
      on(readable,'click',()=>change({menuLayout:'single',menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4}));
      host.append(readable,
-       el('p','layout-note','One menu page at a time. Turn left or right. Tap a dish to view its larger photo and description.'),
+       el('p','layout-note','One category per page. Scroll down inside the menu for every dish in that category. Turn left or right to change categories. At the end, swipe up again to reveal the room; swipe down to return. Tap a dish for its details.'),
        range('Table height',20,80,'tableHeight','%'),
        range('Menu vertical position (up / down)',0,100,'menuPosition','%'),
        range('Menu height',22,86,'menuHeight','%',{reflow:true}),
        range('Menu width',55,105,'menuScale','%',{reflow:true}),
        range('Menu forward tilt',-15,28,'menuTilt','°'),
-       range('Dishes per page',1,8,'menuItemsPerPage','',{reflow:true}),
+       el('p','layout-note','All dishes in a category stay on the same scrollable page.'),
        el('h3','section-title','Name controls'),
        dropdown('Selected dish',(visibleMenuPages[menuIndex]?.blocks||[]).filter(b=>b.row).map(b=>({id:photoKey(b.row),label:b.row.name})),currentDish()?photoKey(currentDish()):'',value=>{selectedPhotoKey=value;options();}),
        range('Dish name size',10,30,'menuNameSize',' px',{reflow:true}),
@@ -649,58 +664,16 @@ function applyMenuText(node){
    words.append(heading);b.append(words);
    if(!measure)on(b,'click',()=>{if(Date.now()>suppressDishUntil)dishDetail(item);});return b;
  }
-function focusPages(rows,w,h){
-  const groups=new Map();
-  for(const row of rows){const name=row.category||'Menu';if(!groups.has(name))groups.set(name,[]);groups.get(name).push(row);}
-  const spread=false,geometry=readerGeometry(w,h);
-  const measure=el('div','reader-measure');applyMenuText(measure);
-  document.body.append(measure);
-  const leaves=[];let blocks=[],used=0,first='',dishCount=0;
-  function dimensions(){
-    const right=leaves.length%2===0;
-    const cover=right?[.075,.075,.856,.961]:[.226,.077,.958,.945],paper=right?[.089,.093,.824,.920]:[.252,.093,.939,.920];
-    const cw=spread?Math.max(1,(geometry.width-16)/2-14):Math.max(1,geometry.width*(paper[2]-paper[0])/(cover[2]-cover[0])-24);
-    const ph=spread?geometry.height-26:geometry.height*(paper[3]-paper[1])/(cover[3]-cover[1]);
-    measure.style.width=cw+'px';
-    const crest=spread?14:(selected.preset.logoUrl?52:Math.max(30,measureBlock(el('div','reader-wordmark',selected.preset.name))));
-    return Math.max(36,ph-(spread?4:6)-(spread?4:8)-crest-(spread?18:2));
-  }
-  function measureBlock(node){
-    measure.replaceChildren(node);
-    const style=getComputedStyle(node);
-    return node.getBoundingClientRect().height+parseFloat(style.marginTop||0)+parseFloat(style.marginBottom||0);
-  }
-  const rowH=row=>measureBlock(readerRow(row,true,spread));
-  const headH=name=>measureBlock(el('h3',spread?'spread-reader-section':'reader-section',name));
-  const flush=()=>{if(blocks.length)leaves.push({name:first,blocks,labels:blocks.filter(b=>b.header).map(b=>b.header)});blocks=[];used=0;first='';dishCount=0;};
-  try{
-    let height=dimensions();
-    for(const [name,items] of groups){
-      if(used&&dishCount>=renderOptions.menuItemsPerPage){flush();height=dimensions();}
-      if(!first)first=name;blocks.push({header:name});used+=headH(name);
-      let firstRow=true;
-      for(const row of items){
-        let rh=rowH(row);
-        if(!firstRow&&dishCount>=renderOptions.menuItemsPerPage){flush();height=dimensions();first=name;const cont=name+' (cont.)';blocks.push({header:cont});used+=headH(cont);rh=rowH(row);}
-        blocks.push({row});used+=rh;dishCount++;firstRow=false;
-      }
-    }
-    flush();
-    if(!leaves.length)leaves.push({name:'Menu',blocks:[],labels:[]});
-    if(!spread)return leaves;
-    const pages=[];
-    for(let i=0;i<leaves.length;i+=2){
-      const left=leaves[i],right=leaves[i+1];
-      pages.push({name:left.name,labels:[...left.labels,...(right?.labels||[])],leaves:[left,right||{name:'',blocks:[],labels:[]}]});
-    }
-    return pages;
-  }finally{measure.remove();}
-}
+function focusPages(rows,w,h){return categoryPages(rows);}
 function setCrop(el,url,r){
   const [l,t,rr,b]=r,ww=rr-l,hh=b-t;
   el.style.backgroundImage='url("'+url+'")';
   el.style.backgroundSize=(100/ww)+'% '+(100/hh)+'%';
   el.style.backgroundPosition=(l/(1-ww)*100)+'% '+(t/(1-hh)*100)+'%';
+}
+function syncMenuScrollCue(content){
+  const cue=content.parentElement?.querySelector('.reader-scroll-cue');
+  if(cue){const more=hasMoreMenuBelow(content.scrollTop,content.scrollHeight,content.clientHeight);cue.hidden=content.clientHeight<=0;cue.textContent=more?'More below  ▾':'Swipe up to view room  ▴';cue.classList.toggle('room-hint',!more);cue.tabIndex=more?-1:0;cue.setAttribute('aria-hidden',String(more));}
 }
 function singlePaperFor(page,idx){
   const o=renderOptions,style=idIn(catalog.menus,o.menu);
@@ -710,7 +683,7 @@ function singlePaperFor(page,idx){
   const url='assets/sit-down/menu/menu-page-'+(right?'right':'left')+'.png.png';
   const coverCrop=right?[.075,.075,.856,.961]:[.226,.077,.958,.945];
   const paperCrop=right?[.089,.093,.824,.920]:[.252,.093,.939,.920];
-  const article=el('article','reader-book');article.dataset.binding=chosen.binding||'leather';article.style.setProperty('--case',chosen.color||'#392519');applyMenuText(article);
+  const article=el('article','reader-book');article.dataset.readerCategory=page.name;article.dataset.readerStore=selected.preset.id;article.dataset.binding=chosen.binding||'leather';article.style.setProperty('--case',chosen.color||'#392519');applyMenuText(article);
   setCrop(article,url,coverCrop);
   article.append(el('span','reader-case-tint'));
   const paper=el('section','reader-paper reference-menu-paper');setCrop(paper,url,paperCrop);
@@ -720,7 +693,7 @@ function singlePaperFor(page,idx){
     const art=['ancient-norse-valknut','ancient-viking-runestone','ancient-viking-carving','ancient-runic-circle'];
     const rune=el('span','reader-rune reader-rune-rolling');rune.style.backgroundImage='url("'+SB.url+'/storage/v1/object/public/Vahalla%20bg/'+art[(hash(selected.preset.id)+idx)%4]+'-stockcake.jpg")';paper.append(rune);
   }
-  const content=el('div','reader-paper-scroll');
+  const content=el('div','reader-paper-scroll');content.tabIndex=0;content.setAttribute('role','region');content.setAttribute('aria-label',page.name+' menu, scroll vertically for more dishes');
   if(selected.preset.logoUrl){
     const logo=el('img','reader-crest');logo.src=selected.preset.logoUrl;logo.alt=selected.preset.name;
     on(logo,'error',()=>logo.replaceWith(el('div','reader-wordmark',selected.preset.name)));content.append(logo);
@@ -730,7 +703,8 @@ function singlePaperFor(page,idx){
     content.append(readerRow(block.row));
   }
   if(!page.blocks.length)content.append(el('p','reader-description',selected.catalogReady?'No menu items for this restaurant yet.':selected.menuError||'Loading dishes…'));
-  paper.append(content);article.append(paper);
+  const cue=el('button','reader-scroll-cue','More below  ▾');cue.type='button';cue.hidden=true;cue.setAttribute('aria-hidden','true');on(cue,'click',()=>{if(!hasMoreMenuBelow(content.scrollTop,content.scrollHeight,content.clientHeight)){const plane=content.closest('.sit-book-plane');if(plane)setSceneReveal(plane,1);}});
+  paper.append(content,cue);on(content,'scroll',()=>syncMenuScrollCue(content),{passive:true});requestAnimationFrame(()=>syncMenuScrollCue(content));article.append(paper);
   if(['brass-post','field-guide'].includes(chosen.binding))article.append(el('span','reader-rivets'));
   if(chosen.binding==='clipboard')article.append(el('span','reader-clip'));
   article.append(el('span','reader-case-rim'));
@@ -1030,6 +1004,55 @@ function effectLayer(canvas,scene,o,w,h,ratio){
   paint(moving?performance.now()/1000+5:5);if(moving){on(document,'visibilitychange',visibility);visibility();}
   return ()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',visibility);};
 }
+// The room reveal is a transient shopper gesture, not a saved layout edit.
+function setSceneReveal(plane,value){
+  const base=plane._menuRoomGeometry;if(!base)return;
+  const a=clamp(value,0,1),mix=(x,y)=>x+(y-x)*a;
+  plane.dataset.sceneReveal=String(a);
+  const pages=plane.querySelector('.sit-book-pages'),band=plane.querySelector('.reader-room-band');
+  const {w,h,geometry,roomH,sourceW,sourceH,left,offset,aspect,tilt}=base;
+  // Same original room pixels and sky/window layer, expanding to fit the
+  // entire reference photograph rather than stretching or cropping people.
+  const fullW=Math.min(w,h*aspect),fullH=fullW/aspect;
+  band.style.height=mix(roomH,h)+'px';
+  for(const layer of band.children){
+    layer.style.left=mix(left,(w-fullW)/2)+'px';
+    layer.style.top=mix(offset,0)+'px';
+    layer.style.width=mix(sourceW,fullW)+'px';
+    layer.style.height=mix(sourceH,fullH)+'px';
+  }
+  pages.style.top=mix(geometry.top,h*.95)+'px';
+  pages.style.transform='perspective('+Math.max(400,w*1.65)+'px) rotateX('+mix(tilt,65)+'deg)';
+  pages.style.pointerEvents=a>.5?'none':'';
+  const back=plane.querySelector('.reader-room-back');if(back)back.hidden=a<.4;
+}
+function installSceneScroll(viewport,plane){
+  const active=()=>Number(plane.dataset.sceneReveal)||0;
+  const content=()=>plane.querySelector('.sit-book-leaf .reader-paper-scroll');
+  const zoomed=()=>Number(viewport.dataset.zoom||1)>1.001;
+  const atEnd=()=>{const c=content();return c&& !hasMoreMenuBelow(c.scrollTop,c.scrollHeight,c.clientHeight);};
+  const change=delta=>setSceneReveal(plane,sceneScrollProgress(active(),delta));
+  on(viewport,'wheel',e=>{
+    if(e.ctrlKey||zoomed()||Math.abs(e.deltaY)<Math.abs(e.deltaX)*1.15)return;
+    if(active()>0||(e.deltaY>0&&atEnd()&&e.target.closest?.('.reader-paper-scroll,.reader-scroll-cue'))){
+      e.preventDefault();e.stopPropagation();change(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?viewport.clientHeight:1));
+    }
+  },{passive:false,capture:true});
+  let gesture=null;
+  on(viewport,'touchstart',e=>{if(e.touches.length!==1||zoomed()){gesture=null;return;}
+    const t=e.touches[0];gesture={x:t.clientX,y:t.clientY,last:t.clientY,fromMenu:!!e.target.closest?.('.reader-paper-scroll,.reader-scroll-cue')};
+  },{passive:true});
+  on(viewport,'touchmove',e=>{
+    if(!gesture||e.touches.length!==1||zoomed()){gesture=null;return;}
+    const t=e.touches[0],dx=t.clientX-gesture.x,dy=t.clientY-gesture.y,delta=gesture.last-t.clientY;gesture.last=t.clientY;
+    if(Math.abs(dy)<8||Math.abs(dy)<Math.abs(dx)*1.15)return;
+    if(active()>0||(delta>0&&gesture.fromMenu&&atEnd())){
+      if(e.cancelable)e.preventDefault();
+      change(delta*1.6);
+    }
+  },{passive:false});
+  const clear=()=>{gesture=null;};on(viewport,'touchend',clear,{passive:true});on(viewport,'touchcancel',clear,{passive:true});
+}
 function visualUpdate(){
   if(!selected)return;
   const plane=$('#reader .sit-book-plane');if(!plane)return;
@@ -1038,6 +1061,7 @@ function visualUpdate(){
   const paper=plane.querySelector('.sit-book-pages'),geometry=readerGeometry(w,h),roomH=geometry.roomH;
   paper.style.left=((w-geometry.width)/2)+'px';paper.style.top=geometry.top+'px';paper.style.width=geometry.width+'px';paper.style.height=geometry.height+'px';
   paper.style.transformOrigin='bottom center';paper.style.transform='perspective('+Math.max(400,w*1.65)+'px) rotateX('+o.menuTilt+'deg)';
+  paper.querySelectorAll('.reader-paper-scroll').forEach(syncMenuScrollCue);
 
   // Independent foreground: raising the tabletop occludes the fixed camera
   // view rather than resizing the room. Keep the original photo aspect ratio
@@ -1073,11 +1097,16 @@ function visualUpdate(){
   }
   paintTable(lower.querySelector('.surface'),scene,selected.preset,o,lowerSourceW,lowerSourceH,ratio);
   if(weatherStop)weatherStop();weatherStop=effectLayer(band.querySelector('.sky-canvas'),scene,o,sourceW,sourceH,ratio);
+  plane._menuRoomGeometry={w,h,geometry,roomH,sourceW,sourceH,left,offset,aspect,tilt:o.menuTilt};setSceneReveal(plane,Number(plane.dataset.sceneReveal)||0);
 }
 function preview(){
   if(!selected||!catalog)return;
   if(weatherStop){weatherStop();weatherStop=null;}if(resize){resize.disconnect();resize=null;}
-  const body=$('#reader'),bar=$('#bar');body.replaceChildren();bar.replaceChildren();
+  const body=$('#reader'),bar=$('#bar');
+  const previousArticle=body.querySelector('.sit-book-leaf .reader-book');
+  const previousContent=previousArticle?.querySelector('.reader-paper-scroll');
+  const previousScroll=previousContent?{store:previousArticle.dataset.readerStore,category:previousArticle.dataset.readerCategory,top:previousContent.scrollTop}:null;
+  body.replaceChildren();bar.replaceChildren();
   const pages=focusPages(selected.rows,body.clientWidth||390,body.clientHeight||650);visibleMenuPages=pages;
   menuIndex=clamp(menuIndex,0,pages.length-1);
   G.SitDownBook.mount({body,root:bar,pages,current:menuIndex,tilt:0,memoryKey:'dining:'+selected.preset.id,makePage:i=>paperFor(pages[i],i,i===0),onPage:i=>{menuIndex=i;selectedPhotoKey='';preview();options();}});
@@ -1101,7 +1130,13 @@ function preview(){
   band.append(bandPhoto,effects);
   const lower=el('div','reader-table-band');lower.append(...layers);
   lower.append(surface);plane.prepend(lower,band);
+  const returnButton=el('button','reader-room-back','↑ Back to menu');returnButton.type='button';returnButton.hidden=true;on(returnButton,'click',()=>setSceneReveal(plane,0));plane.append(returnButton);
+  installSceneScroll(body.querySelector('.sit-book-viewport'),plane);
   resize=new ResizeObserver(visualUpdate);resize.observe(plane);visualUpdate();
+  const currentArticle=body.querySelector('.sit-book-leaf .reader-book');
+  if(previousScroll && currentArticle?.dataset.readerStore===previousScroll.store && currentArticle.dataset.readerCategory===previousScroll.category){
+    const currentContent=currentArticle.querySelector('.reader-paper-scroll');if(currentContent){currentContent.scrollTop=previousScroll.top;syncMenuScrollCue(currentContent);}
+  }
 }
 async function start(){
   if(!booth && query.get('store')===originalBoothId){

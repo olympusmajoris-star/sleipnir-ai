@@ -135,3 +135,13 @@ body.phone-only{min-height:100svh;background:#161a19}.phone-only .mast,.phone-on
 .single-photo-row .floating-photo .reader-food-photo{border-radius:0;filter:drop-shadow(var(--shadow-x,0px) calc(var(--shadow-y,3px) + var(--dish-lift,7px)) var(--shadow-blur,8px) rgba(56,34,17,var(--shadow-opacity,.32)))}
 .single-photo-row .floating-photo:before{height:12%;bottom:10%}
 .single-photo-row .missing-image-square{border:1px dashed #88715a;background:#d4bc9440}
+
+/* Category leaf: vertical scrolling remains inside the paper, horizontal turns stay on the book. */
+.reader-paper-scroll{overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;padding-bottom:27px;scrollbar-width:thin;scrollbar-color:#9b826a88 transparent}
+.reader-scroll-cue{position:absolute;bottom:0;left:0;right:0;z-index:8;pointer-events:none;text-align:center;padding:12px 5px 4px;background:linear-gradient(transparent,#efe2c9e8 72%);font:500 10px/1.2 Arial,sans-serif;letter-spacing:.035em;color:#69533a}
+.reader-scroll-cue[hidden]{display:none!important}
+
+/* At the end of the category, offer a quiet hint for the original room. */
+.reader-scroll-cue{border:0;border-radius:0;width:100%;cursor:default}
+.reader-scroll-cue.room-hint{pointer-events:auto;cursor:pointer;font-size:10px}
+.reader-room-back{position:absolute;z-index:9;bottom:8px;left:50%;transform:translateX(-50%);border:1px solid #bda88477;border-radius:16px;background:#27211ce0;color:#fff4df;font:500 12px Arial,sans-serif;padding:7px 14px;white-space:nowrap;cursor:pointer}
