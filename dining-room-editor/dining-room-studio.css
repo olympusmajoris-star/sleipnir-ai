@@ -148,10 +148,28 @@ body.phone-only{min-height:100svh;background:#161a19}.phone-only .mast,.phone-on
 
 /* Reuse the existing Norse motifs as many small drifting pieces, not a large repeating panel. */
 .reader-rune-field{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:var(--rune-opacity,.09);mix-blend-mode:multiply;container-type:size}
-.reader-rune-piece{position:absolute;width:min(var(--rune-size,13%),var(--slot-width,20%),var(--slot-height,20cqh));aspect-ratio:1;display:block;background-repeat:no-repeat;background-size:contain;background-position:center;transform:translate(-50%,-50%);mask-image:radial-gradient(ellipse,black 50%,transparent 77%);animation:sdRunePiece var(--rune-duration,70s) linear infinite;animation-delay:calc(var(--rune-duration,70s) * var(--piece-delay,0));animation-direction:var(--rune-direction,normal);animation-play-state:var(--rune-play,running)}
-@keyframes sdRunePiece{from{left:calc(-0.5 * var(--slot-width,20%))}to{left:calc(100% + 0.5 * var(--slot-width,20%))}}
+.reader-rune-piece{position:absolute;width:var(--rune-size,2%);aspect-ratio:1;display:block;background-repeat:no-repeat;background-size:contain;background-position:center;transform:translate(-50%,-50%);mask-image:radial-gradient(ellipse,black 50%,transparent 77%);animation:sdRunePiece var(--rune-duration,70s) linear infinite;animation-delay:calc(var(--rune-duration,70s) * var(--piece-delay,0));animation-direction:var(--rune-direction,normal);animation-play-state:var(--rune-play,running)}
+@keyframes sdRunePiece{from{left:calc(-1 * var(--runway-margin,20%))}to{left:calc(100% + var(--runway-margin,20%))}}
 @media(prefers-reduced-motion:reduce){.reader-rune-piece{animation:none}}
 
 .dish-artwork-control{margin:12px 0 4px;padding:8px 0;border-top:1px solid #b39d84;color:#493828}.dish-image-status{color:#6c5941;text-align:center;font-size:13px}.reader-room-back{top:7px;bottom:auto;left:auto;right:7px;transform:none;z-index:12;font-size:11px;padding:5px 10px}
 
 .reader-table-tap{position:absolute;left:0;right:0;bottom:0;z-index:10;width:100%;padding:0;border:0;background:transparent;border-radius:0;cursor:pointer;touch-action:manipulation}.reader-table-tap:focus-visible{outline:2px solid #f6e5b9;outline-offset:-4px}
+
+/* Restaurant stationery: stationary ornaments and real catalog accents. */
+.reader-ornament{position:absolute;inset:5px;pointer-events:none;color:var(--ornament-color,#8e6338);border:1px solid currentColor;border-radius:6px;opacity:.60;z-index:1}
+.reader-ornament:before{content:"";position:absolute;inset:3px;border:1px solid currentColor;border-radius:4px;opacity:.45}
+.reader-corner{position:absolute;width:43px;height:43px;overflow:visible;pointer-events:none}
+.reader-corner.tl{left:1px;top:1px}.reader-corner.tr{right:1px;top:1px;transform:scaleX(-1)}.reader-corner.bl{left:1px;bottom:1px;transform:scaleY(-1)}.reader-corner.br{right:1px;bottom:1px;transform:scale(-1)}
+.ornate-paper .reader-section{position:relative;border-bottom:1px solid var(--ornament-color,#8e6338);padding-bottom:8px;letter-spacing:1.6px}
+.ornate-paper .reader-section:after{content:"◆";position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--ornament-color,#8e6338);padding:0 6px;background:#eddfc3}
+.reader-paper-scroll{z-index:3}
+.reader-food-accent{position:absolute;left:17px;right:17px;bottom:29px;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;pointer-events:none;overflow:hidden;color:var(--ornament-color,#8e6338)}
+.reader-accent-title{display:none;font:italic 500 13px Georgia,serif;letter-spacing:.06em;text-align:center;white-space:nowrap}
+.reader-food-accent.has-photos .reader-accent-title{display:block}
+.reader-accent-photos{display:flex;align-items:center;justify-content:center;gap:5px;width:var(--accent-size,85%);min-height:0;flex:1;max-height:150px;opacity:var(--accent-opacity,.85)}
+.reader-accent-photos img{max-width:49%;max-height:100%;width:auto;height:auto;object-fit:contain;filter:drop-shadow(0 3px 4px #422a2433)}
+.reader-accent-photos img:only-child{max-width:85%}
+.reader-accent-foot{font:18px Georgia,serif;line-height:1;opacity:.65}
+.reader-food-accent:not(.has-photos) .reader-accent-photos{display:none}
+.reader-food-accent, .reader-ornament, .reader-food-accent *{pointer-events:none!important}

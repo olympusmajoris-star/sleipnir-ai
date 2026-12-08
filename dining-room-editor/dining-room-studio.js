@@ -5,8 +5,8 @@ const PAGE = 'native-page:sit_down';
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi,n));
 const states = ['Clear sky','Passing clouds','Overcast','Drizzle','Steady rain','Thunderstorm','Snow flurries','Steady snowfall','Sleet','Patchy fog'];
 const weatherIds = ['clear','clouds','overcast','drizzle','rain','storm','flurries','snow','sleet','fog'];
-const editable = ['scene','view','menu','table','finish','weather','intensity','wind','windSpeed','fog','skyMessage','skyStreams','motion','menuScale','menuTilt','skyPosition','skyTone','storeWeather','weatherTown','diningGuests','runes','menuLayout','tableHeight','menuHeight','menuPosition','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRunePieceSize','menuRuneCount','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos','popupPhotoSize'];
-const privateLayoutKeys=new Set(['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','runes','menuRuneOpacity','menuRunePieceSize','menuRuneCount','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos','popupPhotoSize']);
+const editable = ['scene','view','menu','table','finish','weather','intensity','wind','windSpeed','fog','skyMessage','skyStreams','motion','menuScale','menuTilt','skyPosition','skyTone','storeWeather','weatherTown','diningGuests','runes','menuLayout','tableHeight','menuHeight','menuPosition','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRunePieceSize','menuRuneCount','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos','popupPhotoSize','menuOrnament','menuOrnamentColor','menuAccentPhotos','menuAccentOpacity','menuAccentSize'];
+const privateLayoutKeys=new Set(['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','runes','menuRuneOpacity','menuRunePieceSize','menuRuneCount','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos','popupPhotoSize','menuOrnament','menuOrnamentColor','menuAccentPhotos','menuAccentOpacity','menuAccentSize']);
 const hash = text => Array.from(String(text)).reduce((n,c)=>Math.imul(n ^ c.charCodeAt(0),16777619) >>> 0,2166136261);
 function settingsIn(doc) { return doc?.edits?.[PAGE]?.diningRoom || {}; }
 function mergeSettings(doc, store, current, touched) {
@@ -28,7 +28,7 @@ function defaultsFor(catalog, preset) {
   const wx=weatherIds.includes(preset.weather)?preset.weather:'clear';
   return {scene:first.id,view:preset.view||first.view,menu:preset.menu||catalog.menus[0].id,table:family.id,finish:preset.finish||first.finish||family.finishes[0].id,
     weather:wx,intensity:55,wind:-10,windSpeed:30,fog:preset.fog===true,skyMessage:false,skyStreams:false,
-    skyTone:'original',storeWeather:false,weatherTown:'',diningGuests:true,motion:true,menuLayout:'single',tableHeight:42,menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4,menuPhotoSlots:'{}',menuTextSlots:'{}',menuNameWeight:600,menuPriceWeight:600,menuNameColor:'#2a2018',menuPriceColor:'#784528',menuPhotoLift:7,menuShadowX:0,menuShadowY:3,menuShadowBlur:8,menuShadowOpacity:32,menuShadowWidth:80,menuRuneOpacity:9,menuRunePieceSize:13,menuRuneCount:24,menuRuneSpeed:35,menuRuneDirection:'right',menuShowOriginalPhotos:false,popupPhotoSize:100,skyPosition:24,runes:false};
+    skyTone:'original',storeWeather:false,weatherTown:'',diningGuests:true,motion:true,menuLayout:'single',tableHeight:42,menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4,menuPhotoSlots:'{}',menuTextSlots:'{}',menuNameWeight:600,menuPriceWeight:600,menuNameColor:'#2a2018',menuPriceColor:'#784528',menuPhotoLift:7,menuShadowX:0,menuShadowY:3,menuShadowBlur:8,menuShadowOpacity:32,menuShadowWidth:80,menuRuneOpacity:9,menuRunePieceSize:2,menuRuneCount:24,menuRuneSpeed:35,menuRuneDirection:'right',menuShowOriginalPhotos:false,popupPhotoSize:100,menuOrnament:true,menuOrnamentColor:'#8e6338',menuAccentPhotos:true,menuAccentOpacity:85,menuAccentSize:85,skyPosition:24,runes:false};
 }
 function spreadPages(rows) {
   const sections=new Map();
@@ -105,7 +105,16 @@ function hasMoreMenuBelow(top,total,height) {
 }
 function sceneScrollProgress(current,delta){return clamp(current+delta/320,0,1);}
 function shouldLowerMenu(scrollTop,delta,pose){return Number(pose)<.01&&Number(scrollTop)<=2&&delta<0;}
-function artworkLaneSlots(count){const rows=Math.max(1,Math.ceil(Math.sqrt(count*1.5))),base=Math.floor(count/rows),extra=count%rows,slots=[];for(let row=0;row<rows;row++){const n=base+(row<extra?1:0);for(let col=0;col<n;col++)slots.push({row,col,n,rows,phase:((col+.25+.5*(row%2))/n)%1});}return slots;}
+function artworkLaneSlots(count,size=2){
+  const preferred=Math.max(1,Math.ceil(Math.sqrt(count*1.5)));
+  const rows=Math.max(1,Math.min(preferred,Math.floor(145/(size+6))));
+  const base=Math.floor(count/rows),extra=count%rows,slots=[];
+  for(let row=0;row<rows;row++){
+    const n=base+(row<extra?1:0),runway=Math.max(100+size,n*(size+8)),margin=(runway-100)/2;
+    for(let col=0;col<n;col++)slots.push({row,col,n,rows,margin,phase:((col+.25+.5*(row%2))/n)%1});
+  }
+  return slots;
+}
 const publicApi={categoryPages,hasMoreMenuBelow,sceneScrollProgress,shouldLowerMenu,artworkLaneSlots,laydownMenuQuad,settingsIn,mergeSettings,changedByOthers,defaultsFor,spreadPages,tabletopMenuQuad,perspectiveMatrix,selectedArtwork,activeRoom};
 if(typeof module!=='undefined')module.exports=publicApi;
 if(!G.document)return;
@@ -339,7 +348,10 @@ function effective(s){
    o.menuShadowOpacity=valid(o.menuShadowOpacity,32,0,100);
    o.menuShadowWidth=valid(o.menuShadowWidth,80,25,100);
    o.menuRuneOpacity=valid(o.menuRuneOpacity,9,0,100);
-   o.menuRunePieceSize=valid(o.menuRunePieceSize,13,6,100);
+   o.menuRunePieceSize=valid(o.menuRunePieceSize,2,2,150);
+   o.menuOrnament=o.menuOrnament!==false;o.menuAccentPhotos=o.menuAccentPhotos!==false;
+   o.menuOrnamentColor=/^#[0-9a-f]{6}$/i.test(o.menuOrnamentColor)?o.menuOrnamentColor:'#8e6338';
+   o.menuAccentOpacity=valid(o.menuAccentOpacity,85,0,100);o.menuAccentSize=valid(o.menuAccentSize,85,30,100);
    o.menuRuneCount=Math.round(valid(o.menuRuneCount,24,4,36));
    o.menuRuneSpeed=valid(o.menuRuneSpeed,35,0,100);
    o.menuRuneDirection=o.menuRuneDirection==='left'?'left':'right';
@@ -363,6 +375,9 @@ function applyBackup(s, remote) {
       s.touched.add(k);
     }
   }
+  // Owner requested the new artwork size to start at the minimum once.
+  // Preserve every other private layout preference and subsequent changes.
+  try{const key='asgard.runeSize.v3.'+s.preset.id;if(!localStorage.getItem(key)){s.base.menuRunePieceSize=2;s.values.menuRunePieceSize=2;s.touched.delete('menuRunePieceSize');saveLocalLayout(s.preset.id,s.values,['menuRunePieceSize']);keepBackup(s);localStorage.setItem(key,'1');}}catch{}
 }
 function syncStatus(){
   const s=selected;$('#save').disabled=!s||!s.ready||!s.touched.size||s.saving;
@@ -407,7 +422,7 @@ async function save(){
 }
 function change(patch){
    const s=selected;if(!s)return;
-   const layoutKeys=['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRunePieceSize','menuRuneCount','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos','popupPhotoSize'];
+   const layoutKeys=['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRunePieceSize','menuRuneCount','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos','popupPhotoSize','menuOrnament','menuOrnamentColor','menuAccentPhotos','menuAccentOpacity','menuAccentSize'];
    if(s.values.menuLayout==='spread'&&Object.keys(patch).some(k=>layoutKeys.includes(k))){
      patch={menuLayout:'single',menuDescriptions:false,menuHeight:renderOptions.menuHeight,menuPosition:renderOptions.menuPosition,...patch};
    }
@@ -600,6 +615,14 @@ function swatch(color1,color2,cls=''){const s=el('span','chip-swatch '+cls);s.st
    if(slot.enabled)positionFields(host,row,'image');
    const reset=el('button','reset','Use default image square');on(reset,'click',()=>{const slots=photoSlots();delete slots[photoKey(row)];change({menuPhotoSlots:JSON.stringify(slots)});});host.append(reset);
  }
+function accentInspector(host){
+  host.append(el('h3','section-title','Decorative menu accents'),
+    toggle('Ornate border & flourishes','menuOrnament'),colorField('Border and flourish color','menuOrnamentColor'),
+    toggle('Stationary food decoration','menuAccentPhotos'),
+    range('Food accent opacity',0,100,'menuAccentOpacity','%',{reflow:true}),
+    range('Food accent size',30,100,'menuAccentSize','%',{reflow:true}),
+    el('p','layout-note','Food accents use real catalog cutouts, are non-clickable and only occupy available blank paper.'));
+}
 function options(){
   if(phone || !selected)return;
   const host=$('#options');host.replaceChildren();
@@ -643,11 +666,12 @@ function options(){
        range('Shadow width',25,100,'menuShadowWidth','%',{reflow:true}));
      const all=el('button','choice','Apply height and shadow to all dishes');all.type='button';
      on(all,'click',()=>change(Object.fromEntries(['menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth'].map(k=>[k,renderOptions[k]]))));host.append(all);
+     accentInspector(host);
      host.append(el('h3','section-title','Rolling Norse background'),
        toggle('Show Norse artwork','runes'),
        range('Norse opacity',0,100,'menuRuneOpacity','%',{reflow:true}),
-       range('Norse artwork size',6,100,'menuRunePieceSize','%',{reflow:true}),
-       el('p','layout-note','Artwork automatically leaves space between pieces. Reduce quantity to allow larger artwork.'),
+       range('Norse artwork size',2,150,'menuRunePieceSize','%',{reflow:true}),
+       el('p','layout-note','Full-size artwork is not capped. Larger motifs travel with extra spacing and enter in sequence.'),
        range('Norse pieces at once',4,36,'menuRuneCount','',{reflow:true}),
        range('Rolling speed',0,100,'menuRuneSpeed','%',{reflow:true}),
        dropdown('Rolling direction',[{id:'right',label:'Left to right'},{id:'left',label:'Right to left'}],o.menuRuneDirection,menuRuneDirection=>change({menuRuneDirection})));
@@ -658,7 +682,8 @@ function options(){
     if(scene.quietImage && scene.activeView===scene.view)host.append(toggle('Diners and staff','diningGuests'));
   }else if(tab==='menu'){
     group(host,'Menu case and binding',catalog.menus,o.menu,id=>change({menu:id}),m=>swatch(m.cover||m.accent,m.accent,'mini-page'));
-    host.append(toggle('Rolling Norse artwork','runes'),range('Norse opacity',0,100,'menuRuneOpacity','%',{reflow:true}),range('Norse artwork size',6,100,'menuRunePieceSize','%',{reflow:true}),range('Norse pieces at once',4,36,'menuRuneCount','',{reflow:true}),range('Rolling speed',0,100,'menuRuneSpeed','%',{reflow:true}),el('p','layout-note','Book dimensions, tilt, names, prices, image squares and shadow controls are under Layout.'));
+    accentInspector(host);
+    host.append(toggle('Rolling Norse artwork','runes'),range('Norse opacity',0,100,'menuRuneOpacity','%',{reflow:true}),range('Norse artwork size',2,150,'menuRunePieceSize','%',{reflow:true}),range('Norse pieces at once',4,36,'menuRuneCount','',{reflow:true}),range('Rolling speed',0,100,'menuRuneSpeed','%',{reflow:true}),el('p','layout-note','Book dimensions, tilt, names, prices, image squares and shadow controls are under Layout.'));
   }else if(tab==='table'){
     host.append(dropdown('Table material',catalog.tables,o.table,id=>{const t=idIn(catalog.tables,id);change({table:id,finish:t.finishes[0].id});}));
     const family=idIn(catalog.tables,o.table);group(host,family.label+' finishes',family.finishes,o.finish,id=>change({finish:id}),f=>swatch(f.color,f.accent||f.color));
@@ -676,7 +701,7 @@ function options(){
     updateWeatherStatus();
   }
   const reset=el('button','reset','Restore this store’s '+({layout:'menu layout',scene:'room',menu:'menu style',table:'table',weather:'weather and sky'}[tab]));
-  const keys={layout:['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRunePieceSize','menuRuneCount','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos','popupPhotoSize'],scene:['scene','view','diningGuests'],menu:['menu','runes','menuRuneOpacity','menuRunePieceSize','menuRuneCount','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos','popupPhotoSize'],table:['table','finish'],weather:['weather','fog','intensity','wind','windSpeed','skyPosition','skyStreams','skyMessage','motion','skyTone','storeWeather','weatherTown']}[tab];on(reset,'click',()=>change(Object.fromEntries(keys.map(k=>[k,undefined]))));host.append(reset);
+  const keys={layout:['menuLayout','tableHeight','menuHeight','menuPosition','menuScale','menuTilt','menuTextSize','menuDescriptions','menuNameSize','menuPriceSize','menuPhotoSize','menuItemsPerPage','menuPhotoSlots','menuNameWeight','menuPriceWeight','menuTextSlots','menuNameColor','menuPriceColor','menuPhotoLift','menuShadowX','menuShadowY','menuShadowBlur','menuShadowOpacity','menuShadowWidth','menuRuneOpacity','menuRunePieceSize','menuRuneCount','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos','popupPhotoSize','menuOrnament','menuOrnamentColor','menuAccentPhotos','menuAccentOpacity','menuAccentSize'],scene:['scene','view','diningGuests'],menu:['menu','runes','menuRuneOpacity','menuRunePieceSize','menuRuneCount','menuRuneSpeed','menuRuneDirection','menuShowOriginalPhotos','popupPhotoSize','menuOrnament','menuOrnamentColor','menuAccentPhotos','menuAccentOpacity','menuAccentSize'],table:['table','finish'],weather:['weather','fog','intensity','wind','windSpeed','skyPosition','skyStreams','skyMessage','motion','skyTone','storeWeather','weatherTown']}[tab];on(reset,'click',()=>change(Object.fromEntries(keys.map(k=>[k,undefined]))));host.append(reset);
   if(selected.error || selected.menuError){
     const retry=el('button','reset',selected.ready?'Reload saved settings':'Retry loading');
     on(retry,'click',async()=>{const s=selected;if(s.ready && s.touched.size && !confirm('Replace unsaved room edits for this restaurant with the saved settings?'))return;
@@ -726,6 +751,9 @@ function applyMenuText(node){
    node.style.setProperty('--shadow-blur',renderOptions.menuShadowBlur+'px');
    node.style.setProperty('--shadow-opacity',renderOptions.menuShadowOpacity/100);
    node.style.setProperty('--shadow-width',renderOptions.menuShadowWidth+'%');
+   node.style.setProperty('--ornament-color',renderOptions.menuOrnamentColor);
+   node.style.setProperty('--accent-opacity',renderOptions.menuAccentOpacity/100);
+   node.style.setProperty('--accent-size',renderOptions.menuAccentSize+'%');
    node.style.setProperty('--rune-opacity',renderOptions.menuRuneOpacity/100);
    node.style.setProperty('--rune-size',renderOptions.menuRunePieceSize+'%');
    node.style.setProperty('--rune-duration',Math.max(6,105-renderOptions.menuRuneSpeed)+'s');
@@ -756,7 +784,52 @@ function setCrop(el,url,r){
   el.style.backgroundSize=(100/ww)+'% '+(100/hh)+'%';
   el.style.backgroundPosition=(l/(1-ww)*100)+'% '+(t/(1-hh)*100)+'%';
 }
+function menuFlourish(){
+  const ns='http://www.w3.org/2000/svg',frame=el('div','reader-ornament');frame.setAttribute('aria-hidden','true');
+  for(const corner of ['tl','tr','bl','br']){
+    const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 64 64');svg.setAttribute('class','reader-corner '+corner);
+    const paths=[
+      'M4 58 V17 Q4 4 17 4 H58 M9 39 V19 Q9 9 19 9 H39',
+      'M6 36 C24 33 34 20 29 12 C25 6 17 11 20 18 C22 22 27 20 26 16 M36 6 C33 24 20 34 12 29 C6 25 11 17 18 20 C22 22 20 27 16 26',
+      'M11 43 C20 40 28 38 35 31 C40 26 43 20 43 11 M13 47 Q28 49 31 37 Q20 35 13 47 M47 13 Q49 28 37 31 Q35 20 47 13',
+      'M5 54 Q18 52 21 43 M54 5 Q52 18 43 21'
+    ];
+    for(const d of paths){const p=document.createElementNS(ns,'path');p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','1.2');p.setAttribute('stroke-linecap','round');svg.append(p);}
+    const dot=document.createElementNS(ns,'circle');dot.setAttribute('cx','8');dot.setAttribute('cy','8');dot.setAttribute('r','1.8');dot.setAttribute('fill','currentColor');svg.append(dot);frame.append(svg);
+  }
+  return frame;
+}
+function makeFoodAccent(page){
+  const box=el('div','reader-food-accent');box.hidden=true;box.setAttribute('aria-hidden','true');
+  const head=el('div','reader-accent-title','From the kitchen'),photos=el('div','reader-accent-photos');
+  box.append(head,photos,el('div','reader-accent-foot','✧'));
+  const localIds=new Set(page.blocks.filter(b=>b.row).map(b=>String(b.row.id)));
+  const source=(selected.rows||[]).filter(r=>!localIds.has(String(r.id))&&(menuCutoutPhoto(r)||productPhoto(r)));
+  const rank=r=>/burger|quesadilla|steak|pizza|pasta|salmon|chicken|salad|wing|sandwich|taco/i.test(r.name||'')?1:0;
+  source.sort((a,b)=>Number(!!menuCutoutPhoto(b))-Number(!!menuCutoutPhoto(a))||rank(b)-rank(a));
+  box._load=()=>{
+    if(box.dataset.started)return;box.dataset.started='1';
+    const seen=new Set(),chosen=[];
+    for(const r of source){const cat=r.category||'';if(seen.has(cat))continue;seen.add(cat);chosen.push(r);if(chosen.length===2)break;}
+    if(chosen.length<2)for(const r of source){if(chosen.includes(r))continue;chosen.push(r);if(chosen.length===2)break;}
+    for(const r of chosen){
+      const im=el('img');im.alt='';im.draggable=false;im.hidden=true;photos.append(im);
+      const attach=url=>{if(!url||!box.isConnected)return;im.src=url;on(im,'load',()=>{im.hidden=false;box.classList.add('has-photos');});on(im,'error',()=>{im.hidden=true;});};
+      const known=menuCutoutPhoto(r);if(known)attach(known);else resolveDishCutout(r).then(attach);
+    }
+  };
+  return box;
+}
+function syncFoodAccent(content){
+  const box=content.parentElement?.querySelector('.reader-food-accent');if(!box)return;
+  const last=content.lastElementChild;
+  const bottom=last?last.offsetTop+last.offsetHeight:content.clientHeight;
+  const free=content.clientHeight-bottom-40;
+  box.hidden=free<100||content.scrollHeight>content.clientHeight+3;
+  if(!box.hidden){box.style.top=(bottom+12)+'px';box._load?.();}
+}
 function syncMenuScrollCue(content){
+  syncFoodAccent(content);
   const cue=content.parentElement?.querySelector('.reader-scroll-cue');
   if(cue){const more=hasMoreMenuBelow(content.scrollTop,content.scrollHeight,content.clientHeight);cue.hidden=content.clientHeight<=0;const top=content.scrollTop<=2;cue.textContent=more?'More below  ▾':top?'Scroll up to view room  ▴':'End of section';cue.classList.toggle('room-hint',top&&!more);cue.tabIndex=top&&!more?0:-1;cue.setAttribute('aria-hidden',String(!(top&&!more)));}
 }
@@ -774,18 +847,18 @@ function singlePaperFor(page,idx){
   const paper=el('section','reader-paper reference-menu-paper');setCrop(paper,url,paperCrop);
   const [l,t,r,b]=coverCrop;paper.style.left=(paperCrop[0]-l)/(r-l)*100+'%';paper.style.right=(r-paperCrop[2])/(r-l)*100+'%';
   paper.style.top=(paperCrop[1]-t)/(b-t)*100+'%';paper.style.bottom=(b-paperCrop[3])/(b-t)*100+'%';
+  if(o.menuOrnament){paper.classList.add('ornate-paper');paper.append(menuFlourish());}
   if(o.runes){
     const art=['ancient-norse-valknut','ancient-viking-runestone','ancient-viking-carving','ancient-runic-circle'];
     const field=el('div','reader-rune-field');field.setAttribute('aria-hidden','true');
     const count=o.menuRuneCount;
-    for(const slot of artworkLaneSlots(count)){
-      const {row,col,n,rows,phase}=slot,seed=hash(selected.preset.id+'|'+idx+'|'+row+'|'+col);
+    for(const slot of artworkLaneSlots(count,o.menuRunePieceSize)){
+      const {row,col,n,rows,phase,margin}=slot,seed=hash(selected.preset.id+'|'+idx+'|'+row+'|'+col);
       const piece=el('span','reader-rune-piece');
       piece.style.backgroundImage='url("'+SB.url+'/storage/v1/object/public/Vahalla%20bg/'+art[seed%art.length]+'-stockcake.jpg")';
       piece.style.top=((row+.5)*100/rows)+'%';piece.style.left=((col+.5)*100/n)+'%';
       piece.style.setProperty('--piece-delay',String(-phase));
-      piece.style.setProperty('--slot-width',(76/n)+'%');
-      piece.style.setProperty('--slot-height',(76/rows)+'cqh');
+      piece.style.setProperty('--runway-margin',margin+'%');
       field.append(piece);
     }
     paper.append(field);
@@ -801,6 +874,7 @@ function singlePaperFor(page,idx){
   }
   if(!page.blocks.length)content.append(el('p','reader-description',selected.catalogReady?'No menu items for this restaurant yet.':selected.menuError||'Loading dishes…'));
   const cue=el('button','reader-scroll-cue','More below  ▾');cue.type='button';cue.hidden=true;cue.setAttribute('aria-hidden','true');on(cue,'click',()=>{if(content.scrollTop<=2&&!hasMoreMenuBelow(content.scrollTop,content.scrollHeight,content.clientHeight)){const plane=content.closest('.sit-book-plane');if(plane)animateSceneReveal(plane,1);}});
+  if(o.menuAccentPhotos)paper.append(makeFoodAccent(page));
   paper.append(content,cue);on(content,'scroll',()=>syncMenuScrollCue(content),{passive:true});requestAnimationFrame(()=>syncMenuScrollCue(content));article.append(paper);
   if(['brass-post','field-guide'].includes(chosen.binding))article.append(el('span','reader-rivets'));
   if(chosen.binding==='clipboard')article.append(el('span','reader-clip'));
