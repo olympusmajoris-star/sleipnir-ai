@@ -147,9 +147,11 @@ body.phone-only{min-height:100svh;background:#161a19}.phone-only .mast,.phone-on
 .reader-room-back{position:absolute;z-index:9;bottom:8px;left:50%;transform:translateX(-50%);border:1px solid #bda88477;border-radius:16px;background:#27211ce0;color:#fff4df;font:500 12px Arial,sans-serif;padding:7px 14px;white-space:nowrap;cursor:pointer}
 
 /* Reuse the existing Norse motifs as many small drifting pieces, not a large repeating panel. */
-.reader-rune-field{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:var(--rune-opacity,.09);mix-blend-mode:multiply}
-.reader-rune-piece{position:absolute;width:calc(var(--rune-size,13%) * var(--piece-size,1));aspect-ratio:1;display:block;background-repeat:no-repeat;background-size:contain;background-position:center;mask-image:radial-gradient(ellipse,black 50%,transparent 77%);animation:sdRunePiece calc(var(--rune-duration,70s) * var(--piece-speed,1)) linear infinite;animation-delay:calc(var(--rune-duration,70s) * var(--piece-speed,1) * var(--piece-delay,0));animation-direction:var(--rune-direction,normal);animation-play-state:var(--rune-play,running)}
-@keyframes sdRunePiece{from{left:-25%;transform:translateY(3px)}to{left:105%;transform:translateY(-3px)}}
+.reader-rune-field{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:var(--rune-opacity,.09);mix-blend-mode:multiply;container-type:size}
+.reader-rune-piece{position:absolute;width:min(var(--rune-size,13%),var(--slot-width,20%),var(--slot-height,20cqh));aspect-ratio:1;display:block;background-repeat:no-repeat;background-size:contain;background-position:center;transform:translate(-50%,-50%);mask-image:radial-gradient(ellipse,black 50%,transparent 77%);animation:sdRunePiece var(--rune-duration,70s) linear infinite;animation-delay:calc(var(--rune-duration,70s) * var(--piece-delay,0));animation-direction:var(--rune-direction,normal);animation-play-state:var(--rune-play,running)}
+@keyframes sdRunePiece{from{left:calc(-0.5 * var(--slot-width,20%))}to{left:calc(100% + 0.5 * var(--slot-width,20%))}}
 @media(prefers-reduced-motion:reduce){.reader-rune-piece{animation:none}}
 
 .dish-artwork-control{margin:12px 0 4px;padding:8px 0;border-top:1px solid #b39d84;color:#493828}.dish-image-status{color:#6c5941;text-align:center;font-size:13px}.reader-room-back{top:7px;bottom:auto;left:auto;right:7px;transform:none;z-index:12;font-size:11px;padding:5px 10px}
+
+.reader-table-tap{position:absolute;left:0;right:0;bottom:0;z-index:10;width:100%;padding:0;border:0;background:transparent;border-radius:0;cursor:pointer;touch-action:manipulation}.reader-table-tap:focus-visible{outline:2px solid #f6e5b9;outline-offset:-4px}

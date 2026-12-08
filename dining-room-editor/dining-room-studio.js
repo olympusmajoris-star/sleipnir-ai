@@ -104,7 +104,9 @@ function hasMoreMenuBelow(top,total,height) {
   return height>0 && total-top-height>3;
 }
 function sceneScrollProgress(current,delta){return clamp(current+delta/320,0,1);}
-const publicApi={categoryPages,hasMoreMenuBelow,sceneScrollProgress,laydownMenuQuad,settingsIn,mergeSettings,changedByOthers,defaultsFor,spreadPages,tabletopMenuQuad,perspectiveMatrix,selectedArtwork,activeRoom};
+function shouldLowerMenu(scrollTop,delta,pose){return Number(pose)<.01&&Number(scrollTop)<=2&&delta<0;}
+function artworkLaneSlots(count){const rows=Math.max(1,Math.ceil(Math.sqrt(count*1.5))),base=Math.floor(count/rows),extra=count%rows,slots=[];for(let row=0;row<rows;row++){const n=base+(row<extra?1:0);for(let col=0;col<n;col++)slots.push({row,col,n,rows,phase:((col+.25+.5*(row%2))/n)%1});}return slots;}
+const publicApi={categoryPages,hasMoreMenuBelow,sceneScrollProgress,shouldLowerMenu,artworkLaneSlots,laydownMenuQuad,settingsIn,mergeSettings,changedByOthers,defaultsFor,spreadPages,tabletopMenuQuad,perspectiveMatrix,selectedArtwork,activeRoom};
 if(typeof module!=='undefined')module.exports=publicApi;
 if(!G.document)return;
 const $=s=>document.querySelector(s);
@@ -608,7 +610,7 @@ function options(){
      readable.type='button';
      on(readable,'click',()=>change({menuLayout:'single',menuHeight:65,menuPosition:100,menuTextSize:14,menuDescriptions:false,menuScale:100,menuTilt:8,menuNameSize:16,menuPriceSize:16,menuPhotoSize:84,menuItemsPerPage:4}));
      host.append(readable,
-       el('p','layout-note','One category per page. Scroll down inside the menu for every dish in that category. Turn left or right to change categories. At the end, swipe up again to reveal the room; swipe down to return. Tap a dish for its details.'),
+       el('p','layout-note','The menu starts flat. Tap the table or menu to raise it. Scroll down to browse dishes; scroll back to the top and then scroll up again to lower the menu. Turn left or right to change categories.'),
        range('Table height',20,80,'tableHeight','%'),
        range('Menu vertical position (up / down)',0,100,'menuPosition','%'),
        range('Menu height',22,86,'menuHeight','%',{reflow:true}),
@@ -645,6 +647,7 @@ function options(){
        toggle('Show Norse artwork','runes'),
        range('Norse opacity',0,100,'menuRuneOpacity','%',{reflow:true}),
        range('Norse artwork size',6,100,'menuRunePieceSize','%',{reflow:true}),
+       el('p','layout-note','Artwork automatically leaves space between pieces. Reduce quantity to allow larger artwork.'),
        range('Norse pieces at once',4,36,'menuRuneCount','',{reflow:true}),
        range('Rolling speed',0,100,'menuRuneSpeed','%',{reflow:true}),
        dropdown('Rolling direction',[{id:'right',label:'Left to right'},{id:'left',label:'Right to left'}],o.menuRuneDirection,menuRuneDirection=>change({menuRuneDirection})));
@@ -755,7 +758,7 @@ function setCrop(el,url,r){
 }
 function syncMenuScrollCue(content){
   const cue=content.parentElement?.querySelector('.reader-scroll-cue');
-  if(cue){const more=hasMoreMenuBelow(content.scrollTop,content.scrollHeight,content.clientHeight);cue.hidden=content.clientHeight<=0;cue.textContent=more?'More below  ▾':'Swipe up to view room  ▴';cue.classList.toggle('room-hint',!more);cue.tabIndex=more?-1:0;cue.setAttribute('aria-hidden',String(more));}
+  if(cue){const more=hasMoreMenuBelow(content.scrollTop,content.scrollHeight,content.clientHeight);cue.hidden=content.clientHeight<=0;const top=content.scrollTop<=2;cue.textContent=more?'More below  ▾':top?'Scroll up to view room  ▴':'End of section';cue.classList.toggle('room-hint',top&&!more);cue.tabIndex=top&&!more?0:-1;cue.setAttribute('aria-hidden',String(!(top&&!more)));}
 }
 function singlePaperFor(page,idx){
   const o=renderOptions,style=idIn(catalog.menus,o.menu);
@@ -774,16 +777,15 @@ function singlePaperFor(page,idx){
   if(o.runes){
     const art=['ancient-norse-valknut','ancient-viking-runestone','ancient-viking-carving','ancient-runic-circle'];
     const field=el('div','reader-rune-field');field.setAttribute('aria-hidden','true');
-    const count=o.menuRuneCount,rows=Math.min(6,Math.max(3,Math.ceil(count/6))),columns=Math.ceil(count/rows);
-    for(let i=0;i<count;i++){
-      const row=i%rows,col=Math.floor(i/rows),seed=hash(selected.preset.id+'|'+idx+'|'+i);
-      const phase=(col+(row*.19)%1+(seed%11)/35)/columns%1;
+    const count=o.menuRuneCount;
+    for(const slot of artworkLaneSlots(count)){
+      const {row,col,n,rows,phase}=slot,seed=hash(selected.preset.id+'|'+idx+'|'+row+'|'+col);
       const piece=el('span','reader-rune-piece');
       piece.style.backgroundImage='url("'+SB.url+'/storage/v1/object/public/Vahalla%20bg/'+art[seed%art.length]+'-stockcake.jpg")';
-      piece.style.top=(4+row*88/rows+(seed%5))+'%';piece.style.left=(phase*100)+'%';
+      piece.style.top=((row+.5)*100/rows)+'%';piece.style.left=((col+.5)*100/n)+'%';
       piece.style.setProperty('--piece-delay',String(-phase));
-      piece.style.setProperty('--piece-speed',String(.85+(seed%41)/100));
-      piece.style.setProperty('--piece-size',String(.8+(seed%36)/100));
+      piece.style.setProperty('--slot-width',(76/n)+'%');
+      piece.style.setProperty('--slot-height',(76/rows)+'cqh');
       field.append(piece);
     }
     paper.append(field);
@@ -798,7 +800,7 @@ function singlePaperFor(page,idx){
     content.append(readerRow(block.row));
   }
   if(!page.blocks.length)content.append(el('p','reader-description',selected.catalogReady?'No menu items for this restaurant yet.':selected.menuError||'Loading dishes…'));
-  const cue=el('button','reader-scroll-cue','More below  ▾');cue.type='button';cue.hidden=true;cue.setAttribute('aria-hidden','true');on(cue,'click',()=>{if(!hasMoreMenuBelow(content.scrollTop,content.scrollHeight,content.clientHeight)){const plane=content.closest('.sit-book-plane');if(plane)animateSceneReveal(plane,1);}});
+  const cue=el('button','reader-scroll-cue','More below  ▾');cue.type='button';cue.hidden=true;cue.setAttribute('aria-hidden','true');on(cue,'click',()=>{if(content.scrollTop<=2&&!hasMoreMenuBelow(content.scrollTop,content.scrollHeight,content.clientHeight)){const plane=content.closest('.sit-book-plane');if(plane)animateSceneReveal(plane,1);}});
   paper.append(content,cue);on(content,'scroll',()=>syncMenuScrollCue(content),{passive:true});requestAnimationFrame(()=>syncMenuScrollCue(content));article.append(paper);
   if(['brass-post','field-guide'].includes(chosen.binding))article.append(el('span','reader-rivets'));
   if(chosen.binding==='clipboard')article.append(el('span','reader-clip'));
@@ -1131,7 +1133,8 @@ function setSceneReveal(plane,value){
     pages.style.transform='matrix3d('+perspectiveMatrix(quad,w,h,geometry.width,geometry.height).join(',')+')';
   }
   pages.style.pointerEvents=a>.5?'none':'';
-  const back=plane.querySelector('.reader-room-back');if(back){back.hidden=false;back.textContent=a>=.4?'↑ Back to menu':'↓ Lower menu';back.setAttribute('aria-label',a>=.4?'Back to menu':'Lower menu to see room');}
+  const back=plane.querySelector('.reader-room-back');if(back){back.hidden=false;back.textContent=a>=.4?'↑ Raise menu':'↓ Lower menu';back.setAttribute('aria-label',a>=.4?'Raise menu':'Lower menu to see room');}
+  const tap=plane.querySelector('.reader-table-tap');if(tap){tap.hidden=a<.98;tap.style.top=clamp(tableEdge*fullH,0,h*.86)+'px';}
 }
 function stopSceneAnimation(plane){if(plane._sceneAnimation)cancelAnimationFrame(plane._sceneAnimation);plane._sceneAnimation=0;delete plane.dataset.sceneRevealTarget;}
 function animateSceneReveal(plane,target){
@@ -1148,29 +1151,34 @@ function animateSceneReveal(plane,target){
   plane._sceneAnimation=requestAnimationFrame(frame);
 }
 function installSceneScroll(viewport,plane){
-  const active=()=>Number(plane.dataset.sceneReveal)||0;
+  const active=()=>Number(plane.dataset.sceneRevealTarget??plane.dataset.sceneReveal)||0;
   const content=()=>plane.querySelector('.sit-book-leaf .reader-paper-scroll');
   const zoomed=()=>Number(viewport.dataset.zoom||1)>1.001;
-  const atEnd=()=>{const c=content();return c&& !hasMoreMenuBelow(c.scrollTop,c.scrollHeight,c.clientHeight);};
-  const change=delta=>{stopSceneAnimation(plane);setSceneReveal(plane,sceneScrollProgress(active(),delta));};
+  let wheelStartedInsideList=false,lastWheel=0,lastDirection=0;
   on(viewport,'wheel',e=>{
-    if(e.ctrlKey||zoomed()||Math.abs(e.deltaY)<Math.abs(e.deltaX)*1.15)return;
-    if(active()>0||(e.deltaY>0&&atEnd())){
-      e.preventDefault();e.stopPropagation();change(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?viewport.clientHeight:1));
-    }
+    if(e.ctrlKey||zoomed()||Math.abs(e.deltaY)<Math.abs(e.deltaX)*1.15||!e.deltaY)return;
+    const now=performance.now(),c=content(),top=c?.scrollTop??0;
+    const direction=Math.sign(e.deltaY);
+    if(now-lastWheel>160||direction!==lastDirection)wheelStartedInsideList=top>2;
+    lastWheel=now;lastDirection=direction;
+    // Downward wheel motion is always ordinary list scrolling. A fresh
+    // upward gesture at the very top is the only gesture that lowers the book.
+    if(e.deltaY>=0||wheelStartedInsideList||!shouldLowerMenu(top,e.deltaY,active()))return;
+    e.preventDefault();e.stopPropagation();animateSceneReveal(plane,1);
   },{passive:false,capture:true});
   let gesture=null;
-  on(viewport,'touchstart',e=>{if(e.touches.length!==1||zoomed()){gesture=null;return;}
-    const t=e.touches[0];gesture={x:t.clientX,y:t.clientY,last:t.clientY,fromMenu:!!e.target.closest?.('.reader-paper-scroll,.reader-scroll-cue')};
+  on(viewport,'touchstart',e=>{
+    if(e.touches.length!==1||zoomed()){gesture=null;return;}
+    const t=e.touches[0];gesture={x:t.clientX,y:t.clientY,atTop:(content()?.scrollTop??0)<=2,raised:active()<.01};
   },{passive:true});
   on(viewport,'touchmove',e=>{
     if(!gesture||e.touches.length!==1||zoomed()){gesture=null;return;}
-    const t=e.touches[0],dx=t.clientX-gesture.x,dy=t.clientY-gesture.y,delta=gesture.last-t.clientY;gesture.last=t.clientY;
-    if(Math.abs(dy)<8||Math.abs(dy)<Math.abs(dx)*1.15)return;
-    if(active()>0||(delta>0&&atEnd())){
-      if(e.cancelable)e.preventDefault();
-      change(delta*1.6);
-    }
+    const t=e.touches[0],dx=t.clientX-gesture.x,dy=t.clientY-gesture.y;
+    // Finger moving DOWN means scrolling toward the top of the list.
+    // Finger moving UP only browses dishes; never lower the book.
+    if(!gesture.raised||!gesture.atTop||dy<26||dy<Math.abs(dx)*1.25||!shouldLowerMenu(content()?.scrollTop??0,-dy,active()))return;
+    if(e.cancelable)e.preventDefault();
+    gesture=null;animateSceneReveal(plane,1);
   },{passive:false});
   const clear=()=>{gesture=null;};on(viewport,'touchend',clear,{passive:true});on(viewport,'touchcancel',clear,{passive:true});
 }
@@ -1252,10 +1260,12 @@ function preview(){
   const lower=el('div','reader-table-band');lower.append(...layers);
   lower.append(surface);plane.prepend(lower,band);
   const returnButton=el('button','reader-room-back','↓ Lower menu');returnButton.type='button';returnButton.setAttribute('aria-label','Lower menu to see room');on(returnButton,'click',()=>animateSceneReveal(plane,Number(plane.dataset.sceneRevealTarget??plane.dataset.sceneReveal)>=.4?0:1));plane.append(returnButton);
+  const tableTap=el('button','reader-table-tap');tableTap.type='button';tableTap.hidden=true;tableTap.setAttribute('aria-label','Tap table or menu to raise menu');on(tableTap,'click',()=>animateSceneReveal(plane,0));plane.append(tableTap);
   installSceneScroll(body.querySelector('.sit-book-viewport'),plane);
   resize=new ResizeObserver(visualUpdate);resize.observe(plane);visualUpdate();
   const currentArticle=body.querySelector('.sit-book-leaf .reader-book');
-  if(previousScroll && currentArticle?.dataset.readerStore===previousScroll.store && previousScroll.reveal>0)setSceneReveal(plane,previousScroll.reveal);
+  const sameStore=previousScroll&&currentArticle?.dataset.readerStore===previousScroll.store;
+  setSceneReveal(plane,sameStore?previousScroll.reveal:1);
   if(previousScroll && currentArticle?.dataset.readerStore===previousScroll.store && currentArticle.dataset.readerCategory===previousScroll.category){
     const currentContent=currentArticle.querySelector('.reader-paper-scroll');if(currentContent){currentContent.scrollTop=previousScroll.top;syncMenuScrollCue(currentContent);}
   }
