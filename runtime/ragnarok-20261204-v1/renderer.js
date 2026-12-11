@@ -235,7 +235,7 @@
     {id:'pharmacy',label:'Pharmacy',x:.625,y:.58,size:82},
     {id:'valhalla',label:'Valhalla',x:.875,y:.58,size:82,asset:'valhalla-icon.svg'},
     {id:'picscan',label:'Odin ID',x:.125,y:.73,size:82,asset:'odin-id-matte-1203.webp'},
-    {id:'virtualshop',label:'Live Shop',x:.375,y:.73,size:82,asset:'live-shop-matte-1203.webp'},
+    {id:'virtualshop',label:'Patch',x:.375,y:.73,size:82,asset:'live-shop-matte-1203.webp'},
     {id:'p2p',label:'P2P',x:.625,y:.73,size:82,asset:'p2p-icon.svg'},
     {id:'talktoorder',label:'Talk to Order',x:.875,y:.73,size:82,asset:'talk-to-order-sandstone-1204.webp'}
   ];
@@ -2996,7 +2996,7 @@
     onLoad(){
       // Keep all stable object keys and user positioning; migrate only the old default names.
       if(sc.P['object.picscan.labelText']==='PicScan')sc.P['object.picscan.labelText']='Odin ID';
-      if(sc.P['object.virtualshop.labelText']==='Virtual Shop')sc.P['object.virtualshop.labelText']='Live Shop';
+      if(['Virtual Shop','Live Shop'].includes(sc.P['object.virtualshop.labelText']))sc.P['object.virtualshop.labelText']='Patch';
     },
     onShow(){M.motionFrame=null;openLinkedShadowPreview();if(M.previewClock==null)M.previewClock=N('clock.hour');if(M.innerPreviewClock==null)M.innerPreviewClock=N('clock.hour');updateSkyReadout(true);M.active=true;M.clip=null;goClip(activeSource());syncVideos();},
     onHide(){M.markerPreview=null;if(M.searchDialog?.open)M.searchDialog.close();M.active=false;Object.values(media).forEach(m=>m.video?.pause());M.drag=null;},
