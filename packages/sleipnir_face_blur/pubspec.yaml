@@ -1,0 +1,22 @@
+name: sleipnir_face_blur
+description: Pixelates faces in the phone camera video before it is sent (LiveKit / flutter_webrtc), for Sleipnir Patch.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.10.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_webrtc: any
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.sleipnir.faceblur
+        pluginClass: SleipnirFaceBlurPlugin
+      ios:
+        pluginClass: SleipnirFaceBlurPlugin

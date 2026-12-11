@@ -1,0 +1,48 @@
+group 'com.sleipnir.faceblur'
+version '1.0'
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.1.0'
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    if (project.android.hasProperty("namespace")) {
+        namespace 'com.sleipnir.faceblur'
+    }
+    compileSdkVersion 35
+
+    defaultConfig {
+        minSdkVersion 21
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+
+    lintOptions {
+        disable 'InvalidPackage'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    // WebRTC classes come from flutter_webrtc inside the app; only needed to compile here.
+    compileOnly 'io.github.webrtc-sdk:android:144.7559.01'
+    implementation 'com.google.mlkit:face-detection:16.1.7'
+}
