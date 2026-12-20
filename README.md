@@ -7,3 +7,4 @@ Changes from 0.1.1:
 - pubspec: only android, ios and web are declared (Sleipnir builds no desktop apps).
 - android: consumer ProGuard rules so release builds keep JNA.
 - ios/Frameworks (the 170 MB Vosk binaries) are left out for now: iOS builds need them added back first.
+- lib/src/stubs/ffi_stub.dart: the web stub's `external` members replaced with throwing bodies (dart2js rejects non-JS `external`), so web builds compile.

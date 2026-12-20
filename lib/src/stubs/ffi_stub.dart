@@ -43,19 +43,19 @@ class Pointer<T extends NativeType> extends NativeType {
   T operator [](int index) => throw UnimplementedError();
   void operator []=(int index, T value) => throw UnimplementedError();
   Pointer<U> cast<U extends NativeType>() => Pointer<U>.fromAddress(0);
-  external T get value;
-  external set value(T value);
-  external Pointer<T> operator +(int offset);
-  external Pointer<T> operator -(int offset);
-  external Pointer<T> elementAt(int index);
-  external void free();
+  T get value => throw UnimplementedError();
+  set value(T value) => throw UnimplementedError();
+  Pointer<T> operator +(int offset) => throw UnimplementedError();
+  Pointer<T> operator -(int offset) => throw UnimplementedError();
+  Pointer<T> elementAt(int index) => throw UnimplementedError();
+  void free() {}
   dynamic asTypedList(int length) => throw UnimplementedError();
-  external R asFunction<R extends Function>();
+  R asFunction<R extends Function>() => throw UnimplementedError();
 }
 
 extension PointerPointerPrefix on Pointer<Pointer<NativeType>> {
-  external Pointer<NativeType> get value;
-  external set value(Pointer<NativeType> value);
+  Pointer<NativeType> get value => throw UnimplementedError();
+  set value(Pointer<NativeType> value) => throw UnimplementedError();
 }
 
 class Allocator {
