@@ -105,7 +105,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 const $=id=>document.getElementById(id);
 const DOC='odin_voice';
 const VOICES=['alloy','ash','ballad','cedar','coral','echo','marin','sage','shimmer','verse'];
-const ACCENTS=[['Norwegian','a light Norwegian accent with a gentle sing-song melody'],['American','a natural American accent'],['Southern US','a warm Southern US accent'],['British','a soft British accent'],['Irish','a light Irish accent'],['Australian','a relaxed Australian accent'],['No accent note','']];
+const ACCENTS=[['Norwegian','a strong, unmistakable Norwegian accent with a sing-song Scandinavian melody'],['American','a clear, natural General American accent'],['Southern US','a strong, unmistakable Southern US drawl'],['British','a strong, unmistakable posh British (London) accent'],['Irish','a strong, unmistakable Irish accent'],['Australian','a strong, unmistakable Australian accent'],['No accent note','']];
 const PERSONAS=[['Goddess (now)','Norse flavor, warm, kind and polite, like a friendly helper who has you covered. Short, never slang, never bossy.'],['Bestie / pal','A modern woman who talks like a best friend to the ladies and a good pal to the guys. Easygoing, upbeat and fun, a little playful teasing, always has your back. Short and natural, never rude.']];
 let S=null, savedJson='', saving=false, audio=null;
 
@@ -141,7 +141,7 @@ function render(){
 }
 function chips(){
   const a=$('accents');a.innerHTML='';
-  for(const [label,txt] of ACCENTS){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{let s=$('sound').value.replace(/\s*Accent:[^.]*\.?/i,'').trim();if(txt)s=(s?s+' ':'')+'Accent: '+txt+'.';$('sound').value=s;dirty();};a.append(b);}
+  for(const [label,txt] of ACCENTS){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{let s=$('sound').value.replace(/\s*Accent:[^.]*\.?/i,'').replace(/\s*Keep the accent[^.]*\.?/i,'').trim();if(txt)s='Accent: '+txt+'. Keep the accent strong and clearly noticeable in every sentence.'+(s?' '+s:'');$('sound').value=s;dirty();};a.append(b);}
   const p=$('personas');p.innerHTML='';
   for(const [label,txt] of PERSONAS){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{$('personality').value=txt;dirty();};p.append(b);}
 }
