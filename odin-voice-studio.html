@@ -44,6 +44,8 @@ textarea:focus,input[type=text]:focus{outline:none;border-color:#3c6b8a}
 .now{display:flex;gap:10px;align-items:center;padding:10px;border:1px dashed var(--line);border-radius:10px;margin-top:10px;color:var(--mut);font-size:12px}
 .now b{color:var(--text)}
 #viewonly{display:none;padding:40px 20px;text-align:center;color:var(--mut)}
+main.locked{opacity:.45;pointer-events:none;filter:grayscale(.3)}
+#lockNote{display:none;max-width:1280px;margin:12px auto 0;padding:10px 16px;color:var(--hl)}#lockNote.on{display:block}
 html.viewonly main{display:none} html.viewonly #viewonly{display:block} html.viewonly #saveBtn{display:none}
 dialog.wb-help{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:420px}
 dialog.wb-help input{width:100%;margin:6px 0;padding:8px;border-radius:8px;border:1px solid var(--line);background:#0c131a;color:var(--text)}
@@ -60,6 +62,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <button id="connectBtn" hidden>Connect owner</button>
   <button id="saveBtn" class="primary" disabled>Save to app</button>
 </header>
+<div id="lockNote">Your saved settings are locked to your owner account. Press <b>Connect owner</b> (top right) to load and change them.</div>
 <div id="viewonly">Open the studio on your computer to change Odin's voice.</div>
 <main>
   <div class="col">
@@ -118,6 +121,7 @@ function ownerWin(){try{if(top.location.origin===location.origin)return top;}cat
 // Same tab-only owner sign-in the rest of the studio uses.
 function restore(){try{if(StudioJobs.current())return;const s=JSON.parse(sessionStorage.getItem('studioAi.ownerSession.v1')||'null');const c=StudioTransferConfig;if(s&&s.user&&s.user.id===c.owner&&s.access_token&&s.refresh_token)ownerWin().__asgardStudioOwnerSession=s;}catch{}}
 function remember(){try{const s=StudioJobs.current();if(s&&s.access_token)sessionStorage.setItem('studioAi.ownerSession.v1',JSON.stringify({access_token:s.access_token,refresh_token:s.refresh_token,expires_at:Number(s.expires_at),expires_in:s.expires_in,user:{id:s.user&&s.user.id}}));}catch{}}
+function lock(on){document.querySelector('main').classList.toggle('locked',on);$('lockNote').classList.toggle('on',on);}
 function state(t,cls){const e=$('state');e.textContent=t;e.className=cls||'';}
 
 function read(){
@@ -149,15 +153,15 @@ function fill(d){
   $('sound').value=d.sound||'';$('personality').value=d.personality||'';
   const l=d.lines||{};$('lThanks').value=l.thanks||"You're welcome!";$('lAllset').value=l.allset||'Will that be all?';$('lMore').value=l.more||'What else can I get for you?';
   $('testLine').value=d.test_line||"Hey! Two Big Macs and a large fry from McDonald's, that's eighteen forty with delivery. Want me to send it?";
-  render();chips();savedJson=JSON.stringify(read());dirty();state('● Saved','ok');
+  render();chips();savedJson=JSON.stringify(read());dirty();state('● Saved','ok');$('saveBtn').disabled=true;
 }
 
 async function load(){
   restore();
-  if(!StudioJobs.current()){state('Connect your owner account to edit','bad');$('connectBtn').hidden=false;return;}
+  if(!StudioJobs.current()){fill({});lock(true);state('Not connected','bad');$('connectBtn').hidden=false;return;}
   try{
     const rows=await StudioJobs.request('/rest/v1/studio_designs?id=eq.'+DOC+'&select=data,updated_at');remember();
-    $('connectBtn').hidden=true;fill((rows&&rows[0]&&rows[0].data)||{});
+    $('connectBtn').hidden=true;lock(false);fill((rows&&rows[0]&&rows[0].data)||{});
   }catch(e){state(e.message||'Could not load','bad');$('connectBtn').hidden=!!StudioJobs.current();}
 }
 async function save(){
