@@ -59,10 +59,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <button id="backBtn" title="Back to the studio">← Studio</button>
   <h1>Odin · Voice &amp; personality<small>what users hear when they say “Odin”</small></h1>
   <span id="state">Loading…</span>
-  <button id="connectBtn" hidden>Connect owner</button>
-  <button id="saveBtn" class="primary" disabled>Save to app</button>
+    <button id="saveBtn" class="primary" disabled>Save</button>
 </header>
-<div id="lockNote">Your saved settings are locked to your owner account. Press <b>Connect owner</b> (top right) to load and change them.</div>
 <div id="viewonly">Open the studio on your computer to change Odin's voice.</div>
 <main>
   <div class="col">
@@ -93,17 +91,15 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   </div>
   <div class="col">
     <section class="box">
-      <h2>Try it <button class="info" title="Type anything and play it with the voice, speed and sound above. Nothing changes in the app until you press Save to app.">i</button></h2>
+      <h2>Try it <button class="info" title="Type anything and play it with the voice, speed and sound above. Nothing changes in the app until you tell Claude to put it live.">i</button></h2>
       <textarea id="testLine" rows="4"></textarea>
       <div class="row" style="margin-top:10px"><button id="playBtn" class="primary">▶ Play</button><span id="playState"></span></div>
       <div class="now" id="now"></div>
-      <p class="note">Saved changes go live the next time someone says “Odin”. No app update needed.</p>
+      <p class="note">Save keeps your changes here in the studio. Tell Claude when you want them in the app: no app update needed, she uses them the next time someone says “Odin”.</p>
     </section>
   </div>
 </main>
 <script src="studio-transfer-config.js"></script>
-<script src="studio-auth-core.js"></script>
-<script src="studio-jobs.js"></script>
 <script>
 (function(){'use strict';
 const $=id=>document.getElementById(id);
@@ -117,12 +113,13 @@ let S=null, savedJson='', saving=false, audio=null;
 const topSearch=(()=>{try{return top.location.search}catch{return ''}})();
 if(Math.min(screen.width,innerWidth)<820&&!/[?&]edit=1/.test(location.search+topSearch))document.documentElement.classList.add('viewonly');
 
-function ownerWin(){try{if(top.location.origin===location.origin)return top;}catch{}return window;}
-// Same tab-only owner sign-in the rest of the studio uses.
-function restore(){try{if(StudioJobs.current())return;const s=JSON.parse(sessionStorage.getItem('studioAi.ownerSession.v1')||'null');const c=StudioTransferConfig;if(s&&s.user&&s.user.id===c.owner&&s.access_token&&s.refresh_token)ownerWin().__asgardStudioOwnerSession=s;}catch{}}
-function remember(){try{const s=StudioJobs.current();if(s&&s.access_token)sessionStorage.setItem('studioAi.ownerSession.v1',JSON.stringify({access_token:s.access_token,refresh_token:s.refresh_token,expires_at:Number(s.expires_at),expires_in:s.expires_in,user:{id:s.user&&s.user.id}}));}catch{}}
-function lock(on){document.querySelector('main').classList.toggle('locked',on);$('lockNote').classList.toggle('on',on);}
+const C=window.StudioTransferConfig;
+async function call(body){
+  const r=await fetch(C.url+'/functions/v1/odin-voice-studio',{method:'POST',headers:{apikey:C.key,Authorization:'Bearer '+C.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.message||('Request failed ('+r.status+')'));return j;
+}
 function state(t,cls){const e=$('state');e.textContent=t;e.className=cls||'';}
+let live={};
 
 function read(){
   return {voice:S.voice,speed:Number($('speed').value),sound:$('sound').value.trim(),personality:$('personality').value.trim(),
@@ -157,28 +154,25 @@ function fill(d){
 }
 
 async function load(){
-  restore();
-  if(!StudioJobs.current()){fill({});lock(true);state('Not connected','bad');$('connectBtn').hidden=false;return;}
   try{
-    const rows=await StudioJobs.request('/rest/v1/studio_designs?id=eq.'+DOC+'&select=data,updated_at');remember();
-    $('connectBtn').hidden=true;lock(false);fill((rows&&rows[0]&&rows[0].data)||{});
-  }catch(e){state(e.message||'Could not load','bad');$('connectBtn').hidden=!!StudioJobs.current();}
+    const r=await call({action:'load'});live=r.live||{};fill(r.settings||{});
+    state(r.from==='draft'?'● Your studio version':'● Same as the app','ok');
+  }catch(e){fill({});state(e.message||'Could not load','bad');}
 }
+function sameAsLive(d){const L=live||{},l=L.lines||{};return d.voice===L.voice&&Number(d.speed)===Number(L.speed)&&d.sound===(L.sound||'')&&d.personality===(L.personality||'')&&d.lines.thanks===(l.thanks||'')&&d.lines.allset===(l.allset||'')&&d.lines.more===(l.more||'');}
 async function save(){
   if(saving)return;saving=true;$('saveBtn').disabled=true;state('Saving…');
   try{
-    const data=read();
-    await StudioJobs.request('/rest/v1/studio_designs?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:{id:DOC,page:DOC,data,updated_by:'studio',updated_at:new Date().toISOString()}});
-    remember();savedJson=JSON.stringify(data);state('● Saved · live next time she is called','ok');
+    const data=read();await call({action:'save',settings:data});
+    savedJson=JSON.stringify(data);state(sameAsLive(data)?'● Saved · same as the app':'● Saved in the studio · tell Claude to put it in the app','ok');
   }catch(e){state('Not saved: '+(e.message||'error'),'bad');}
-  finally{saving=false;dirty();if(JSON.stringify(read())===savedJson)state('● Saved · live next time she is called','ok');}
+  finally{saving=false;$('saveBtn').disabled=JSON.stringify(read())===savedJson;}
 }
 async function play(text,voice){
-  if(!StudioJobs.current()){state('Connect your owner account to play','bad');$('connectBtn').hidden=false;return;}
   const d=read();voice=voice||d.voice;text=(text||'').trim()||d.test_line;
   $('playState').textContent='Making '+cap(voice)+'…';$('playBtn').disabled=true;
   try{
-    const r=await StudioJobs.request('/functions/v1/odin-voice-studio',{method:'POST',body:{voice,sound:d.sound,text}});remember();
+    const r=await call({action:'preview',voice,sound:d.sound,text});
     if(audio){audio.pause();}
     audio=new Audio('data:'+(r.mime||'audio/mpeg')+';base64,'+r.audio);audio.preservesPitch=true;audio.playbackRate=d.speed;
     audio.onended=()=>{$('playState').textContent='';};
@@ -193,7 +187,6 @@ for(const id of ['sound','personality','lThanks','lAllset','lMore','testLine'])$
 document.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>play($(b.dataset.say).value));
 $('playBtn').onclick=()=>play($('testLine').value);
 $('saveBtn').onclick=save;
-$('connectBtn').onclick=async()=>{try{await StudioJobs.connect();remember();await load();}catch(e){state(e.message||'Not connected','bad');}};
 $('backBtn').onclick=()=>{try{const d=parent.document.getElementById('extDlg');if(d&&d.open){d.close();return;}}catch{}if(history.length>1)history.back();else location.href='sleipnir-studio-1120.html';};
 addEventListener('beforeunload',e=>{if(S&&JSON.stringify(read())!==savedJson){e.preventDefault();e.returnValue='';}});
 load();
