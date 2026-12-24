@@ -129,6 +129,9 @@
         screen('original-home', 'Original Sleipnir Home', 'home', null),
         external('launch', 'Launch screen', 'sleipnir-launch-preview.html')
       ]),
+      component('odin', 'Odin', [
+        external('voice', 'Voice & personality', 'odin-voice-studio.html')
+      ]),
       component('stores', 'Stores', [
         action('grocery', 'Grocery', 'store:grocery'),
         action('retail', 'Retail', 'store:retail'),
