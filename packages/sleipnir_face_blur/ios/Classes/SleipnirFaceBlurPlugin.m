@@ -1,4 +1,5 @@
 #import "SleipnirFaceBlurPlugin.h"
+#import "SleipnirEars.h"
 #import "SleipnirFaceBlurProcessor.h"
 #import <objc/message.h>
 
@@ -13,6 +14,15 @@
                                   binaryMessenger:[registrar messenger]];
   SleipnirFaceBlurPlugin *instance = [[SleipnirFaceBlurPlugin alloc] init];
   [registrar addMethodCallDelegate:instance channel:channel];
+
+  // Odin's name listener, on its own channel.
+  FlutterMethodChannel *earsChannel =
+      [FlutterMethodChannel methodChannelWithName:@"sleipnir_ears"
+                                  binaryMessenger:[registrar messenger]];
+  SleipnirEars *ears = [[SleipnirEars alloc] initWithChannel:earsChannel];
+  [earsChannel setMethodCallHandler:^(FlutterMethodCall *call, FlutterResult result) {
+    [ears handleMethodCall:call result:result];
+  }];
 }
 
 - (instancetype)init {

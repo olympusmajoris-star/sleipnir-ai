@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'sleipnir_face_blur'
-  s.version          = '1.0.1'
+  s.version          = '1.1.0'
   s.summary          = 'Pixelates faces in the camera video before it is sent.'
   s.description      = 'Sleipnir Patch: hooks into flutter_webrtc camera frames and pixelates faces found by Apple Vision.'
   s.homepage         = 'https://github.com/olympusmajoris-star/sleipnir-ai'
@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
   s.source_files     = 'Classes/**/*.{h,m}'
   s.public_header_files = 'Classes/SleipnirFaceBlurPlugin.h'
   s.dependency 'Flutter'
-  s.frameworks       = 'Vision', 'CoreImage', 'CoreVideo', 'QuartzCore'
+  s.frameworks       = 'Speech', 'AVFoundation', 'Vision', 'CoreImage', 'CoreVideo', 'QuartzCore'
   s.ios.deployment_target = '13.0'
   s.static_framework = true
 end
