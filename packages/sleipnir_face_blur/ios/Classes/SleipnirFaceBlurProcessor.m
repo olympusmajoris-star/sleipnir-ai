@@ -2,6 +2,7 @@
 #import <CoreImage/CoreImage.h>
 #import <CoreVideo/CoreVideo.h>
 #import <QuartzCore/QuartzCore.h>
+#import <UIKit/UIKit.h>
 #import <Vision/Vision.h>
 #import <os/lock.h>
 
@@ -9,21 +10,21 @@ static const CFTimeInterval kSFBDetectEvery = 0.12;
 static const CFTimeInterval kSFBKeepBoxes = 0.7;
 
 // The frame rotation is the clockwise turn that makes the camera buffer upright.
-static CGImagePropertyOrientation SFBOrientation(RTCVideoRotation r) {
+static CGImagePropertyOrientation SFBOrientation(NSInteger r) {
   switch (r) {
-    case RTCVideoRotation_90: return kCGImagePropertyOrientationRight;
-    case RTCVideoRotation_180: return kCGImagePropertyOrientationDown;
-    case RTCVideoRotation_270: return kCGImagePropertyOrientationLeft;
+    case 90: return kCGImagePropertyOrientationRight;
+    case 180: return kCGImagePropertyOrientationDown;
+    case 270: return kCGImagePropertyOrientationLeft;
     default: return kCGImagePropertyOrientationUp;
   }
 }
 
 // Point in the upright picture (0..1, top-left origin) -> point in the camera buffer (0..1, top-left).
-static CGPoint SFBToBuffer(CGFloat u, CGFloat v, RTCVideoRotation r) {
+static CGPoint SFBToBuffer(CGFloat u, CGFloat v, NSInteger r) {
   switch (r) {
-    case RTCVideoRotation_90: return CGPointMake(v, 1.0 - u);
-    case RTCVideoRotation_180: return CGPointMake(1.0 - u, 1.0 - v);
-    case RTCVideoRotation_270: return CGPointMake(1.0 - v, u);
+    case 90: return CGPointMake(v, 1.0 - u);
+    case 180: return CGPointMake(1.0 - u, 1.0 - v);
+    case 270: return CGPointMake(1.0 - v, u);
     default: return CGPointMake(u, v);
   }
 }
@@ -61,12 +62,13 @@ static CGPoint SFBToBuffer(CGFloat u, CGFloat v, RTCVideoRotation r) {
   if (_pool != NULL) CVPixelBufferPoolRelease(_pool);
 }
 
-- (RTC_OBJC_TYPE(RTCVideoFrame) *)onFrame:(RTC_OBJC_TYPE(RTCVideoFrame) *)frame {
-  id<RTC_OBJC_TYPE(RTCVideoFrameBuffer)> buffer = frame.buffer;
-  if (![buffer isKindOfClass:[RTC_OBJC_TYPE(RTCCVPixelBuffer) class]]) return frame;
-  CVPixelBufferRef pixels = ((RTC_OBJC_TYPE(RTCCVPixelBuffer) *)buffer).pixelBuffer;
+- (id)onFrame:(id)rawFrame {
+  id<SFBVideoFrame> frame = rawFrame;
+  id buffer = frame.buffer;
+  if (![buffer respondsToSelector:@selector(pixelBuffer)]) return frame;
+  CVPixelBufferRef pixels = [(id<SFBPixelBuffer>)buffer pixelBuffer];
   if (pixels == NULL) return frame;
-  RTCVideoRotation rotation = frame.rotation;
+  NSInteger rotation = frame.rotation;
   CFTimeInterval now = CACurrentMediaTime();
   BOOL detect = NO;
   NSArray<NSValue *> *boxes = nil;
@@ -89,15 +91,18 @@ static CGPoint SFBToBuffer(CGFloat u, CGFloat v, RTCVideoRotation r) {
   if (boxes.count == 0) return frame;
   CVPixelBufferRef out = [self blur:pixels boxes:boxes];
   if (out == NULL) return frame;
-  RTC_OBJC_TYPE(RTCCVPixelBuffer) *outBuffer =
-      [[RTC_OBJC_TYPE(RTCCVPixelBuffer) alloc] initWithPixelBuffer:out];
+  // Same classes as the frame that came in, so nothing here links against WebRTC.
+  Class bufferClass = [buffer class];
+  Class frameClass = [rawFrame class];
+  id outBuffer = [(id<SFBPixelBuffer>)[bufferClass alloc] initWithPixelBuffer:out];
   CVPixelBufferRelease(out);
-  return [[RTC_OBJC_TYPE(RTCVideoFrame) alloc] initWithBuffer:outBuffer
-                                                     rotation:rotation
-                                                  timeStampNs:frame.timeStampNs];
+  if (outBuffer == nil) return frame;
+  return [(id<SFBVideoFrame>)[frameClass alloc] initWithBuffer:outBuffer
+                                                      rotation:rotation
+                                                   timeStampNs:frame.timeStampNs];
 }
 
-- (void)detectIn:(CVPixelBufferRef)pixels rotation:(RTCVideoRotation)rotation {
+- (void)detectIn:(CVPixelBufferRef)pixels rotation:(NSInteger)rotation {
   NSMutableArray<NSValue *> *found = [NSMutableArray new];
   @try {
     VNDetectFaceRectanglesRequest *request = [[VNDetectFaceRectanglesRequest alloc] init];
