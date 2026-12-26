@@ -1,29 +1,28 @@
 #import "SleipnirEars.h"
 #import <AVFoundation/AVFoundation.h>
-#import <Speech/Speech.h>
+#import "SherpaOnnxApi.h"
 
-// One audio engine keeps running; only the recognition task is renewed, so the audio
-// session is never switched off and other sound in the app is left alone.
-// Everything is recognized on the phone. All state below is used on _queue only,
-// except `request`, which the audio thread reads.
+// Finds Odin's name with a small wake-word model that runs inside the app (sherpa-onnx,
+// Apache 2.0). It does not use Siri, Dictation or Apple's speech service, so it works
+// whatever those settings are, and no sound ever leaves the phone.
+// Everything below is used on _queue only, except the atomic counters.
 @interface SleipnirEars ()
-@property(atomic, strong) SFSpeechAudioBufferRecognitionRequest *request;
 @property(atomic, assign) NSInteger buffers;
+@property(atomic, assign) NSInteger waiting;
 @property(atomic, assign) float peak;
 @end
+
+// "Odin" the way people say it, in the model's own word pieces. One per line.
+static const char *kSFBNames = "\u2581O D IN\n\u2581O D EN\n\u2581OH \u2581DI N\n\u2581O \u2581DI N\n";
 
 @implementation SleipnirEars {
   FlutterMethodChannel *_channel;
   dispatch_queue_t _queue;
   AVAudioEngine *_engine;
-  SFSpeechRecognizer *_recognizer;
-  SFSpeechRecognitionTask *_task;
-  NSArray<NSString *> *_names;
-  NSInteger _run;       // changes on every start and stop
-  NSInteger _taskId;    // changes on every new recognition task
-  NSInteger _quickEnds;
-  NSDate *_taskStarted;
-  NSInteger _texts;
+  const SherpaOnnxKeywordSpotter *_spotter;
+  const SherpaOnnxOnlineStream *_stream;
+  NSInteger _run;  // changes on every start and stop
+  NSInteger _dropped;
 }
 
 - (instancetype)initWithChannel:(FlutterMethodChannel *)channel {
@@ -63,10 +62,8 @@
   if ([@"ask" isEqualToString:call.method]) {
     [self ask:result];
   } else if ([@"start" isEqualToString:call.method]) {
-    NSDictionary *args = [call.arguments isKindOfClass:[NSDictionary class]] ? call.arguments : @{};
-    NSArray *names = [args[@"names"] isKindOfClass:[NSArray class]] ? args[@"names"] : @[];
     dispatch_async(_queue, ^{
-      NSDictionary *answer = [self startWithNames:names];
+      NSDictionary *answer = [self start];
       dispatch_async(dispatch_get_main_queue(), ^{ result(answer); });
     });
   } else if ([@"stop" isEqualToString:call.method]) {
@@ -79,19 +76,11 @@
   }
 }
 
-// Speech permission first, then the microphone.
 - (void)ask:(FlutterResult)result {
-  [SFSpeechRecognizer requestAuthorization:^(SFSpeechRecognizerAuthorizationStatus status) {
-    if (status != SFSpeechRecognizerAuthorizationStatusAuthorized) {
-      NSString *why = [NSString stringWithFormat:@"speech permission %ld", (long)status];
-      dispatch_async(dispatch_get_main_queue(), ^{ result(@{@"ok" : @NO, @"why" : why}); });
-      return;
-    }
-    [[AVAudioSession sharedInstance] requestRecordPermission:^(BOOL granted) {
-      dispatch_async(dispatch_get_main_queue(), ^{
-        result(@{@"ok" : @(granted), @"why" : granted ? @"" : @"microphone permission refused"});
-      });
-    }];
+  [[AVAudioSession sharedInstance] requestRecordPermission:^(BOOL granted) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      result(@{@"ok" : @(granted), @"why" : granted ? @"" : @"microphone permission refused"});
+    });
   }];
 }
 
@@ -106,15 +95,55 @@
                                     error.localizedDescription];
 }
 
-- (NSDictionary *)startWithNames:(NSArray *)names {
-  [self tearDown];
-  _names = names;
-  _recognizer = [[SFSpeechRecognizer alloc]
-      initWithLocale:[NSLocale localeWithLocaleIdentifier:@"en-US"]];
-  if (_recognizer == nil) return [self fail:@"recognizer" why:@"no English recognizer"];
-  if (!_recognizer.supportsOnDeviceRecognition) {
-    return [self fail:@"ondevice" why:@"on-device speech not supported or not downloaded"];
+- (NSString *)fileNamed:(NSString *)name type:(NSString *)type {
+  NSBundle *home = [NSBundle bundleForClass:[SleipnirEars class]];
+  NSString *box = [home pathForResource:@"sleipnir_ears" ofType:@"bundle"];
+  if (box == nil) {
+    box = [[NSBundle mainBundle] pathForResource:@"sleipnir_ears" ofType:@"bundle"];
   }
+  NSBundle *bundle = box != nil ? [NSBundle bundleWithPath:box] : home;
+  return [bundle pathForResource:name ofType:type];
+}
+
+// Loads the model once; it stays loaded. Returns what went wrong, or nil.
+- (NSString *)loadModel {
+  if (_spotter != NULL) return nil;
+  NSString *encoder = [self fileNamed:@"odin_encoder" type:@"onnx"];
+  NSString *decoder = [self fileNamed:@"odin_decoder" type:@"onnx"];
+  NSString *joiner = [self fileNamed:@"odin_joiner" type:@"onnx"];
+  NSString *tokens = [self fileNamed:@"odin_tokens" type:@"txt"];
+  if (encoder == nil || decoder == nil || joiner == nil || tokens == nil) {
+    return @"model files missing from the app";
+  }
+  SherpaOnnxKeywordSpotterConfig config;
+  memset(&config, 0, sizeof(config));
+  config.feat_config.sample_rate = 16000;
+  config.feat_config.feature_dim = 80;
+  config.model_config.transducer.encoder = encoder.UTF8String;
+  config.model_config.transducer.decoder = decoder.UTF8String;
+  config.model_config.transducer.joiner = joiner.UTF8String;
+  config.model_config.tokens = tokens.UTF8String;
+  config.model_config.num_threads = 1;
+  config.model_config.provider = "cpu";
+  config.max_active_paths = 4;
+  config.num_trailing_blanks = 1;
+  config.keywords_score = 2.0f;
+  config.keywords_threshold = 0.1f;
+  config.keywords_buf = kSFBNames;
+  config.keywords_buf_size = (int32_t)strlen(kSFBNames);
+  _spotter = SherpaOnnxCreateKeywordSpotter(&config);
+  return _spotter == NULL ? @"the wake-word model did not load" : nil;
+}
+
+- (NSDictionary *)start {
+  [self tearDown];
+  NSString *bad = [self loadModel];
+  if (bad != nil) return [self fail:@"model" why:bad];
+  _stream = SherpaOnnxCreateKeywordStream(_spotter);
+  if (_stream == NULL) return [self fail:@"model" why:@"no stream"];
+  _run += 1;
+  _dropped = 0;
+  NSInteger run = _run;
 
   AVAudioSession *session = [AVAudioSession sharedInstance];
   NSError *error = nil;
@@ -141,6 +170,7 @@
       return [self fail:@"input" why:@"the microphone gave no audio format"];
     }
     self.buffers = 0;
+    self.waiting = 0;
     self.peak = 0;
     __weak SleipnirEars *weakSelf = self;
     // nil format: whatever the microphone really delivers, so it can never mismatch.
@@ -149,18 +179,19 @@
                     format:nil
                      block:^(AVAudioPCMBuffer *buffer, AVAudioTime *when) {
                        SleipnirEars *me = weakSelf;
-                       if (me == nil) return;
-                       [me.request appendAudioPCMBuffer:buffer];
+                       if (me == nil || buffer.floatChannelData == NULL) return;
                        me.buffers = me.buffers + 1;
-                       if (buffer.floatChannelData != NULL) {
-                         float top = me.peak;
-                         float *samples = buffer.floatChannelData[0];
-                         for (AVAudioFrameCount i = 0; i < buffer.frameLength; i += 16) {
-                           float v = samples[i] < 0 ? -samples[i] : samples[i];
-                           if (v > top) top = v;
-                         }
-                         me.peak = top;
+                       if (buffer.frameLength == 0) return;
+                       float *samples = buffer.floatChannelData[0];
+                       float top = me.peak;
+                       for (AVAudioFrameCount i = 0; i < buffer.frameLength; i += 16) {
+                         float v = samples[i] < 0 ? -samples[i] : samples[i];
+                         if (v > top) top = v;
                        }
+                       me.peak = top;
+                       NSData *copy = [NSData dataWithBytes:samples
+                                                     length:buffer.frameLength * sizeof(float)];
+                       [me take:copy rate:(int32_t)buffer.format.sampleRate run:run];
                      }];
     [_engine prepare];
     error = nil;
@@ -171,104 +202,52 @@
     return [self fail:@"engine" why:[NSString stringWithFormat:@"%@ %@", e.name, e.reason]];
   }
 
-  _run += 1;
-  _quickEnds = 0;
-  _texts = 0;
-  [self newTask];
-
   // A few seconds in, say whether sound is really arriving (never what was said).
-  NSInteger run = _run;
   __weak SleipnirEars *weakSelf = self;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8 * NSEC_PER_SEC)), _queue, ^{
     SleipnirEars *me = weakSelf;
     if (me == nil || me->_run != run) return;
     [me send:@"alive"
-        args:[NSString stringWithFormat:@"buffers %ld, loudest %.3f, results %ld",
-                                        (long)me.buffers, me.peak, (long)me->_texts]];
+        args:[NSString stringWithFormat:@"buffers %ld, loudest %.3f, dropped %ld",
+                                        (long)me.buffers, me.peak, (long)me->_dropped]];
   });
   return @{
     @"ok" : @YES,
     @"step" : @"listening",
-    @"why" : [NSString stringWithFormat:@"%.0f Hz, %u ch, available %d", format.sampleRate,
-                                        (unsigned)format.channelCount, _recognizer.isAvailable]
+    @"why" : [NSString stringWithFormat:@"own model, %.0f Hz, %u ch", format.sampleRate,
+                                        (unsigned)format.channelCount]
   };
 }
 
-- (void)newTask {
-  [_task cancel];
-  _task = nil;
-  SFSpeechAudioBufferRecognitionRequest *request =
-      [[SFSpeechAudioBufferRecognitionRequest alloc] init];
-  request.shouldReportPartialResults = YES;
-  request.requiresOnDeviceRecognition = YES;
-  request.taskHint = SFSpeechRecognitionTaskHintDictation;
-  request.contextualStrings = _names;
-  _taskId += 1;
-  _taskStarted = [NSDate date];
-  NSInteger run = _run;
-  NSInteger taskId = _taskId;
-  __weak SleipnirEars *weakSelf = self;
-  _task = [_recognizer
-      recognitionTaskWithRequest:request
-                   resultHandler:^(SFSpeechRecognitionResult *result, NSError *error) {
-                     SleipnirEars *me = weakSelf;
-                     if (me == nil) return;
-                     NSString *text = nil;
-                     if (result != nil) {
-                       NSMutableArray<NSString *> *all = [NSMutableArray new];
-                       for (SFTranscription *t in result.transcriptions) {
-                         if (t.formattedString != nil) [all addObject:t.formattedString];
-                       }
-                       text = [all componentsJoinedByString:@" | "];
-                     }
-                     BOOL over = error != nil || result.isFinal;
-                     NSString *why = error != nil ? [me describe:error] : nil;
-                     NSInteger code = error != nil ? error.code : 0;
-                     dispatch_async(me->_queue, ^{
-                       if (me->_run != run || me->_taskId != taskId) return;
-                       if (text.length > 0) {
-                         me->_texts += 1;
-                         [me send:@"text" args:text];
-                       }
-                       if (over) [me taskOver:why code:code];
-                     });
-                   }];
-  self.request = request;
-
-  // A fresh task now and then keeps the running text short.
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(240 * NSEC_PER_SEC)), _queue, ^{
-    SleipnirEars *me = weakSelf;
-    if (me == nil || me->_run != run || me->_taskId != taskId) return;
-    [me newTask];
-  });
-}
-
-// The phone closed the task (silence, or an error): open a new one, more slowly if it
-// keeps closing right away. 1110 is only "no speech detected".
-- (void)taskOver:(NSString *)why code:(NSInteger)code {
-  self.request = nil;
-  BOOL quick = [[NSDate date] timeIntervalSinceDate:_taskStarted] < 2;
-  _quickEnds = quick ? _quickEnds + 1 : 0;
-  if (why != nil && code != 1110) [self send:@"trouble" args:why];
-  double wait = _quickEnds == 0 ? 0.1 : MIN(20.0, 0.5 * (double)(_quickEnds * _quickEnds));
-  NSInteger run = _run;
-  NSInteger taskId = _taskId;
-  __weak SleipnirEars *weakSelf = self;
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), _queue, ^{
-    SleipnirEars *me = weakSelf;
-    if (me == nil || me->_run != run || me->_taskId != taskId) return;
-    [me newTask];
+// Sound from the microphone: hand it to the model on our own queue.
+- (void)take:(NSData *)samples rate:(int32_t)rate run:(NSInteger)run {
+  BOOL full = self.waiting > 60;  // the phone is far behind: skip some sound, don't pile up
+  if (!full) self.waiting = self.waiting + 1;
+  dispatch_async(_queue, ^{
+    if (full) {
+      self->_dropped += 1;
+      return;
+    }
+    self.waiting = MAX(0, self.waiting - 1);
+    if (self->_run != run || self->_stream == NULL || self->_spotter == NULL) return;
+    SherpaOnnxOnlineStreamAcceptWaveform(self->_stream, rate, (const float *)samples.bytes,
+                                         (int32_t)(samples.length / sizeof(float)));
+    while (SherpaOnnxIsKeywordStreamReady(self->_spotter, self->_stream)) {
+      SherpaOnnxDecodeKeywordStream(self->_spotter, self->_stream);
+      const SherpaOnnxKeywordResult *found =
+          SherpaOnnxGetKeywordResult(self->_spotter, self->_stream);
+      BOOL heard = found != NULL && found->keyword != NULL && strlen(found->keyword) > 0;
+      if (found != NULL) SherpaOnnxDestroyKeywordResult(found);
+      if (heard) {
+        SherpaOnnxResetKeywordStream(self->_spotter, self->_stream);
+        [self send:@"text" args:@"Odin"];
+      }
+    }
   });
 }
 
 - (void)tearDown {
   _run += 1;
-  _taskId += 1;
-  SFSpeechAudioBufferRecognitionRequest *request = self.request;
-  self.request = nil;
-  [request endAudio];
-  [_task cancel];
-  _task = nil;
   if (_engine != nil) {
     @try {
       [_engine.inputNode removeTapOnBus:0];
@@ -276,6 +255,10 @@
     } @catch (NSException *e) {
     }
     _engine = nil;
+  }
+  if (_stream != NULL) {
+    SherpaOnnxDestroyOnlineStream(_stream);
+    _stream = NULL;
   }
 }
 
