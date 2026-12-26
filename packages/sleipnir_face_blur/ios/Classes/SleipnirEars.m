@@ -23,6 +23,10 @@ static const char *kSFBNames = "\u2581O D IN\n\u2581O D EN\n\u2581OH \u2581DI N\
   const SherpaOnnxOnlineStream *_stream;
   NSInteger _run;  // changes on every start and stop
   NSInteger _dropped;
+  float _level;    // how loud things are lately
+  float _gain;     // brings a quiet voice up to a steady level
+  double _quiet;   // seconds of quiet so far
+  double _fed;     // seconds of sound given to the current stream
 }
 
 - (instancetype)initWithChannel:(FlutterMethodChannel *)channel {
@@ -127,7 +131,7 @@ static const char *kSFBNames = "\u2581O D IN\n\u2581O D EN\n\u2581OH \u2581DI N\
   config.model_config.provider = "cpu";
   config.max_active_paths = 4;
   config.num_trailing_blanks = 1;
-  config.keywords_score = 2.0f;
+  config.keywords_score = 1.0f;
   config.keywords_threshold = 0.1f;
   config.keywords_buf = kSFBNames;
   config.keywords_buf_size = (int32_t)strlen(kSFBNames);
@@ -143,6 +147,10 @@ static const char *kSFBNames = "\u2581O D IN\n\u2581O D EN\n\u2581OH \u2581DI N\
   if (_stream == NULL) return [self fail:@"model" why:@"no stream"];
   _run += 1;
   _dropped = 0;
+  _level = 0;
+  _gain = 1;
+  _quiet = 0;
+  _fed = 0;
   NSInteger run = _run;
 
   AVAudioSession *session = [AVAudioSession sharedInstance];
@@ -230,8 +238,34 @@ static const char *kSFBNames = "\u2581O D IN\n\u2581O D EN\n\u2581OH \u2581DI N\
     }
     self.waiting = MAX(0, self.waiting - 1);
     if (self->_run != run || self->_stream == NULL || self->_spotter == NULL) return;
-    SherpaOnnxOnlineStreamAcceptWaveform(self->_stream, rate, (const float *)samples.bytes,
-                                         (int32_t)(samples.length / sizeof(float)));
+    // About 0.1 s of sound at a time. Tested on many voices in one endless recording: a steady
+    // level, and a fresh stream after each quiet moment, is what keeps it catching her name.
+    int32_t count = (int32_t)(samples.length / sizeof(float));
+    NSMutableData *loud = [samples mutableCopy];
+    float *v = (float *)loud.mutableBytes;
+    float top = 0;
+    for (int32_t i = 0; i < count; i++) {
+      float a = v[i] < 0 ? -v[i] : v[i];
+      if (a > top) top = a;
+    }
+    self->_level = top > self->_level ? top : self->_level * 0.985f;
+    float want = self->_level > 0.02f ? 0.5f / self->_level : self->_gain;
+    if (want > 8) want = 8;
+    self->_gain = want < self->_gain ? want : self->_gain + 0.2f * (want - self->_gain);
+    for (int32_t i = 0; i < count; i++) v[i] *= self->_gain;
+    double seconds = rate > 0 ? (double)count / rate : 0;
+    self->_fed += seconds;
+    self->_quiet = top < 0.02f ? self->_quiet + seconds : 0;
+    if (self->_quiet >= 0.8 && self->_fed >= 1.5) {
+      const SherpaOnnxOnlineStream *fresh = SherpaOnnxCreateKeywordStream(self->_spotter);
+      if (fresh != NULL) {
+        SherpaOnnxDestroyOnlineStream(self->_stream);
+        self->_stream = fresh;
+      }
+      self->_fed = 0;
+      self->_quiet = 0;
+    }
+    SherpaOnnxOnlineStreamAcceptWaveform(self->_stream, rate, v, count);
     while (SherpaOnnxIsKeywordStreamReady(self->_spotter, self->_stream)) {
       SherpaOnnxDecodeKeywordStream(self->_spotter, self->_stream);
       const SherpaOnnxKeywordResult *found =
