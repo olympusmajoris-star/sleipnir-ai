@@ -89,6 +89,52 @@ function drawSphereBody(ctx, g) {
   window.RavenEnvironment.sphereOverlay(ctx,g,P,ST.time,!cv);
 }
 
+
+/* ---------- THE APP'S EARTH (_RvApprovedEarth): moonlit land + city lights ---------- */
+class EarthGL {
+  constructor() {
+    const c = this.c = document.createElement('canvas'), gl = this.gl = c.getContext('webgl2', { premultipliedAlpha: true, alpha: true }); if (!gl) return;
+    const vs = `#version 300 es
+in vec2 a; out vec2 v; void main(){ v=a; gl_Position=vec4(a,0.,1.); }`;
+    const fs = `#version 300 es
+precision highp float; in vec2 v; out vec4 o; uniform sampler2D D,N; uniform float uPhase,uTilt,uPx;
+const float PI=3.14159265;
+void main(){ float r=length(v); if(r>1.){ o=vec4(0.); return; }
+  float x=v.x,y=v.y,z=sqrt(max(0.,1.-r*r));
+  float moon=max(0.,(-.59*x+.57*y+.73*z)/1.10), light=(.21+.75*pow(moon,.68))*(.78+.22*z), emit=clamp(.75+.25*z,0.,1.);
+  float ct=cos(uTilt),st=sin(uTilt),sp=uPhase+15.*PI/180.,cs=cos(sp),sn=sin(sp);
+  float rx=x*ct-y*st, ry=x*st+y*ct, gx=z*cs+rx*sn, gz=-z*sn+rx*cs;
+  float u=.5+atan(gz,gx)/(2.*PI), w=fract(u+.5)-.5; if(fwidth(w)<fwidth(u)) u=w;
+  vec2 uv=vec2(u,acos(clamp(ry,-1.,1.))/PI);
+  vec3 col=vec3(2.,6.,17.)/255.;
+  col+=texture(D,uv).rgb*vec3(112.,150.,235.)/255.*light;
+  col+=texture(N,uv).rgb*vec3(255.,211.,139.)/255.*emit;
+  float rim=r<.84?0.:r<.97?mix(0.,.08,(r-.84)/.13):mix(.08,.36,(r-.97)/.03);
+  col=min(vec3(1.),col+vec3(68.,152.,235.)/255.*rim);
+  float e=smoothstep(1.,1.-uPx,r); o=vec4(col*e,e); }`;
+    const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const p = this.p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); gl.useProgram(p);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const l = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+    this.ready = 0; ['earth-terrain', 'earth-lights'].forEach((name, i) => { const im = new Image(); im.onload = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); this.ready++; }; im.src = 'raven/app-current/' + name + '.jpg'; });
+  }
+  render(size, phase, tilt) {
+    const gl = this.gl; if (!gl || this.ready < 2) return null; const n = Math.max(2, Math.round(size)); if (this.c.width !== n) { this.c.width = n; this.c.height = n; }
+    gl.viewport(0, 0, n, n); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); const U = k => gl.getUniformLocation(this.p, k);
+    gl.uniform1i(U('D'), 0); gl.uniform1i(U('N'), 1); gl.uniform1f(U('uPhase'), phase); gl.uniform1f(U('uTilt'), tilt); gl.uniform1f(U('uPx'), 3 / n); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return this.c;
+  }
+}
+let EARTH = null;
+function drawEarth(ctx, g) {
+  if (!EARTH) { try { EARTH = new EarthGL(); } catch (e) { console.warn(e); EARTH = { render: () => null }; } }
+  const cv = EARTH.render(2 * g.radius * Math.min(2.5, scaleOf(ctx)), ST.earthPhase, 23.44 * D2R);
+  if (cv) ctx.drawImage(cv, g.cx - g.radius, g.cy - g.radius, g.radius * 2, g.radius * 2);
+  else { ctx.fillStyle = '#020611'; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.radius, 0, TAU); ctx.fill(); }
+}
+// The app draws Raven between its top bar and the rock row.
+const appFrame = () => P['app.frame'] && window.StudioAppCurrent ? window.StudioAppCurrent.frame : null;
+
 /* ---------- STREAMER BLACK HOLES UP TOP (_RvCosmicHeader, sphere view) bending the see-through background ---------- */
 const HOLE_ART = [0, 1].map(i => { const im = new Image(); im.src = 'raven/hole' + i + '.webp'; return im; });
 const LIVE = ['Baldr', 'Saga', 'Tyr', 'Vidar', 'Sif', 'Idun', 'Skadi', 'Loki', 'Ullr', 'Eir', 'Freya', 'Bragi'];
@@ -162,11 +208,11 @@ function drawHoles(ctx, g) {
 
 /* ---------- geometry (_RvGeometry) ---------- */
 function geometry() {
-  const W = K.W, H = K.H;
+  const F = appFrame(), W = K.W, H = F ? F.h : K.H;
   const base = Math.min(H * P['sphere.heightFrac'], W * P['sphere.widthFrac'] / 2);
   const radius = base * P['sphere.size'] * P['sphere.scale'];
   const cx = W * P['sphere.x'];
-  const cy = Math.min(H * P['sphere.maxY'], H - P['sphere.bottomGap'] - 0 - base * 1.25) + H * P['sphere.height'];
+  const cy = Math.min(H * P['sphere.maxY'], H - P['sphere.bottomGap'] * (F ? F.s : 1) - base * 1.25) + H * P['sphere.height'] + (F ? F.y : 0);
   return { W, H, radius, cx, cy };
 }
 function pathPoint(g,t) {
@@ -340,7 +386,7 @@ function drawChrome(ctx, g, people) {
     G.owner = { x: 12, y: top, w: W - 24, h };
   } else G.owner = null;
   if (!P['header.on']) { G.header = null; return; }
-  const top = Math.max(P['header.min'], H * P['header.top']), side = P['header.side'], rowH = 48;
+  const F = appFrame(), top = F ? F.y + Math.max(P['header.min'] * F.s, F.h * P['header.top']) : Math.max(P['header.min'], H * P['header.top']), side = P['header.side'], rowH = 48;
   G.header = { x: side, y: top, w: W - side * 2, h: rowH };
   const ic = P['header.iconColor'];
   ctx.save(); ctx.translate(side + 12, top + 12); ctx.fillStyle = ic; ctx.fill(ICON_BACK); ctx.restore();
@@ -353,6 +399,7 @@ function drawChrome(ctx, g, people) {
 
 /* open the cloud conversation with the tapped person */
 function openConvo(name) {
+  if (window.StudioAppCurrent && window.RavenWindshieldWorkspace) { window.RavenWindshieldWorkspace.open(); return; }
   const conv = K.screens.conversation;
   if (!conv) { K.status('Tapped ' + name + ': the conversation screen is not loaded in this Studio.'); return; }
   conv.withName = name; conv.backTo = 'directory'; K.show('conversation');
@@ -367,9 +414,11 @@ const sc = K.screen({
   spec(def) {
     // Keep basic placement first; light controls follow it.
     // Sphere
-    def('Sphere', 'Move & size', 'sphere', 'sphere.x', 'Move left / right', 'num', .42, { min: .25, max: .65, step: .005, unit: 'of width', dart: 'sphereX .42' });
-    def('Sphere', 'Move & size', 'sphere', 'sphere.height', 'Move up / down', 'num', -.17, { min: -.35, max: .15, step: .005, unit: 'of height', dart: 'sphereOffset -.17' });
-    def('Sphere', 'Move & size', 'sphere', 'sphere.scale', 'Smaller / bigger', 'num', 1, { min: .5, max: 1.5, step: .01, unit: '×', info: 'Busts, path and tabs all scale with the sphere.' });
+    def('Sphere', 'Move & size', 'sphere', 'sphere.x', 'Move left / right', 'num', .42, { min: 0, max: 1, step: .005, unit: 'of width', dart: 'sphereX .42' });
+    def('Sphere', 'Move & size', 'sphere', 'sphere.height', 'Move up / down', 'num', -.17, { min: -.45, max: .45, step: .005, unit: 'of height', dart: 'sphereOffset -.17' });
+    def('Sphere', 'Look', 'sphere', 'sphere.look', 'Which sphere', 'select', 'runes', { opts: [['earth', 'Earth (in the app now)'], ['runes', 'Old rune sphere']] });
+    def('Sphere', 'Look', 'sphere', 'app.frame', 'Show the app\'s top bar and buttons area', 'bool', false);
+    def('Sphere', 'Move & size', 'sphere', 'sphere.scale', 'Smaller / bigger', 'num', 1, { min: .5, max: 2.6, step: .01, unit: '×', info: 'Busts, path and tabs all scale with the sphere.' });
     def('Sphere', 'Layout limits', 'sphere', 'sphere.widthFrac', 'Max width share', 'num', .67, { min: .2, max: 1, step: .01, dart: '_rvSphereWidthFraction' });
     def('Sphere', 'Layout limits', 'sphere', 'sphere.heightFrac', 'Max height share', 'num', .20, { min: .05, max: .45, step: .005 });
     def('Sphere', 'Layout limits', 'sphere', 'sphere.size', 'Radius factor', 'num', .85, { min: .3, max: 1.5, step: .01 });
@@ -560,6 +609,7 @@ const sc = K.screen({
     }
     ST.scroll = clamp(ST.scroll, 0, PEOPLE.length - 1);
     ST.spinPhase = (ST.spinPhase + dt * P['sphere.spin'] / 160) % 1;
+    ST.earthPhase = ((ST.earthPhase || 0) + dt * .65 * P['sphere.spin'] * TAU / 60) % TAU;
   },
   draw(ctx, now, studio) {
     P = sc.P; sc.ty = 0;
@@ -574,10 +624,11 @@ const sc = K.screen({
     }
     G.lamps = lamps;
     drawHoles(ctx, g);
-    drawSphereBody(ctx, g);
-    if (renderSphere(g, lamps)) ctx.drawImage(GL.canvas, g.cx - g.radius, g.cy - g.radius, g.radius * 2, g.radius * 2);
+    if (P['sphere.look'] === 'earth') drawEarth(ctx, g); else drawSphereBody(ctx, g);
+    if (P['sphere.look'] !== 'earth' && renderSphere(g, lamps)) ctx.drawImage(GL.canvas, g.cx - g.radius, g.cy - g.radius, g.radius * 2, g.radius * 2);
     for (const it of items) { drawBust(ctx, g, it); drawName(ctx, g, it); }
     drawChrome(ctx, g, PEOPLE);
+    if (appFrame()) window.StudioAppCurrent.chrome(ctx, K.W, K.H);
     if (studio) K.hl(ctx, now);
   },
   highlight(ctx, base, sub, H1) {

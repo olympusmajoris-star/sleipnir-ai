@@ -55,7 +55,7 @@ async function load() {
   try {
     const r = await fetch(ROW + '?id=eq.navigation&select=data,updated_at', { headers: H(), cache: 'no-store' });
     if (!r.ok) throw Error('HTTP ' + r.status);
-    const a = await r.json(); if (!NAV.edits.size) NAV.S = full(a[0]?.data);
+    const a = await r.json(), now = window.StudioAppCurrent, fresh = a[0] && (!now || new Date(a[0].updated_at) > new Date(now.version)); if (!NAV.edits.size) NAV.S = full(fresh ? a[0].data : now?.navigation || a[0]?.data);
   } catch (e) {
     try { NAV.S = full(JSON.parse(localStorage.getItem('asgard-rock-navigation') || '{}')); } catch (_) {}
   }
@@ -100,7 +100,7 @@ async function save() {
 /* ---------- geometry ---------- */
 function cfg(sc) { return Object.assign({ page: 'asgard' }, PAGES[sc.id] || {}, typeof sc.nav === 'object' ? sc.nav : {}, sc.rockContext?.() || {}); }
 function visibleIds(sc) {
-  if (sc.id === 'dial' && sc.P['un.presentation'] === 'threads') return NAV.S.order.filter(id => id !== 'messages');
+  if (sc.id === 'dial' && sc.P['un.on'] !== false && sc.P['un.presentation'] === 'threads') return NAV.S.order.filter(id => id !== 'messages');
   return NAV.S.order.slice();
 }
 function positions(sc) {

@@ -99,7 +99,7 @@
   chain(dial, 'onLayout', alignWithCanvas);
   chain(dial, 'onSet', key => { if (key.startsWith('un.')) alignWithCanvas(); });
   chain(dial, 'onLoad', () => { if (kit.cur === dial) alignWithCanvas(); });
-  dial.messageBadge = () => dial.P['un.presentation'] === 'threads' && data
+  dial.messageBadge = () => dial.P['un.on'] !== false && dial.P['un.presentation'] === 'threads' && data
     ? data.threads.reduce((total, thread) => total + thread.unreadCount, 0) : null;
 
   window.addEventListener('studio:page-leaving', event => {

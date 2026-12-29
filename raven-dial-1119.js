@@ -41,17 +41,18 @@ function layer(name,draw) {
 }
 function annulus(c, inner, outer) { const p = new Path2D(); p.arc(c.x, c.y, outer, 0, TAU); p.moveTo(c.x + inner, c.y); p.arc(c.x, c.y, inner, 0, TAU); return p; }
 /* ---------- geometry ---------- */
+const appFrame = () => P['app.frame'] && window.StudioAppCurrent ? window.StudioAppCurrent.frame : null;
 function metrics() {
-  const W = K.W, H = K.H;
-  const glassTop = H * P['glass.top'];
-  const glassBottom = Math.max(glassTop + 1, H - 8);
+  const F = appFrame(), W = K.W, H = F ? F.h : K.H, Y = F ? F.y : 0;
+  const glassTop = Y + H * P['glass.top'];
+  const glassBottom = Math.max(glassTop + 1, Y + H - 8);
   const available = Math.max(1, glassBottom - glassTop - 32);
   const unit = clamp(Math.min((W - 38) / 340, available / 505), .1, 1.25);
   const minY = glassTop + 250 * unit + 8, maxY = glassBottom - 248 * unit - 8;
   const mid = (glassTop + glassBottom) / 2;
   const cy = (maxY < minY ? mid : clamp(mid, minY, maxY)) + P['dial.y'] * unit;
   const cx = W / 2 + P['dial.x'] * unit;
-  const m = { unit, glassTop, glassBottom, glassLeft: P['glass.side'], glassRight: W - P['glass.side'], cx, cy, radius: P['dial.size'] * unit, thickness: P['dial.thickness'] * unit };
+  const m = { unit, glassTop: F ? Y + H * P['app.glassTop'] : glassTop, glassBottom: F ? Y + H : glassBottom, glassLeft: P['glass.side'], glassRight: W - P['glass.side'], cx, cy, radius: P['dial.size'] * unit, thickness: P['dial.thickness'] * unit };
   m.st = SHAPES.map((_, i) => ({ x: cx + P['s' + i + '.x'] * unit, y: cy + P['s' + i + '.y'] * unit, size: P['s' + i + '.size'] * unit }));
   m.angles = SHAPES.map((_, i) => Math.atan2(P['s' + i + '.y'], P['s' + i + '.x']));
   return m;
@@ -83,6 +84,18 @@ function pose() {
 
 
 /* ---------- glass panel (_RvTropicalGlassPainter) ---------- */
+// The app's light grid inside the ring (_projectLight, settled).
+function drawAppGrid(ctx, m, t) {
+  if (!P['app.grid'] || t <= 0) return;
+  const r = m.radius, step = r / 13, pitch = step * .48, light = .77 * t, tint = '#57E9FF', a = v => rgba(tint, v);
+  ctx.save(); ctx.translate(m.cx, m.cy); ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, a(0)); g.addColorStop(.33, a(0)); g.addColorStop(.53, a(light * .28)); g.addColorStop(.86, a(light * .76)); g.addColorStop(1, a(light));
+  ctx.strokeStyle = g; ctx.fillStyle = g; ctx.lineWidth = .52; ctx.beginPath();
+  for (let j = -16; j <= 16; j++) { const y = j * pitch * 2; ctx.moveTo(-r, y - r * .48); ctx.lineTo(r, y + r * .48); ctx.moveTo(-r, y + r * .48); ctx.lineTo(r, y - r * .48); }
+  ctx.stroke(); ctx.beginPath();
+  for (let j = -28; j <= 28; j++) for (let i = -13; i <= 13; i++) { if ((i + j) & 1) continue; const x = i * step, y = j * pitch, d = x * x + y * y; if (d > r * r || d < .11 * r * r) continue; const k = .5 + .5 * Math.sin(i * 7.14 + j * 3.38), s = .82 + k * k * 1.65; ctx.rect(x - s / 2, y - s / 2, s, s); }
+  ctx.fill(); ctx.restore();
+}
 function drawGlass(ctx, m, t, entrance) {
   if (!P['glass.on']) return;
   window.RavenGlass.surface(ctx, m, P, entrance, touch);
@@ -623,6 +636,9 @@ def('Dial', 'Size & place', 'ring.all', 'dial.size', 'Dial size', 'num', 139.5, 
 def('Dial', 'Size & place', 'ring.all', 'dial.thickness', 'Ring thickness', 'num', 32, { min: 8, max: 80, step: .5, unit: 'px', dart: 'thickness = 32 * unit', info: 'Width of the turnable ring. Everything on the ring scales with it.' });
 def('Dial', 'Size & place', 'dial', 'dial.x', 'Left / right', 'num', -3.5, { min: -160, max: 160, step: .5, unit: 'px', dart: 'center.dx = width/2 - 3.5*unit' });
 def('Dial', 'Size & place', 'dial', 'dial.y', 'Up / down', 'num', 0, { min: -300, max: 300, step: 1, unit: 'px' });
+def('Dial', 'App layout', 'dial', 'app.frame', 'Show the app\'s top bar and buttons area', 'bool', false);
+def('Dial', 'App layout', 'glass', 'app.glassTop', 'Where the glass starts in the app', 'num', .30, { min: 0, max: .8, step: .005, unit: 'from top' });
+def('Dial', 'App layout', 'dial', 'app.grid', 'Light grid inside the ring', 'bool', !!window.StudioAppCurrent);
 def('Dial', 'Glass panel', 'glass', 'glass.on', 'Glass panel', 'bool', true);
 def('Dial', 'Glass panel', 'glass', 'glass.top', 'How high the glass reaches', 'num', .25, { min: 0, max: .8, step: .005, unit: 'from top', dart: 'glassTop = height * .25', info: 'Smaller values raise the top edge. This changes the settled panel height.' });
 def('Dial', 'Glass panel', 'glass', 'glass.finalY', 'Settled vertical offset', 'num', 0, { min: -300, max: 300, step: 1, unit: 'px' });
@@ -1004,9 +1020,11 @@ SHAPES.forEach((s, i) => {
       ctx.globalAlpha*=1-ep;
       if(exit==='shrink'){ctx.translate(m.cx,m.cy);ctx.scale(1-ep*.95,1-ep*.95);ctx.translate(-m.cx,-m.cy);}
     }
+    drawAppGrid(ctx,m,Math.min(1,reveal));
     ctx.drawImage(art,0,0,K.W,K.H);
     if(dp>0&&exit==='strips'&&P['dis.lines'])drawDismantleLines(ctx,m,dp);
     ctx.restore();
+    if(appFrame())window.StudioAppCurrent.chrome(ctx,K.W,K.H);
     if(studio&&!G.entering&&ST.dis<0){ctx.save();const target=K.currentTarget?K.currentTarget():'';if(target.startsWith('glass'))ctx.translate(ge.x,ge.y);else if(!target.startsWith('bg'))applyEntrance(ctx,{...de,alpha:1,blur:0},m);K.hl(ctx,now);ctx.restore();}
   },
   highlight(ctx, base, sub, H1, now) {

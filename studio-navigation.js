@@ -46,12 +46,12 @@
       ]),
       component('raven', 'Raven', [
         screen('dial', 'Raven dial', 'dial', null, {defaultGroup: 'Ring'}),
-        screen('messages', 'Messages', 'messages', null, {defaultGroup: 'Messages'}),
-        screen('directory', 'Sphere & black holes', 'directory', null, {defaultGroup: 'Sphere'}),
-        screen('conversation', 'Conversation', 'conversation', null, {defaultGroup: 'Message clouds'}),
-        action('cabin', 'Cabin designer', 'cabin'),
+        screen('directory', 'Messages sphere', 'directory', null, {defaultGroup: 'Sphere'}),
+        action('cabin', 'Chat in the car', 'cabin'),
         action('scenes', 'Scene designer', 'scenes'),
-        external('cloud-motion', 'Cloud motion & construction', 'studio-effects.html')
+        external('cloud-motion', 'Cloud motion & construction', 'studio-effects.html'),
+        screen('messages', 'Old: messages list', 'messages', null, {defaultGroup: 'Messages'}),
+        screen('conversation', 'Old: cloud chat', 'conversation', null, {defaultGroup: 'Message clouds'})
       ]),
       component('mead-hall', 'Mead Hall', [
         whole('groups', 'Whole Mead Hall', {defaultGroup: 'Stage'}),
@@ -126,7 +126,7 @@
         screen('search', 'Hamdils Gaze', HOME, ['Hamdils Gaze', 'Light source'], {defaultGroup: 'Hamdils Gaze', sections: {'Light source': ['Search', 'Gaze gas edges', 'Guardian eyes', 'Holographic search', 'Exit symbol']}}),
         screen('navigation', 'Bottom navigation', HOME, ['Bottom navigation', '@rocks']),
         action('backgrounds','Choose background','backgrounds',{screen:HOME}), elements(HOME),
-        screen('original-home', 'Original Sleipnir Home', 'home', null),
+        screen('original-home', 'Old: first Sleipnir home', 'home', null),
         external('launch', 'Launch screen', 'sleipnir-launch-preview.html')
       ]),
       component('odin', 'Odin', [

@@ -21,7 +21,7 @@
   ];
   const img = src => {const i=new Image(); i.src=src; return i;};
   // A reversible visual comparison only; never change the owner's saved rock or search settings.
-  const treePreview = typeof location !== 'undefined' && new URLSearchParams(location.search).get('searchIconPreview') === 'yggdrasil';
+  const treePreview = !!window.StudioAppCurrent || typeof location !== 'undefined' && new URLSearchParams(location.search).get('searchIconPreview') === 'yggdrasil';
   const treePreviewArt = treePreview ? img('yggdrasil-search-preview.svg') : null;
   const treeReady = () => !!(treePreviewArt?.complete && treePreviewArt.naturalWidth);
   // Comparison mode is local to this URL; selecting a category material in Studio

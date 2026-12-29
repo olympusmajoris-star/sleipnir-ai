@@ -695,7 +695,7 @@ function commit() {
   const s = JSON.stringify(cur.P); if (cur.hist[cur.hi] === s) return;
   cur.hist = cur.hist.slice(0, cur.hi + 1); cur.hist.push(s); if (cur.hist.length > 300) cur.hist.shift(); cur.hi = cur.hist.length - 1;
   Object.values(rowRefs).forEach(f => f()); updUndo();
-  localSet(cur.docId, diff(cur)); clearTimeout(cur.saveTimer); const sc = cur; cur.saveTimer = setTimeout(() => save(sc, true), 1500);
+  localSet(deviceKey(cur), diff(cur)); clearTimeout(cur.saveTimer); const sc = cur; cur.saveTimer = setTimeout(() => save(sc, true), 1500);
 }
 function applySnap(json) { cur.P = Object.assign({}, cur.DEF, JSON.parse(json)); ensureCamera(); if (cur.onLoad) cur.onLoad(); buildControls(); }
 function updUndo() { $('bUndo').disabled = cur.hi <= 0; $('bRedo').disabled = cur.hi >= cur.hist.length - 1; }
@@ -724,10 +724,12 @@ async function save(sc, auto) {
     if (sc === cur) status('Saved to the shared studio ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · ' + Object.keys(values).length + ' setting(s) changed from the Dart.');
   } catch (e) { if (sc === cur) status('Not saved to the shared studio (' + e.message + '). Your changes are kept on this device.'); }
 }
+const isAppDoc = sc => !!window.StudioAppCurrent?.docs?.[sc.docId];
+const deviceKey = sc => isAppDoc(sc) ? sc.docId + '@' + window.StudioAppCurrent.tag : sc.docId;
 async function load(sc) {
   let values = null, src = '';
-  try { const r = await fetch(SB.url + '/rest/v1/studio_designs?id=eq.' + sc.docId + '&select=data', { headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key } }); if (r.ok) { const j = await r.json(); if (j[0]) { values = j[0].data?.values || {}; src = 'shared studio'; sc.lastSaved = JSON.stringify(values); } } } catch (e) {}
-  if (!values) { values = localGet(sc.docId); if (values) src = 'this device'; }
+  try { const r = await fetch(SB.url + '/rest/v1/studio_designs?id=eq.' + sc.docId + '&select=data,updated_at', { headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key } }); if (r.ok) { const j = await r.json(); if (j[0] && !(isAppDoc(sc) && new Date(j[0].updated_at) < new Date(window.StudioAppCurrent.version))) { values = j[0].data?.values || {}; src = 'shared studio'; sc.lastSaved = JSON.stringify(values); } } } catch (e) {}
+  if (!values) { values = localGet(deviceKey(sc)); if (values) src = 'this device'; }
   if (values) for (const k in values) if (k in sc.DEF) sc.P[k] = values[k];
   sc.hist = [JSON.stringify(sc.P)]; sc.hi = 0; sc.loaded = true; sc.loadedFrom = src;
   if (sc.onLoad) sc.onLoad();
@@ -736,6 +738,8 @@ async function load(sc) {
 /* ---------- registration & switching ---------- */
 K.screen = function (def) {
   const sc = def; const { SPEC, DEF } = makeSpec(d => { def.spec(d); bgSpec(d); });
+  const current = window.StudioAppCurrent?.docs?.[def.docId];
+  if (current) for (const s of SPEC) if (s.k in current) { s.def = current[s.k]; DEF[s.k] = current[s.k]; }
   sc.SPEC = SPEC; sc.DEF = DEF; sc.P = Object.assign({}, DEF); sc.hist = []; sc.hi = -1; sc.lastSaved = ''; sc.loaded = false;
   sc.ui = { group: def.startGroup || SPEC[0].group, section: def.startSection || SPEC[0].section, last: {} };
   K.screens[def.id] = sc; K.order.push(def.id); return sc;
@@ -775,7 +779,7 @@ K.show = async function (id, opts) {
   updUndo(); ensureCamera();
   if (sc.onShow) sc.onShow();
   if (route) window.dispatchEvent(new CustomEvent('studio:page-shown', {detail: route}));
-  status(sc.loadedFrom ? 'Loaded your saved settings for ' + sc.title + ' from the ' + sc.loadedFrom + '.' : sc.title + ': all values are the Dart originals. Changes save automatically.');
+  status(sc.loadedFrom ? 'Loaded your saved settings for ' + sc.title + ' from the ' + sc.loadedFrom + '.' : sc.title + (isAppDoc(sc) ? ': matches the app as of December 29. Your changes are kept on this device.' : ': all values are the Dart originals. Changes save automatically.'));
   if (!opts.fromPop) { if (navSelection) writeNavigationURL(firstShow || !!opts.replace); else try { history[firstShow || opts.replace ? 'replaceState' : 'pushState'](null, '', '#' + id); } catch (e) {} }
 };
 K.go = (id, how) => { if (K.screens[id]) { K.show(id); return true; } if (how && how.href) { location.href = how.href; return true; } return false; };
@@ -963,7 +967,7 @@ K.start = async function ({ title, first }) {
   document.title = title;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap'; document.head.appendChild(fl);
-  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=home-subjects-1204'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
+  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=app1229b'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
   const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=home-subjects-1204';document.head.append(knobs);
   const panels=document.createElement('link');panels.rel='stylesheet';panels.href='studio-control-panels.css?v=modules-1203b';document.head.append(panels);
   const shell=document.createElement('link');shell.rel='stylesheet';shell.href='studio-shell.css?v=home-subjects-1204';shell.onload=()=>{if(stage)layout();};document.head.append(shell);

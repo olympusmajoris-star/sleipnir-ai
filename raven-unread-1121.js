@@ -238,7 +238,8 @@ def('Arrival', 'unread', 'un.a.bubbleDelay', 'Bubble delay after person', 'int',
 def('Arrival', 'unread', 'un.a.loop', 'Replay on a loop while editing', 'bool', false, { info: 'Studio only.' });
 
 sc.SPEC.unshift(...ADD);
-ADD.forEach(s => { sc.DEF[s.k] = s.def; sc.P[s.k] = s.def; });
+const APP_NOW = window.StudioAppCurrent?.docs?.[sc.docId] || {};
+ADD.forEach(s => { if (s.k in APP_NOW) s.def = APP_NOW[s.k]; sc.DEF[s.k] = s.def; sc.P[s.k] = s.def; });
 sc.ui.group = G0; sc.ui.section = 'Unread lines';
 
 /* ---------- fonts ---------- */
