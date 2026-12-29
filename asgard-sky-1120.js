@@ -130,7 +130,8 @@ function orbLayout(w, h, inspectAll = false) {
     dia.push(diameter); tilts.push(t * P['look.tilt']); flips.push(Math.floor(hs / 7) % 2 === 0);
     const disk = stage[i] >= 2 && kind[i] !== 5; hueList.push(disk && P['look.hues'] ? hues[Math.floor(hs / 11) % hues.length] * Math.PI / 180 : 0);
     let f; if (stage[i] === 4) f = 1.55; else if (kind[i] === 0) f = .78; else if (kind[i] === 3) f = .95; else if (kind[i] === 1) f = stage[i] === 3 ? 1.35 : 1.05; else if (kind[i] === 2) f = stage[i] === 3 ? 1.55 : 1.25; else f = stage[i] === 3 ? 1.2 : .95;
-    exts.push(diameter * f);
+    // Reserve the projected artwork and the live badge, including at wraparound.
+    exts.push(Math.max(diameter * f, P['name.on'] ? 44 : 0, diameter*.6+5));
   }
   let bigD = 0; for (const d of dia) bigD = Math.max(bigD, d);
   const fitD = Math.max(24, h - 79);
@@ -167,6 +168,14 @@ function orbLayout(w, h, inspectAll = false) {
     const ddx = xs[j] - xs[i], ddy = ys[j] - ys[i], dist = Math.hypot(ddx, ddy) + 1e-6, minSep = (exts[i] + exts[j]) * P['pair.minSep']; if (dist >= minSep) continue;
     const push = minSep - dist, ux = dist < 1e-3 ? 1 : ddx / dist, uy = dist < 1e-3 ? 0 : ddy / dist;
     if (dia[i] >= dia[j]) { xs[j] += ux * push; ys[j] += uy * push * .5; } else { xs[i] -= ux * push; ys[i] -= uy * push * .5; }
+  }
+  // Pair motion can move neighbors into one another after vertical clamping.
+  // Resolve spacing in scroll order without changing any saved tier diameters.
+  const sorted=xs.map((_,i)=>i).sort((i,j)=>xs[i]-xs[j]);
+  for(let k=1;k<sorted.length;k++){
+    const i=sorted[k-1], j=sorted[k];
+    const safe=Math.max((dia[i]+dia[j])*.60+8,(exts[i]+exts[j])*Math.max(.90,P['pair.minSep']),P['name.on']?89:0);
+    xs[j]=Math.max(xs[j],xs[i]+safe);
   }
   const finalY = [], shown = [];
   for (let i = 0; i < n; i++) { const minY = dia[i] / 2 + 25, maxY = Math.max(minY, h - dia[i] / 2 - 52); finalY[i] = clamp(ys[i], minY, maxY); if (xs[i] + exts[i] >= 0 && xs[i] - exts[i] <= w) shown.push(i); }
@@ -336,7 +345,7 @@ function drawOrb(ctx, o, oy) {
   if (!o.live) { ctx.strokeStyle = P['orb.border']; ctx.lineWidth = 1.15; ctx.beginPath(); ctx.arc(cx, cy, d / 2 - .575, 0, TAU); ctx.stroke(); }
 }
 function drawName(ctx, o, oy) {
-  if (!P['name.on']) return; const top = o.y + oy + o.d / 2 + P['name.gap'], boxW = o.d + 24;
+  if (!P['name.on']) return; const top = o.y + oy + o.d / 2 + P['name.gap'], boxW = Math.max(84, o.d + 24);
   ctx.font = `700 ${P['name.size']}px Roboto`; const name = o.person.name || ''; let badgeW = 0;
   if (o.live && P['badge.on']) { ctx.font = `700 ${P['badge.size']}px Roboto`; badgeW = ctx.measureText(P['badge.text']).width + 6 + 4; ctx.font = `700 ${P['name.size']}px Roboto`; }
   let txt = name, tw = ctx.measureText(txt).width; const room = boxW - badgeW; while (tw > room && txt.length > 1) { txt = txt.slice(0, -1); tw = ctx.measureText(txt + '…').width; if (tw <= room) { txt += '…'; break; } }
@@ -373,8 +382,21 @@ function drawLinks(ctx, dy) {
 }
 
 /* ---------- the feed under the strip (_stage / _postPage / _AsLift / _AsBottomBar) ---------- */
-const POSTS = [['Idun', 'test_idun', 'https://i.pravatar.cc/300?img=64', 'Test saga 1 from Idun', 'https://picsum.photos/seed/idun1/600/800', 259, 7, '2026-10-25T19:08:30Z'], ['Thor', 'test_thor', 'https://i.pravatar.cc/300?img=5', 'Test saga 1 from Thor', 'https://picsum.photos/seed/thor1/600/800', 203, 27, '2026-10-25T18:55:44Z'], ['Idun', 'test_idun', 'https://i.pravatar.cc/300?img=64', 'Test saga 2 from Idun', 'https://picsum.photos/seed/idun2/600/800', 65, 23, '2026-10-25T17:56:37Z'], ['Thor', 'test_thor', 'https://i.pravatar.cc/300?img=5', 'Test saga 2 from Thor', 'https://picsum.photos/seed/thor2/600/800', 208, 9, '2026-10-25T17:21:35Z'], ['Idun', 'test_idun', 'https://i.pravatar.cc/300?img=64', 'Test saga 3 from Idun', 'https://picsum.photos/seed/idun3/600/800', 31, 12, '2026-10-25T16:58:46Z'], ['Thor', 'test_thor', 'https://i.pravatar.cc/300?img=5', 'Test saga 3 from Thor', 'https://picsum.photos/seed/thor3/600/800', 390, 28, '2026-10-25T16:56:38Z']]
-  .map(([name, handle, av, body, im, likes, comments, at]) => ({ name, handle, avatar: img(av), body, pic: img(im), likes, comments, at: new Date(at), county: 'Flagler', state: 'FL', topic: 'general', liked: false }));
+// Match the native Studio fixture order, with private photos loaded only in the owner tab.
+const POSTS = [
+  ['Freya','post','Beach walk with my buddy.',18,6],
+  ['Saga','coffee','Morning coffee and a little sunshine.',32,4],
+  ['Baldr','sunset','Sunset on the water.',54,7],
+  ['Tyr','bike','Out for a ride before lunch.',26,3],
+  ['Sif','market','Fresh finds at the weekend market.',39,5],
+  ['Loki',null,'Anyone know a good spot for lunch?',6,2],
+  ['Freya',null,'Hope everyone is having a great weekend.',2,1],
+  ['Saga',null,'Recipe: lemon chicken salad. Ingredients: chicken breast, romaine lettuce, lemon, olive oil. Grill the chicken, slice it, and toss with lemon and olive oil.',3,1]
+].map(([name,photo,body,likes,comments],i)=>({
+  name,handle:'preview_'+name.toLowerCase(),id:'studio-preview-post-'+(i+1),avatar:img('faces/'+name+'.jpg'),
+  body,photo,likes,comments,at:new Date(Date.now()-(i+1)*3600000),county:'Flagler',state:'FL',topic:'general',liked:false,
+  get pic(){return photo && !(i===0 && P?.['test.textOnly']) ? window.AsgardStudioPreview?.image(photo) : null;}
+}));
 const ICONS = ['wayfinder', 'saga', 'gjallarhorn', 'raven'].map(n => img('asgard/' + n + '.webp')); const HORN = img('asgard/horn.webp');
 const MI = { heartO: new Path2D('M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z'), heart: new Path2D('M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'), chat: new Path2D('M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z'), send: new Path2D('M2.01 21L23 12 2.01 3 2 10l15 2-15 2z'), more: new Path2D('M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z') };
 function icon(ctx, path, x, y, size, color) { ctx.save(); ctx.translate(x, y); ctx.scale(size / 24, size / 24); ctx.fillStyle = color; ctx.fill(path); ctx.restore(); }
@@ -382,33 +404,92 @@ function ago(d) { const m = (Date.now() - d.getTime()) / 60000; if (m < 1) retur
 function shadowText(ctx, t, x, y, blur1, blur2) { ctx.save(); ctx.shadowColor = '#000'; ctx.shadowBlur = K.shadowBlurFor(ctx, blur1); ctx.fillText(t, x, y); if (blur2) { ctx.shadowBlur = K.shadowBlurFor(ctx, blur2); ctx.fillText(t, x, y); } ctx.restore(); }
 function wrapText(ctx, text, maxW, maxLines) { const words = text.split(/\s+/), lines = []; let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; } if (line) lines.push(line); if (lines.length > maxLines) { lines.length = maxLines; let l = lines[maxLines - 1]; while (ctx.measureText(l + '…').width > maxW && l.length) l = l.slice(0, -1); lines[maxLines - 1] = l + '…'; } return lines; }
 const footprint = () => K.rockNav?.has(sc) ? K.rockNav.footprint(sc) : P['bar.height'] + P['bar.bottom'];
-function bottomBlockH(ctx, p, w) { ctx.font = `400 ${P['post.capSize']}px Roboto`; const cap = (p.pic && p.body) ? wrapText(ctx, p.body, w - 24, 3).length * P['post.capSize'] * 1.3 : 0; const tags = (p.topic !== 'general' || p.store) ? 6 + 24 : 6; return 26 + cap + tags + 6 + 26 + 8; }
+// Only consume the original artwork through the signed-in Studio session.
+// Keep the images in memory and forget them immediately on sign-out.
+const bookmark = new Path2D('M5 3h14v19l-7-4-7 4zm2 2v13.5l5-2.8 5 2.8V5z');
+const postActions = ['Hail','Speak','Share','Keep'];
+let account = null, art = {}, artRevision = 0;
+function actionArt() {
+  const jobs = window.StudioJobs, owner = jobs?.current?.();
+  const user = owner && owner.expires_at > Date.now()/1000 ? owner.user?.id : null;
+  if (account === user) return art;
+  account = user; art = {};
+  const generation = ++artRevision;
+  if (user && user === window.StudioTransferConfig?.owner) {
+    jobs.request('/rest/v1/asgard_post_art?select=name,png_base64&name=in.(hail,speak,share,keep)').then(rows => {
+      if (generation !== artRevision || jobs.current()?.user?.id !== user) return;
+      for (const row of rows) {
+        if (!postActions.some(action=>action.toLowerCase()===row.name) || !row.png_base64) continue;
+        art[row.name] = img('data:image/png;base64,' + row.png_base64.replace(/^data:image\/png;base64,/, ''));
+      }
+    }).catch(()=>{}); // Built-in app icons remain usable without a connection.
+  }
+  return art;
+}
 function drawPost(ctx, p, x, y, w, h, clipTop) {
-  ctx.save(); ctx.beginPath(); ctx.rect(x, Math.max(y, clipTop), w, y + h - Math.max(y, clipTop)); ctx.clip();
-  ctx.fillStyle = P['post.bg']; ctx.fillRect(x, y, w, h);
-  const im = p.pic;
-  if (im && im.complete && im.naturalWidth) { const s = Math.min(w / im.naturalWidth, h / im.naturalHeight), dw = im.naturalWidth * s, dh = im.naturalHeight * s; ctx.drawImage(im, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh); p.mediaBox = { x: x + (w - dw) / 2, y: y + (h - dh) / 2, w: dw, h: dh }; }
-  else { const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, P['post.cardA']); g.addColorStop(1, P['post.cardB']); ctx.fillStyle = g; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#fff'; ctx.font = `700 ${P['post.cardSize']}px Roboto`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const ls = wrapText(ctx, p.body, w - 52, 12); const lh = P['post.cardSize'] * 1.3, cy = y + 80 + (h - 210) / 2; ls.forEach((l, i) => ctx.fillText(l, x + w / 2, cy + (i - (ls.length - 1) / 2) * lh)); p.mediaBox = { x, y, w, h }; }
-  // header row
-  const hh = 8 + 40 + 18; const tg = ctx.createLinearGradient(0, y, 0, y + hh); tg.addColorStop(0, `rgba(0,0,0,${P['post.topShade']})`); tg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = tg; ctx.fillRect(x, y, w, hh);
-  const ar = P['post.avatar'], ax = x + 10 + ar, ay = y + 8 + 20; ctx.save(); ctx.beginPath(); ctx.arc(ax, ay, ar, 0, TAU); ctx.clip(); const av = p.avatar; if (av && av.complete && av.naturalWidth) { const s = Math.max(2 * ar / av.naturalWidth, 2 * ar / av.naturalHeight); ctx.drawImage(av, ax - av.naturalWidth * s / 2, ay - av.naturalHeight * s / 2, av.naturalWidth * s, av.naturalHeight * s); } else { ctx.fillStyle = '#3A4350'; ctx.fillRect(ax - ar, ay - ar, ar * 2, ar * 2); } ctx.restore();
-  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#fff'; ctx.font = `800 ${P['post.nameSize']}px Roboto`; shadowText(ctx, p.name, ax + ar + 10, ay - 3, 4);
-  ctx.font = `400 ${P['post.subSize']}px Roboto`; ctx.fillStyle = `rgba(255,255,255,${P['post.subAlpha']})`; shadowText(ctx, '@' + p.handle + '  ·  ' + ago(p.at) + '  ·  ' + p.county + ', ' + p.state, ax + ar + 10, ay + P['post.subSize'] + 1, 4);
-  icon(ctx, MI.more, x + w - 4 - 36, ay - 12, 24, '#fff');
-  p.headBox = { x, y, w, h: hh }; p.authorBox = { x, y: y + 4, w: w - 60, h: 48 }; p.moreBox = { x: x + w - 56, y: y + 4, w: 52, h: 48 };
-  // bottom block that rides above the floating icons (_AsLift)
-  const bh = bottomBlockH(ctx, p, w), bottom = y + h, barTop = K.H - footprint(), cap = Math.max(footprint(), K.H * .5);
-  const lift = P['post.lift'] ? clamp(bottom - barTop, 0, cap) : 0, rowBottom = bottom - lift - 8, show = P['post.lift'] ? clamp(1 - (rowBottom - barTop) / 24, 0, 1) : 1;
-  const by = bottom - lift - bh; ctx.save(); ctx.globalAlpha *= show;
-  const bg = ctx.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, `rgba(0,0,0,${P['post.bottomShade']})`); ctx.fillStyle = bg; ctx.fillRect(x, by, w, bh);
-  let cy = by + 26; ctx.fillStyle = '#fff'; ctx.font = `400 ${P['post.capSize']}px Roboto`; ctx.textBaseline = 'top';
-  if (p.pic && p.body) { for (const l of wrapText(ctx, p.body, w - 24, 3)) { shadowText(ctx, l, x + 12, cy, 4); cy += P['post.capSize'] * 1.3; } }
-  cy += 6; cy += 6;
-  const rowY = cy, mid = rowY + 13; ctx.textBaseline = 'middle'; ctx.font = `400 ${P['post.countSize']}px Roboto`;
-  let ix = x + 12; icon(ctx, p.liked ? MI.heart : MI.heartO, ix, mid - P['post.likeIcon'] / 2, P['post.likeIcon'], p.liked ? P['post.liked'] : '#fff'); ix += P['post.likeIcon'] + 4; ctx.fillStyle = '#fff'; ctx.fillText(String(p.likes), ix, mid); ix += ctx.measureText(String(p.likes)).width + P['post.gap'];
-  p.chatBox = { x: ix - 8, y: mid - 20, w: 41 + 8, h: 40 }; icon(ctx, MI.chat, ix, mid - 12.5, 25, '#fff'); ix += 25 + 4; ctx.fillText(String(p.comments), ix, mid); ix += ctx.measureText(String(p.comments)).width + P['post.gap'];
-  p.sendBox = { x: ix - 10, y: mid - 20, w: 44, h: 40 }; icon(ctx, MI.send, ix, mid - 12, 24, '#fff');
-  ctx.restore(); p.bottomBox = { x, y: by, w, h: bh }; p.likeBox = { x: x + 12, y: rowY, w: P['post.likeIcon'] + 40, h: 26 };
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  if(P['feed.bg']){ctx.fillStyle=P['post.bg'];ctx.fillRect(x,y,w,h);}
+  // The author, media, caption and actions get separate layout bounds.
+  const ar=P['post.avatar'], fs=P['post.nameSize'], sub=P['post.subSize'];
+  const hh=Math.max(60, 2*ar+16, fs+sub+24);
+  const cap=P['post.capSize'], lineH=cap*1.3, sz=P['post.likeIcon'], count=P['post.countSize'];
+  ctx.font='400 '+cap+'px Roboto';
+  const lines=p.pic && p.body ? wrapText(ctx,p.body,w-32,3) : [];
+  const rowH=Math.max(50,sz+20,count+20), bh=lines.length*lineH+rowH+(lines.length ? 12 : 0);
+  const mediaY=y+hh, by=y+h-bh, mediaH=Math.max(1,by-mediaY);
+  p.headBox={x,y,w,h:hh}; p.authorBox={x,y,w:w-54,h:hh}; p.moreBox={x:x+w-54,y,w:54,h:hh};
+  p.bottomBox={x,y:by,w,h:bh};
+  const ax=x+14+ar, ay=y+hh/2, tx=ax+ar+11, maxText=w-(tx-x)-55;
+  ctx.fillStyle=rgba('#000000',P['post.topShade']*.36);ctx.fillRect(x,y,w,hh);
+  const av=(p.name==='Freya' && window.AsgardStudioPreview?.image('avatar')) || p.avatar;
+  cover(ctx,av,ax-ar,ay-ar,ar*2,ar*2,ar);
+  ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.textAlign='left';ctx.font='700 '+fs+'px Roboto';
+  ctx.fillText(p.name,tx,ay-sub/2-2,maxText);
+  ctx.fillStyle=rgba('#d4dce9',P['post.subAlpha']);ctx.font='400 '+sub+'px Roboto';
+  ctx.fillText('@'+p.handle+'  ·  '+ago(p.at)+'  ·  '+p.county+', '+p.state,tx,ay+fs/2+2,maxText);
+  icon(ctx,MI.more,x+w-40,ay-12,24,'#dfe8f0');
+  const im=ready(p.pic)?p.pic:null;
+  p.mediaBox={x,y:mediaY,w,h:mediaH};
+  if(im) {
+    const scale=Math.min(w/im.naturalWidth,mediaH/im.naturalHeight);
+    const dw=im.naturalWidth*scale,dh=im.naturalHeight*scale;
+    p.mediaBox={x:x+(w-dw)/2,y:mediaY+(mediaH-dh)/2,w:dw,h:dh};
+    ctx.fillStyle='#070a0e'; ctx.fillRect(x,mediaY,w,mediaH);
+    ctx.drawImage(im,p.mediaBox.x,p.mediaBox.y,dw,dh);
+  } else {
+    const g=ctx.createLinearGradient(x,mediaY,x+w,by);
+    g.addColorStop(0,P['post.cardA']);g.addColorStop(1,P['post.cardB']);
+    ctx.fillStyle=g;ctx.fillRect(x,mediaY,w,mediaH);
+    ctx.save();ctx.beginPath();ctx.rect(x,mediaY,w,mediaH);ctx.clip();
+    ctx.font='700 '+P['post.cardSize']+'px Roboto';ctx.textAlign='center';ctx.fillStyle='#fff';
+    const lh=P['post.cardSize']*1.3, body=wrapText(ctx,p.body,w-52,Math.max(1,Math.floor(mediaH/lh)));
+    if(p.photo && !P['test.textOnly'] && window.AsgardStudioPreview){
+      ctx.save();ctx.font='500 12px Roboto';ctx.fillStyle='#d4e4e8';ctx.textBaseline='bottom';
+      ctx.fillText('Connect to see private sample photos',x+w/2,by-18,w-32);ctx.restore();
+    }
+    body.forEach((t,i)=>ctx.fillText(t,x+w/2,mediaY+mediaH/2+(i-(body.length-1)/2)*lh));
+    ctx.restore();
+  }
+  ctx.fillStyle=rgba('#000000',P['post.bottomShade']*.32);ctx.fillRect(x,by,w,bh);
+  ctx.fillStyle='#eef3fa';ctx.textAlign='left';ctx.textBaseline='top';ctx.font='400 '+cap+'px Roboto';
+  lines.forEach((t,i)=>ctx.fillText(t,x+16,by+10+lineH*i,w-32));
+  const ry=y+h-rowH, gap=Math.min(w*.095,P['post.gap']), cw=(w-12-gap*3)/4;
+  const images=actionArt(), keys=['likeBox','chatBox','sendBox','keepBox'];
+  const paths=[p.liked ? MI.heart : MI.heartO,MI.chat,MI.send,bookmark];
+  const ix=Math.min(sz,cw*.52);
+  postActions.forEach((label,i)=>{
+    const cx=x+6+cw/2+(cw+gap)*i, cy=ry+rowH/2;
+    const active=i===0?p.liked:i===3&&p.kept;
+    const color=active?(i===0?P['post.liked']:'#87eee3'):'#edf3fa';
+    p[keys[i]]={x:cx-(cw+gap*.75)/2,y:ry,w:cw+gap*.75,h:rowH};
+    const image=images[label.toLowerCase()];
+    const text=i===0?String(p.likes):i===1?String(p.comments):active?'Kept':label;
+    ctx.font='500 '+count+'px Roboto';ctx.textAlign='left';ctx.textBaseline='middle';
+    const tw=Math.min(ctx.measureText(text).width,cw-ix-3), left=cx-(ix+tw+3)/2;
+    if(ready(image)) ctx.drawImage(image,left,cy-ix/2,ix,ix);
+    else icon(ctx,paths[i],left,cy-ix/2,ix,color);
+    ctx.fillStyle=color;ctx.fillText(text,left+ix+3,cy,tw);
+  });
   ctx.restore();
 }
 function hornGlow(ctx, cx, cy, size, t) {
@@ -945,7 +1026,11 @@ const PROFILES = {
   [IDUN_ID]: { id: IDUN_ID, handle: 'test_idun', name: 'Idun', county: 'Flagler', state: 'FL', bio: 'Asgard test account', avatar: AV.idun, fers: 1000000, fing: 0, follow: 'following', posts: mkPosts('idun', 'Idun', AV.idun, '259/7@2026-10-25T19:08:30Z 65/23@2026-10-25T17:56:37Z 31/12@2026-10-25T16:58:46Z 152/28@2026-10-25T15:33:26Z 50/28@2026-10-25T14:49:31Z 377/26@2026-10-25T13:47:22Z 391/1@2026-10-25T12:48:24Z 133/22@2026-10-25T11:37:27Z 277/17@2026-10-25T10:30:46Z 63/28@2026-10-25T09:57:57Z 147/27@2026-10-25T08:23:14Z 286/15@2026-10-25T08:04:21Z 254/8@2026-10-25T06:29:01Z 146/15@2026-10-25T06:00:10Z 172/15@2026-10-25T04:56:32Z 391/8@2026-10-25T03:34:23Z 390/15@2026-10-25T02:22:02Z 346/18@2026-10-25T01:44:13Z 378/8@2026-10-25T00:23:36Z 194/23@2026-10-24T23:25:41Z') },
   [THOR_ID]: { id: THOR_ID, handle: 'test_thor', name: 'Thor', county: 'Flagler', state: 'FL', bio: 'Asgard test account', avatar: AV.thor, fers: 120, fing: 1, follow: 'following', posts: mkPosts('thor', 'Thor', AV.thor, '203/27@2026-10-25T18:55:44Z 208/9@2026-10-25T17:21:35Z 390/28@2026-10-25T16:56:38Z 71/26@2026-10-25T15:42:09Z 389/11@2026-10-25T14:29:25Z 119/16@2026-10-25T13:27:32Z 333/0@2026-10-25T13:05:48Z 97/18@2026-10-25T11:44:30Z 66/7@2026-10-25T10:55:02Z 248/11@2026-10-25T10:08:02Z 96/24@2026-10-25T08:50:56Z 356/10@2026-10-25T07:33:24Z') },
 };
-POSTS.forEach(p => { p.author = p.handle === 'test_idun' ? IDUN_ID : THOR_ID; });
+POSTS.forEach(p=>{
+  p.author='studio-preview-'+p.name.toLowerCase();
+  const profile=PROFILES[p.author] ||= {id:p.author,handle:p.handle,name:p.name,county:p.county,state:p.state,bio:'Studio sample',avatar:p.avatar,fers:0,fing:0,follow:'following',posts:[]};
+  profile.posts.push(p);
+});
 // No sale posts exist yet; these studio-only listings (from the test accounts) exercise the sale bar states.
 const LISTINGS = [[THOR_ID, 'Test listing 1 from Thor', 18000, 'truck', 'Palm Coast', ''], [IDUN_ID, 'Test listing 2 from Idun', 4500, 'car', 'Bunnell', ''], [THOR_ID, 'Test listing 3 from Thor', 32050, 'freight', '', ''], [IDUN_ID, 'Test listing 4 from Idun', 1200, 'car', 'Flagler Beach', 'sold']]
   .map(([a, body, cents, size, town, st], i) => { const pr = PROFILES[a]; return { id: 'sale' + i, author: a, name: pr.name, handle: pr.handle, avatar: pr.avatar, county: 'Flagler', state: 'FL', body, imgs: [img('https://picsum.photos/seed/sale' + (i + 1) + '/600/600')], topic: 'general', kind: 'sale', cents, size, town, status: st, likes: 0, comments: 0, at: new Date(Date.now() - (i + 1) * 3.6e6 * 5), liked: false }; });
@@ -961,8 +1046,9 @@ function studioFollow(now) {
   if (K.viewOnly || K.cur !== sc) return;
   const part = sc.ui.part || sc.ui.group;
   if (part !== FOLLOW.part) {
-    if(INSPECT.part!==part){INSPECT.part=part;INSPECT.mode='all';INSPECT.selected=null;INSPECT.evoSection=null;INSPECT.evoZoom=2;}
+    if(INSPECT.part!==part){INSPECT.part=part;INSPECT.mode=designerGroup(part)?'all':'live';INSPECT.selected=null;INSPECT.evoSection=null;INSPECT.evoZoom=2;}
     FOLLOW.part = part; FOLLOW.at = now;
+    if(['Strip','Black holes','Black-hole flight','Faces and names','Motion'].includes(part)){ ST.scroll=0;ST.vel=0; }
     if (FOLLOW.auto === 'share' && part !== 'Share' && SH) closeShare();
     if (FOLLOW.auto === 'flight' && part !== 'Black-hole flight') ST.flight = null;
     if ((FOLLOW.auto === 'profile' && part !== 'Profile page') || (FOLLOW.auto === 'market' && part !== 'Marketplace')) goFeed();
@@ -1092,13 +1178,14 @@ function drawScene(x, W, sh, mode, horizon = sh) {
   for(const o of orbs){paintEvolutionMatter(x,o,top);paintEvolutionLight(x,o,top);}
   drawRims(x, orbs.map(o => ({ x: o.x, y: o.y + top, r: o.d / 2 })));
   drawLinks(x, top);
-  for (const o of orbs) { drawOrb(x, o, top); drawName(x, o, top); }
+  for (const o of orbs) drawOrb(x, o, top);
   for (const o of orbs) if (o.live) drawHole(x, o, top);
+  for (const o of orbs) drawName(x,o,top);
   x.restore();
   const lab = mode === 'strip' ? G.labels : {};
   x.textBaseline = 'top'; x.textAlign = 'left';
-  x.font = `700 ${P['lab.titleSize']}px Roboto`; x.fillStyle = P['lab.titleColor']; const tw = spaced(x, P['lab.title'], 18, 16, 1.6); lab.title = { x: 18, y: 16, w: tw, h: P['lab.titleSize'] * 1.2 };
-  x.font = `400 ${P['lab.liveSize']}px Roboto`; x.fillStyle = P['lab.liveColor']; const lw = spaced(x, P['lab.live'], 18, 53, 1.0); lab.live = { x: 18, y: 53, w: lw, h: P['lab.liveSize'] * 1.2 };
+  if(mode!=='strip'){ x.font = `700 ${P['lab.titleSize']}px Roboto`; x.fillStyle = P['lab.titleColor']; const tw = spaced(x, P['lab.title'], 18, 16, 1.6); lab.title = { x: 18, y: 16, w: tw, h: P['lab.titleSize'] * 1.2 }; }
+  x.font = `400 ${P['lab.liveSize']}px Roboto`; x.fillStyle = P['lab.liveColor']; const lw = spaced(x, P['lab.live'], 18, mode==='strip'?14:53, 1.0); lab.live = { x: 18, y: mode==='strip'?14:53, w: lw, h: P['lab.liveSize'] * 1.2 };
   x.font = `400 10px Roboto`; const aw = x.measureText(P['lab.area']).width, ax = W - 12 - aw; x.fillStyle = P['lab.areaColor']; x.fillText(P['lab.area'], ax, 12 + 1); x.save(); x.translate(ax - 3 - 13, 12); x.scale(13 / 24, 13 / 24); x.fillStyle = '#8A9BAD'; x.fill(PLACE); x.restore(); lab.area = { x: ax - 16, y: 12, w: aw + 16, h: 14 };
   return orbs;
 }
@@ -1106,13 +1193,20 @@ function drawScene(x, W, sh, mode, horizon = sh) {
 /* ---------- Studio-only stationary black-hole inspection ---------- */
 const INSPECT_PARTS = new Set(['Faces and names','Test people','Black hole evolution',...Array.from({length:6},(_,i)=>'Tier '+(i+1)+' black hole')]);
 const INSPECT = {part:null,mode:'all',selected:null,hits:[],active:false};
+function designerGroup(part){return part==='Black hole evolution'||/^Tier [1-6] black hole$/.test(part);}
 function inspectPart(){return sc.ui?.part || sc.ui?.group || '';}
 function inspectEnabled(studio=true){
-  return studio && !K.viewOnly && !K.componentInstance && K.cur===sc && INSPECT_PARTS.has(inspectPart()) && INSPECT.mode!=='live' && !ST.flight && !SH && (!ST.view||ST.view==='feed');
+  return studio && !K.viewOnly && !K.componentInstance && K.cur===sc && INSPECT_PARTS.has(inspectPart()) && (INSPECT.mode==='inspect' || (designerGroup(inspectPart()) && INSPECT.mode!=='live')) && !ST.flight && !SH && (!ST.view||ST.view==='feed');
 }
 function inspectGo(mode){
   INSPECT.mode=mode;INSPECT.selected=null;INSPECT.hits=[];
-  if(mode==='all'){ST.flight=null;if(SH)closeShare();goFeed();if(!INSPECT_PARTS.has(inspectPart()))K.openSection('Tier 1 black hole','Size & artwork');}
+  if(mode==='all'){
+    ST.flight=null;SH=null;goFeed();
+    K.openSection('Test people','Live test accounts');
+    INSPECT.mode='inspect';
+  } else if(mode==='live') {
+    K.show('sky',{navigation:{app:'asgard',component:'home',page:'whole-page'},navigationPick:true,group:'Post'});
+  }
   INSPECT.part=inspectPart();K.status?.(mode==='live'?'Live feed preview. No design settings changed.':'Stationary black-hole inspection. Tap any account to enlarge it.');
 }
 function inspectText(ctx,t,x,y,size=12,color='#e6edf3',weight=500,align='left'){
@@ -1225,7 +1319,27 @@ const sc = K.screen({
   },
   crumb: 'Asgard › Feed (black holes, posts, floating icons) <small>· Asgard Dart</small>',
   docMeta: { widget: 'Asgard', part: 'Live discovery strip (black holes)', source: 'FlutterFlow export 2026-11-19 + live_streams test accounts' },
-  startGroup: 'Tier 1 black hole', startSection: 'Size & artwork',
+  startGroup: 'Post', startSection: 'Page',
+  // Public Studio settings are only a fallback for a fresh offline preview.
+  offlineValues: {"evo.on":true,"evo.max":55,"evo.full":500000,"look.tilt":1.2,"size.base":0.116,"evo.t2.size":35,"evo.t3.kind":4,"evo.t3.size":40,"evo.t4.kind":1,"evo.t4.size":45,"evo.t5.size":50,"evo.t1.opacity":0.62,"evo.t3.opacity":0.24,"evo.t4.opacity":0.29},
+  stripHeight(){
+    const available=K.H-footprint()-(K.isMobile?42:86)-(sc.P['post.lift']?6:0);
+    return Math.min(sc.P['strip.max'],Math.max(155,available*sc.P['strip.share']));
+  },
+  enterPage(page) {
+    if(!['whole-page','feed','top-strip','discovery','appearance','hole-evolution'].includes(page)) return;
+    ST.drag=null; ST.flight=null; ST.viewer=null; SH=null;
+    goFeed(); ST.scroll=0;
+    INSPECT.active=false; INSPECT.selected=null;
+    INSPECT.mode=page==='hole-evolution'?'all':'live';
+    INSPECT.part=inspectPart();
+    FOLLOW.part=null; FOLLOW.auto='';
+  },
+  scrollFeed(dy) {
+    if(!Number.isFinite(dy)||!dy||INSPECT.active||SH||ST.flight||ST.menu||ST.viewer||ST.drag||(ST.view&&ST.view!=='feed'))return false;
+    ST.vel=0; ST.scroll=clamp(ST.scroll+dy,0,G.maxScroll||0);
+    return true;
+  },
   spec(def) {
     // All six designs are independent; only follower interpolation in the moving feed combines them.
     const evoGroup='Black hole evolution',range='Follower ranges';
@@ -1262,9 +1376,9 @@ const sc = K.screen({
       num('Solar flares',p+'flareSpeed','Flare drift speed',d.flareSpeed,-2,2,.02);
       if(i>=2){num('Gas & dust',p+'gas','Gas intensity',e.gas,0,2,.02);num('Gas & dust',p+'dust','Dust intensity',e.dust,0,2,.02);}
     }
-    def('Strip', 'Size', 'strip', 'strip.max', 'Tallest strip', 'num', 229, { min: 120, max: 400, step: 1, unit: 'px' });
-    def('Strip', 'Size', 'strip', 'strip.share', 'Share of screen height', 'num', .3375, { min: .15, max: .6, step: .0025 });
-    def('Strip', 'Size', 'strip', 'strip.fade', 'Fade into the feed', 'num', 26, { min: 0, max: 100, step: 1, unit: 'px' });
+    def('Strip', 'Size', 'strip', 'strip.max', 'Tallest strip', 'num', 200, { min: 120, max: 400, step: 1, unit: 'px' });
+    def('Strip', 'Size', 'strip', 'strip.share', 'Share of available height', 'num', .31, { min: .15, max: .6, step: .0025 });
+    def('Strip', 'Size', 'strip', 'strip.fade', 'Fade into the feed', 'num', 0, { min: 0, max: 100, step: 1, unit: 'px' });
     def('Strip', 'Size', 'strip', 'strip.orbTop', 'Holes start below', 'num', 48, { min: 0, max: 120, step: 1, unit: 'px' });
     def('Strip', 'Deep space', 'strip', 'deep.band', 'Milky Way band strength', 'num', 1, { min: 0, max: 4, step: .05, info: 'The painted star sky sits under the Webb photo; turn the photo off (Photo sky) to see these.' });
     def('Strip', 'Deep space', 'strip', 'deep.bandTilt', 'Band angle', 'num', -.52, { min: -1.6, max: 1.6, step: .01, unit: 'rad', info: 'The painted star sky sits under the Webb photo; turn the photo off (Photo sky) to see these.' });
@@ -1276,7 +1390,7 @@ const sc = K.screen({
     def('Strip', 'Photo sky', 'strip', 'sky.on', 'Webb deep-field photo', 'bool', true);
     def('Strip', 'Photo sky', 'strip', 'sky.dark', 'Darken photo', 'num', .30, { min: 0, max: 1, step: .01 });
     def('Strip', 'Labels', 'labels', 'lab.title', 'Top label', 'text', 'A S G A R D');
-    def('Strip', 'Labels', 'labels', 'lab.titleSize', 'Top label size', 'num', 10, { min: 6, max: 24, step: .5, unit: 'px' });
+    def('Strip', 'Labels', 'labels', 'lab.titleSize', 'Top label size', 'num', 12, { min: 6, max: 24, step: .5, unit: 'px' });
     def('Strip', 'Labels', 'labels', 'lab.titleColor', 'Top label color', 'color', '#D1DAE7');
     def('Strip', 'Labels', 'labels', 'lab.live', 'Live label', 'text', 'L I V E   D I S C O V E R Y');
     def('Strip', 'Labels', 'labels', 'lab.liveSize', 'Live label size', 'num', 9, { min: 6, max: 20, step: .5, unit: 'px' });
@@ -1371,7 +1485,7 @@ const sc = K.screen({
     def('Post', 'Likes row', 'post.bottom', 'post.countSize', 'Count size', 'num', 13, { min: 8, max: 24, step: .5, unit: 'px' });
     def('Post', 'Likes row', 'post.bottom', 'post.gap', 'Gap between buttons', 'num', 22, { min: 4, max: 60, step: 1, unit: 'px' });
     def('Post', 'Likes row', 'post.bottom', 'post.liked', 'Liked heart color', 'color', '#FF7A7A', { info: 'Tap a heart on the phone to see it.' });
-    def('Post', 'Likes row', 'post.bottom', 'post.lift', 'Ride above the floating icons', 'bool', true);
+    def('Post', 'Likes row', 'post.bottom', 'post.lift', 'Extra space above the rock row', 'bool', true);
     def('Bottom icons', 'Layout', 'bar', 'bar.on', 'Show floating icons', 'bool', true);
     def('Bottom icons', 'Layout', 'bar', 'bar.icon', 'Icon size', 'num', 44, { min: 20, max: 80, step: 1, unit: 'px' });
     def('Bottom icons', 'Layout', 'bar', 'bar.height', 'Row height', 'num', 72, { min: 40, max: 140, step: 1, unit: 'px' });
@@ -1530,25 +1644,59 @@ const sc = K.screen({
   update(dt) { P = sc.P; studioFollow(performance.now()); if (!ST.flight) shareUpdate(dt); if (ST.flight && ST.flight.dir) { const F = ST.flight; F.t = clamp(F.t + F.dir * dt * 1000 / F.ms, 0, 1); if (F.t >= 1 && F.dir > 0) F.dir = 0; if (F.t <= 0 && F.dir < 0) ST.flight = null; } if (!ST.paused) ST.motion = (ST.motion + dt / Math.max(1, P['move.loop'])) % 1; if (ST.view && ST.view !== 'feed') { if (!ST.drag && ST.vel) { VS[ST.view] = clamp(VS[ST.view] + ST.vel * dt, 0, G.vMax || 0); ST.vel *= Math.pow(.135, dt); if (Math.abs(ST.vel) < 5) ST.vel = 0; } return; } if (!ST.drag && ST.vel) { ST.scroll += ST.vel * dt; ST.vel *= Math.pow(.135, dt); if (Math.abs(ST.vel) < 5) ST.vel = 0; } if (G.maxScroll != null) { if (ST.scroll < 0) { ST.scroll = 0; ST.vel = 0; } if (ST.scroll > G.maxScroll) { ST.scroll = G.maxScroll; ST.vel = 0; } } },
   draw(ctx, now, studio) {
     P = sc.P; sc.ty = 0; INSPECT.active=false;
-    if (inspectEnabled(studio)) { if(inspectPart()==='Black hole evolution'||/^Tier [1-6] black hole$/.test(inspectPart()))drawEvolutionInspection(ctx);else drawHoleInspection(ctx); return; }
+    if (inspectEnabled(studio)) { if(designerGroup(inspectPart()))drawEvolutionInspection(ctx);else drawHoleInspection(ctx); return; }
     if (ST.flight) { drawFlight(ctx, now); if (studio) K.hl(ctx, now); return; }
     if (SH && SH.tv <= 0) { drawShare(ctx, now); if (studio) K.hl(ctx, now); return; }
     if (ST.view && ST.view !== 'feed') { drawPage(ctx, now); drawMenu(ctx); drawViewer(ctx); if (studio) K.hl(ctx, now); return; }
-    const W = K.W, H = K.H, sh = Math.min(P['strip.max'], H * P['strip.share']), top = P['strip.orbTop'], lh = sh - top - 5;
-    G.strip = { x: 0, y: 0, w: W, h: sh };
-    if (P['feed.bg']) { const y0 = P['sky.mode'] === 'through' ? sh - P['strip.fade'] : 0; ctx.fillStyle = P['post.bg']; ctx.fillRect(0, y0, W, H - y0); }
-    const feedTop = sh - P['strip.fade'], pageH = H - feedTop; G.feedTop = feedTop; G.pageH = pageH; G.maxScroll = Math.max(0, POSTS.length * pageH + footprint() - pageH);
-    POSTS[0].pic0 = POSTS[0].pic0 || POSTS[0].pic; POSTS[0].pic = P['test.textOnly'] ? null : POSTS[0].pic0;
-    G.posts = [];
-    for (let i = 0; i < POSTS.length; i++) { const y = feedTop + i * pageH - ST.scroll; if (y > H || y + pageH < feedTop) continue; drawPost(ctx, POSTS[i], 0, y, W, pageH, feedTop); G.posts.push(POSTS[i]); }
-    // strip layer (faded into the feed at the bottom)
-    const k = scaleOf(ctx), Lw = Math.ceil(W * k), Lh = Math.ceil(sh * k);
-    const L = sc._layer || (sc._layer = document.createElement('canvas')); if (L.width !== Lw || L.height !== Lh) { L.width = Lw; L.height = Lh; }
-    const x = L.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.filter = 'none'; x.clearRect(0, 0, Lw, Lh); x.scale(k, k);
-    G.orbs = drawScene(x, W, sh, 'strip');
-    if (P['strip.fade'] > 0) { x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, 0, sh); g.addColorStop(0, '#fff'); g.addColorStop(clamp((sh - P['strip.fade']) / sh, 0, 1), '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, W, sh); x.globalCompositeOperation = 'source-over'; }
-    ctx.drawImage(L, 0, 0, Lw, Lh, 0, 0, W, sh);
-    G.top = top;
+    // One continuous feed. The discovery strip scrolls out with the first post.
+    const W=K.W,H=K.H,bar=K.isMobile?42:86,top=P['strip.orbTop'];
+    const sh=sc.stripHeight();
+    G.header=bar;
+    const fade=Math.min(P['strip.fade'],sh*.4), lead=sh-fade;
+    const bottom=H-footprint()-(P['post.lift']?6:0);
+    const pageH=Math.max(360,bottom-bar), stride=pageH;
+    G.maxScroll=Math.max(0,bar+lead+POSTS.length*stride-bottom);
+    ST.scroll=clamp(ST.scroll,0,G.maxScroll);
+    const offset=ST.scroll, feedTop=bar+Math.max(0,lead-offset);
+    G.feedTop=feedTop; G.pageH=pageH; G.feedBottom=bottom;
+    G.strip={x:0,y:bar,w:W,h:Math.max(0,sh-offset)};
+    G.orbs=[]; G.posts=[]; G.labels={}; G.top=bar+top-offset;
+    if(P['feed.bg']) {
+      ctx.fillStyle=P['post.bg'];
+      const y0=P['sky.mode']==='through'?feedTop:0;
+      ctx.fillRect(0,y0,W,H-y0);
+    }
+    ctx.save();ctx.beginPath();ctx.rect(0,feedTop,W,Math.max(0,bottom-feedTop));ctx.clip();
+    for(let i=0;i<POSTS.length;i++){
+      const y=bar+lead+i*stride-offset;
+      if(y>=bottom || y+pageH<=feedTop) continue;
+      drawPost(ctx,POSTS[i],0,y,W,pageH,feedTop);
+      G.posts.push(POSTS[i]);
+    }
+    ctx.restore();
+    if(offset<sh) {
+      const k=scaleOf(ctx),Lw=Math.ceil(W*k),Lh=Math.ceil(sh*k);
+      const L=sc._layer||(sc._layer=document.createElement('canvas'));
+      if(L.width!==Lw||L.height!==Lh){L.width=Lw;L.height=Lh;}
+      const x=L.getContext('2d');x.setTransform(1,0,0,1,0,0);
+      x.globalCompositeOperation='source-over';x.globalAlpha=1;x.filter='none';
+      x.clearRect(0,0,Lw,Lh);x.scale(k,k);
+      G.orbs=drawScene(x,W,sh,'strip');
+      if(fade>0){
+        x.globalCompositeOperation='destination-in';
+        const g=x.createLinearGradient(0,lead,0,sh);
+        g.addColorStop(0,'#fff');g.addColorStop(1,'rgba(255,255,255,0)');
+        x.fillStyle=g;x.fillRect(0,0,W,sh);x.globalCompositeOperation='source-over';
+      }
+      ctx.drawImage(L,0,0,Lw,Lh,0,bar-offset,W,sh);
+      for(const box of Object.values(G.labels)) box.y+=bar-offset;
+      for(const orb of G.orbs) if(orb.nameBox) orb.nameBox.y+=bar-offset;
+    } else K.transitionBoundary?.(ctx);
+    G.labels.title={x:W/2-58,y:bar-33,w:116,h:24};
+    ctx.save();ctx.fillStyle='#11161D';ctx.fillRect(0,0,W,bar);
+    ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.font='500 13px Roboto';ctx.textAlign='left';ctx.fillText('←  Back',14,bar-21);
+    ctx.textAlign='center';ctx.fillStyle=P['lab.titleColor'];ctx.font='700 '+P['lab.titleSize']+'px Roboto';ctx.fillText(P['lab.title'],W/2,bar-21);
+    ctx.fillStyle='#E7C680';ctx.textAlign='right';ctx.font='500 11px Roboto';ctx.fillText('Sample',W-14,bar-21);ctx.restore();
     drawBar(ctx, now);
     if (SH) drawShare(ctx, now);
     drawMenu(ctx); drawViewer(ctx);
@@ -1556,7 +1704,7 @@ const sc = K.screen({
   },
   highlight(ctx, base, sub, H1) {
     if(INSPECT.active)return;
-    const W = K.W, top = G.top || 48, box = (b, pad = 3, r = 6) => () => { ctx.beginPath(); ctx.roundRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2, r); };
+    const W = K.W, top = G.top ?? 48, box = (b, pad = 3, r = 6) => () => { ctx.beginPath(); ctx.roundRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2, r); };
     if (/^(prof|cards|mk)/.test(base)) { if (base === 'prof.card' && G.profCard) H1(box(G.profCard, -2, 14)); else if (base === 'prof.head' && G.profHead) H1(box(G.profHead, 0, 10)); else if (base === 'mk.head' && G.mkHead) H1(box(G.mkHead, 0, 10)); else if ((base === 'cards' || base === 'mk.list') && G.cards) G.cards.forEach(c => H1(box(c, -2, 14))); else (G.hits || []).filter(h => h.tag === base).forEach(h => H1(box(h, 2, 8))); return; }
     if (base.startsWith('share')) { const S = SH; if (!S) return; const F = S.floor;
       if (base === 'share.floor' && F) H1(() => { const pl = F.plane, a = fx(F.M, pl.x, pl.y), b = fx(F.M, pl.x + pl.w, pl.y), c = fx(F.M, pl.x + pl.w, pl.y + pl.h), d = fx(F.M, pl.x, pl.y + pl.h); ctx.beginPath(); ctx.moveTo(a[0] + 3, a[1] + 3); ctx.lineTo(b[0] - 3, b[1] + 3); ctx.lineTo(c[0] - 3, c[1] - 3); ctx.lineTo(d[0] + 3, d[1] - 3); ctx.closePath(); });
@@ -1590,7 +1738,7 @@ const sc = K.screen({
       if ((base === 'share.figs' || base === 'share.beams') && (S.figBoxes || []).length) { const b = S.figBoxes[S.figBoxes.length - 1]; return sq(b.x + b.w / 2, b.y + b.h / 2, Math.max(b.h * 1.3, 200)); }
       if (base === 'share.sky' && S.floor) return sq(W / 2, S.floor.hz / 2, W);
       return sq(W / 2, H / 2, H); }
-    const W = K.W, sh = G.strip ? G.strip.h : 229, top = G.top || 48, sq = (x, y, s) => ({ x: x - s / 2, y: y - s / 2, s });
+    const W = K.W, sh = G.strip ? G.strip.h : 229, top = G.top ?? 48, sq = (x, y, s) => ({ x: x - s / 2, y: y - s / 2, s });
     const center = G.orbs.slice().sort((a, b) => Math.abs(a.x - W / 2) - Math.abs(b.x - W / 2))[0];
     if (base === 'labels') return sq(W / 2, 40, W * .7);
     if ((base === 'bar' || base === 'bar.labels') && G.bar) return sq(W / 2, G.bar.y + G.bar.h / 2, W);
@@ -1606,28 +1754,42 @@ const sc = K.screen({
     if (SH) { const S = SH, inR = r => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
       if (inR(S.ret)) return ['Share', 'Return button']; if ((S.boxes || []).some(inR)) return ['Share', 'Send panels']; if (S.sheetTop != null && p.y >= S.sheetTop) return ['Share', 'Pick list'];
       if ((S.figBoxes || []).some(inR)) return ['Share', 'Figures']; if (S.floor && p.y < S.floor.hz) return ['Share', 'Sky']; return ['Share', 'Floor']; }
-    const top = G.top || 48;
+    const top = G.top ?? 48;
     for (const o of G.orbs) { if (o.nameBox && p.x >= o.nameBox.x && p.x <= o.nameBox.x + o.nameBox.w && p.y >= o.nameBox.y && p.y <= o.nameBox.y + o.nameBox.h) return ['Faces and names', 'Name']; if (Math.hypot(p.x - o.x, p.y - o.y - top) <= o.d / 2) return ['Faces and names', 'Face']; if (Math.hypot(p.x - o.x, p.y - o.y - top) <= o.d * 1.2) return ['Black holes', 'Look']; }
     if (G.bar && p.y >= G.bar.y && p.y <= G.bar.y + G.bar.h) return ['Bottom icons', 'Layout'];
-    if (G.strip && p.y >= G.strip.h) { for (const q of G.posts || []) { if (q.headBox && p.y >= q.headBox.y && p.y <= q.headBox.y + q.headBox.h) return ['Post', 'Header']; if (q.bottomBox && p.y >= q.bottomBox.y && p.y <= q.bottomBox.y + q.bottomBox.h) return ['Post', 'Likes row']; } return ['Post', 'Page']; }
-    if (G.strip && p.y < 70) return ['Strip', 'Labels'];
+    if(p.y<G.header)return ['Strip','Labels'];
+    if (G.strip && p.y >= G.feedTop) { for (const q of G.posts || []) { if (q.headBox && p.y >= q.headBox.y && p.y <= q.headBox.y + q.headBox.h) return ['Post', 'Header']; if (q.bottomBox && p.y >= q.bottomBox.y && p.y <= q.bottomBox.y + q.bottomBox.h) return ['Post', 'Likes row']; } return ['Post', 'Page']; }
+    if (G.strip && p.y < G.header+35-ST.scroll) return ['Strip', 'Labels'];
     if (G.strip && p.y < G.strip.h) return ['Strip', 'Deep space'];
     return ['Background', null];
   },
   pointer: {
-    down(p) { if(INSPECT.active){ST.drag={mode:'inspect',x0:p.x,y0:p.y};return;} if (SH && !ST.flight) { sharePointer('down', p); return; } if (ST.viewer || ST.menu) { ST.drag = { mode: ST.viewer ? 'viewer' : 'menu', x0: p.x, y0: p.y }; return; } if (ST.view && ST.view !== 'feed') { ST.vel = 0; ST.drag = { mode: 'page', y: p.y, x0: p.x, y0: p.y, t: performance.now(), t0: performance.now(), v: 0 }; return; } if (ST.flight) { ST.drag = { mode: 'flight', x0: p.x, y0: p.y }; return; } const now = performance.now(); if (G.strip && p.y < G.strip.h - (P['strip.fade'] || 0)) ST.drag = { mode: 'strip', x: p.x, x0: p.x, y0: p.y, t: now, t0: now, v: 0 }; else { ST.vel = 0; ST.drag = { mode: 'feed', y: p.y, x0: p.x, y0: p.y, t: now, t0: now, v: 0 }; } },
-    move(p) { if(ST.drag?.mode==='inspect')return; if (SH && !ST.flight) { sharePointer('move', p); return; } const d = ST.drag; if (d && d.mode === 'page') { const now = performance.now(), dy = p.y - d.y; VS[ST.view] = clamp(VS[ST.view] - dy, 0, G.vMax || 0); d.v = -dy / Math.max(1, now - d.t) * 1000; d.y = p.y; d.t = now; return; } if (d && (d.mode === 'viewer' || d.mode === 'menu')) return; if (!d) return; const now = performance.now(); if (d.mode === 'strip') { const dx = p.x - d.x; ST.swipe += dx; d.v = dx / Math.max(1, now - d.t) * 1000; d.x = p.x; } else { const dy = p.y - d.y; ST.scroll = clamp(ST.scroll - dy, 0, G.maxScroll || 0); d.v = -dy / Math.max(1, now - d.t) * 1000; d.y = p.y; } d.t = now; },
+    down(p) { if(INSPECT.active){ST.drag={mode:'inspect',x0:p.x,y0:p.y};return;} if (SH && !ST.flight) { sharePointer('down', p); return; } if (ST.viewer || ST.menu) { ST.drag = { mode: ST.viewer ? 'viewer' : 'menu', x0: p.x, y0: p.y }; return; } if (ST.view && ST.view !== 'feed') { ST.vel = 0; ST.drag = { mode: 'page', y: p.y, x0: p.x, y0: p.y, t: performance.now(), t0: performance.now(), v: 0 }; return; } if (ST.flight) { ST.drag = { mode: 'flight', x0: p.x, y0: p.y }; return; } const now = performance.now(); if (p.y < G.header) ST.drag={mode:'header',x0:p.x,y0:p.y};
+      else if (G.strip && p.y < G.feedTop) ST.drag = { mode: 'strip', x: p.x, x0: p.x, y0: p.y, t: now, t0: now, v: 0 }; else { ST.vel = 0; ST.drag = { mode: 'feed', y: p.y, x0: p.x, y0: p.y, t: now, t0: now, v: 0 }; } },
+    move(p) { if(ST.drag?.mode==='inspect'||ST.drag?.mode==='header')return; if (SH && !ST.flight) { sharePointer('move', p); return; } const d = ST.drag; if (d && d.mode === 'page') { const now = performance.now(), dy = p.y - d.y; VS[ST.view] = clamp(VS[ST.view] - dy, 0, G.vMax || 0); d.v = -dy / Math.max(1, now - d.t) * 1000; d.y = p.y; d.t = now; return; } if (d && (d.mode === 'viewer' || d.mode === 'menu')) return; if (!d) return; const now = performance.now(); if (d.mode==='strip' && Math.abs(p.y-d.y0)>5 && Math.abs(p.y-d.y0)>Math.abs(p.x-d.x0)) {
+      d.mode='feed'; d.y=d.y0; ST.vel=0;
+    }
+    if (d.mode === 'strip') { const dx = p.x - d.x; ST.swipe += dx; d.v = dx / Math.max(1, now - d.t) * 1000; d.x = p.x; } else { const dy = p.y - d.y; ST.scroll = clamp(ST.scroll - dy, 0, G.maxScroll || 0); d.v = -dy / Math.max(1, now - d.t) * 1000; d.y = p.y; } d.t = now; },
     up(p) {
       if (SH && !ST.flight) { sharePointer('up', p); return; }
       const d = ST.drag; ST.drag = null; if (!d) return;
       if(d.mode==='inspect'){if(Math.hypot(p.x-d.x0,p.y-d.y0)<10)inspectTap(p);return;}
       const tap = Math.hypot(p.x - d.x0, p.y - d.y0) < 6, inB = b => b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+      if(d.mode==='header'){
+        if(tap && p.x<90)K.go('ragnarok-home-draft',{href:'sleipnir-studio-1120.html#ragnarok-home-draft'});
+        else if(tap && Math.abs(p.x-K.W/2)<60)openProfile(ME_ID);
+        return;
+      }
       const swipeX = () => { const dx = p.x - d.x0, dy = p.y - d.y0; return (performance.now() - (d.t0 || d.t || 0) < 800 && Math.abs(dx) > 110 && Math.abs(dx) > Math.abs(dy) * 2.5) ? dx : 0; };
       if (d.mode === 'viewer') { if (tap) ST.viewer = null; return; }
       if (d.mode === 'menu') { const m = ST.menu; ST.menu = null; if (tap && m && m.boxes) { const b = m.boxes.find(inB); if (b) b.fn(); } return; }
       if (d.mode === 'page') { if (tap) { const h = (G.hits || []).slice().reverse().find(inB); if (h) h.fn(); return; } const sx = swipeX(); if (sx > 0 && ST.view === 'market') { goFeed(); return; } ST.vel = clamp(d.v, -4000, 4000); return; }
       if (d.mode === 'feed' && !tap) { const sx = swipeX(); if (sx < 0) { goMarket(); return; } if (sx > 0) { K.go('home', { href: 'sleipnir-studio-1120.html#home' }); return; } }
-      if (d.mode === 'feed' && tap) { const a = (G.posts || []).find(q => inB(q.moreBox) && p.y > (G.feedTop || 0)); if (a) { postMenu(a.moreBox.x + a.moreBox.w, a.moreBox.y + 40, a); return; } const b = (G.posts || []).find(q => inB(q.authorBox) && p.y > (G.feedTop || 0)); if (b) { openProfile(b.author); return; } }
+      if (d.mode === 'feed' && tap) {
+        if(p.y>=G.feedBottom&&K.rockNav?.has(sc))return;
+        const keep=G.posts.find(q=>inB(q.keepBox));
+        if(keep){keep.kept=!keep.kept;K.status(keep.kept?'Kept in this preview.':'Removed from preview keeps.');return;}
+        const a = (G.posts || []).find(q => inB(q.moreBox) && p.y > (G.feedTop || 0)); if (a) { postMenu(a.moreBox.x + a.moreBox.w, a.moreBox.y + 40, a); return; } const b = (G.posts || []).find(q => inB(q.authorBox) && p.y > (G.feedTop || 0)); if (b) { openProfile(b.author); return; } }
       if (d.mode === 'strip' && tap && inB(G.labels.title && { x: G.labels.title.x - 6, y: G.labels.title.y - 8, w: G.labels.title.w + 12, h: G.labels.title.h + 16 })) { openProfile(ME_ID); return; }
       if (d.mode === 'flight') { const F = ST.flight; if (!F) return; const inR = b => b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
         if (F.dir !== 0 && p.y < (K.isMobile ? 100 : 60) && p.y > (K.isMobile ? 50 : 0) && p.x > K.W - 120) { F.t = F.dir > 0 ? 1 : 0; if (F.dir > 0) F.dir = 0; else ST.flight = null; return; }

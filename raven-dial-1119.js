@@ -84,29 +84,114 @@ function pose() {
 
 
 /* ---------- glass panel (_RvTropicalGlassPainter) ---------- */
-// The app's light grid inside the ring (_projectLight, settled).
-function drawAppGrid(ctx, m, t) {
-  if (!P['app.grid'] || t <= 0) return;
-  const r = m.radius, step = r / 13, pitch = step * .48, light = .77 * t, tint = '#57E9FF', a = v => rgba(tint, v);
-  ctx.save(); ctx.translate(m.cx, m.cy); ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
-  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, a(0)); g.addColorStop(.33, a(0)); g.addColorStop(.53, a(light * .28)); g.addColorStop(.86, a(light * .76)); g.addColorStop(1, a(light));
-  ctx.strokeStyle = g; ctx.fillStyle = g; ctx.lineWidth = .52; ctx.beginPath();
-  for (let j = -16; j <= 16; j++) { const y = j * pitch * 2; ctx.moveTo(-r, y - r * .48); ctx.lineTo(r, y + r * .48); ctx.moveTo(-r, y + r * .48); ctx.lineTo(r, y - r * .48); }
-  ctx.stroke(); ctx.beginPath();
-  for (let j = -28; j <= 28; j++) for (let i = -13; i <= 13; i++) { if ((i + j) & 1) continue; const x = i * step, y = j * pitch, d = x * x + y * y; if (d > r * r || d < .11 * r * r) continue; const k = .5 + .5 * Math.sin(i * 7.14 + j * 3.38), s = .82 + k * k * 1.65; ctx.rect(x - s / 2, y - s / 2, s, s); }
-  ctx.fill(); ctx.restore();
+// Two families of light filaments intersect exactly at the luminous points.
+// Draw to the clipped glass layer, behind all text, symbols and controls.
+function projectLight(ctx,m,phase) {
+  const amount=P['glass.mesh'];
+  if(amount<=0)return;
+  const f=window.RavenGlass.projection(phase,Math.max(0,ST.dis),P['glass.afterglow']);
+  if(f.light<=0)return;
+  const r=m.radius*f.radius, color=P['glass.lightColor'];
+  if(r<=0)return;
+  ctx.save();ctx.translate(m.cx,m.cy);ctx.transform(...pose(),0,0);
+  ctx.globalAlpha*=amount*f.light;
+  ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.clip();
+  const ink=ctx.createRadialGradient(0,0,0,0,0,r);
+  for(const [k,a] of [[0,0],[.33,0],[.53,.28],[.86,.76],[1,1]])ink.addColorStop(k,rgba(color,a));
+  const step=r/P['glass.density'],pitch=step*.48;
+  ctx.beginPath();
+  const limit=Math.ceil(1.15*r/(2*pitch));
+  for(let i=-limit;i<=limit;i++)for(const sign of [-1,1]){
+    const y=i*pitch*2;
+    ctx.moveTo(-r,y-sign*r*.48);ctx.lineTo(r,y+sign*r*.48);
+  }
+  ctx.save();ctx.strokeStyle=ink;ctx.globalAlpha*=.72;ctx.lineWidth=.68;ctx.stroke();ctx.restore();
+  ctx.fillStyle=ink;
+  for(let j=-Math.ceil(r/pitch);j<=r/pitch;j++){
+    for(let i=-Math.ceil(r/step);i<=r/step;i++){
+      if((i+j)%2)continue;
+      const x=i*step,y=j*pitch,d2=x*x+y*y;
+      if(d2>r*r||d2<.11*r*r)continue;
+      // Stable phases keep the nodes on their intersections during a drag.
+      const k=.5+.5*Math.sin(i*7.14+j*3.38+ST.amb*1.32);
+      const size=.82+k*k*1.65;
+      ctx.fillRect(x-size/2,y-size/2,size,size);
+      if(k>.81)ctx.fillRect(x-2.6,y-.3,5.2,.6);
+    }
+  }
+  if(f.flash>0){
+    ctx.globalAlpha*=f.flash;ctx.strokeStyle=color;
+    ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.lineWidth=2.4;ctx.stroke();
+    ctx.lineWidth=9;ctx.globalAlpha*=.16;ctx.stroke();
+  }
+  ctx.restore();
 }
+
+/* ---------- glass panel (_RvTropicalGlassPainter) ---------- */
 function drawGlass(ctx, m, t, entrance) {
   if (!P['glass.on']) return;
-  window.RavenGlass.surface(ctx, m, P, entrance, touch);
+  if((P['bg.mode']!=='camera'||P['glass.liveEffects']||K.staticGlassDemo?.(P))&&entrance.progress>=1)window.RavenGlass.surface(ctx, m, P, entrance, touch);
   const L = m.glassLeft, T = m.glassTop, R = m.glassRight, B = m.glassBottom, w = R - L;
   const pale = P['ring.pale'], blue = P['ring.blue'], e = P['glass.edge'];
-  const g = ctx.createLinearGradient(L, T, R, B);
-  g.addColorStop(0, rgba(pale, .32 * t * e)); g.addColorStop(.5, rgba(blue, .035 * t * e)); g.addColorStop(1, rgba(blue, .12 * t * e));
-  ctx.save(); ctx.lineWidth = P['glass.width']; ctx.strokeStyle = g;
-  ctx.beginPath(); ctx.roundRect(L, T, w, B - T, Math.min(P['glass.round'], w / 2, (B - T) / 2)); ctx.stroke();
-  ctx.lineWidth = .8; ctx.strokeStyle = rgba(pale, .38 * t * P['glass.shine']);
-  ctx.beginPath(); ctx.moveTo(L + 22, T + 1); ctx.lineTo(L + w * P['glass.shineLen'], T + 1); ctx.stroke(); ctx.restore();
+  const h=B-T, radius=Math.min(P['glass.round'],w/2,h/2), fullBleed=L===0&&R===K.W&&(B===K.H||appFrame())&&radius===0;
+  if (w<=0||h<=0) return;
+  ctx.save();ctx.beginPath();ctx.roundRect(L,T,w,h,radius);ctx.clip();
+  // Shading stays inside the pane. Full-bleed glass has only an exposed
+  // top edge; the sides and bottom meet the phone viewport.
+  const gradient=(x0,y0,x1,y1,stops)=>{
+    const g=ctx.createLinearGradient(x0,y0,x1,y1);
+    stops.forEach(([k,color,a])=>g.addColorStop(k,rgba(color,a*(entrance.progress<1?Math.max(.75,t):t))));
+    return g;
+  };
+  if(P['bg.mode']==='camera'&&((!P['glass.liveEffects']&&!K.staticGlassDemo?.(P))||entrance.progress<1)){
+    const tint=P['glass.tintStrength'], color=P['glass.tint'];
+    ctx.fillStyle=gradient(L,T,R,T+h*.46,[[0,color,tint*1.4],[.24,color,tint*.56],[.48,color,tint*.19],[.9,color,tint*.46],[1,color,tint*.74]]);
+    ctx.fillRect(L,T,w,h);
+  }
+  const edge=e*P['glass.glint'];
+  const bevelDepth=fullBleed?8:22;
+  ctx.fillStyle=gradient(L,T,L,T+bevelDepth,[[0,'#FFFFFF',edge*.47],[.12,'#153B49',edge*.24],[.32,pale,edge*.16],[1,pale,0]]);
+  ctx.fillRect(L,T,w,bevelDepth);
+  ctx.fillStyle=gradient(L,T,R,T+h*.32,[[0,pale,0],[.16,pale,.012],[.23,pale,.049],[.234,pale,.016],[.39,pale,0],[.77,pale,0],[.91,pale,.027],[1,pale,0]]);
+  ctx.fillRect(L,T,w,h);
+  ctx.strokeStyle=gradient(L,T,R,T+30,[[0,pale,edge*.9],[.17,'#FFFFFF',edge],[.45,pale,edge*.38],[.64,blue,edge*.62],[.90,'#FFFFFF',edge*.9],[1,pale,edge*.55]]);
+  ctx.lineWidth=P['glass.width']*(fullBleed?1.65:3.1);
+  if(fullBleed){ctx.beginPath();ctx.moveTo(L,T+.7);ctx.lineTo(R,T+.7);ctx.stroke();}
+  else {ctx.beginPath();ctx.roundRect(L,T,w,h,radius);ctx.stroke();ctx.strokeStyle=gradient(L,T,L,B,[[0,pale,edge*.18],[.23,blue,edge*.02],[.76,blue,edge*.025],[1,pale,edge*.11]]);ctx.lineWidth=7;ctx.stroke();}
+  const a=L+Math.min(radius+4,w*.1),b=L+w*P['glass.shineLen'];
+  if(b>a){
+    const shine=P['glass.shine'];
+    ctx.lineWidth=1.2;ctx.strokeStyle=gradient(a,T,b,T,[[0,'#FFFFFF',0],[.26,'#FFFFFF',shine],[.61,pale,shine*.79],[1,pale,0]]);
+    ctx.beginPath();ctx.moveTo(a,T+1.1);ctx.lineTo(b,T+1.1);ctx.stroke();
+  }
+  if(entrance.progress<1&&entrance.progress>0){
+    ctx.save();ctx.globalAlpha=clamp(.9*P['glass.sweep'],0,1)*(1-window.RavenGlass.ease((entrance.progress-.86)/.14,'smooth'));ctx.strokeStyle='#dff8ff';ctx.lineWidth=2;
+    ctx.shadowColor='#a2e5ff';ctx.shadowBlur=4;
+    ctx.beginPath();ctx.moveTo(L,T+1);ctx.lineTo(R,T+1);ctx.stroke();ctx.restore();
+  }
+  if(P['app.grid']&&P['glass.project']&&G.dialEntry?.alpha>0){
+    const de=G.dialEntry;
+    ctx.translate(de.x-entrance.x,de.y-entrance.y);
+    ctx.globalAlpha*=clamp(de.alpha,0,1);
+    ctx.save();ctx.translate(m.cx,m.cy);ctx.rotate(de.rotation);ctx.scale(de.scale,de.scale);ctx.translate(-m.cx,-m.cy);
+    const signal=de.style==='sideTurn'?window.RavenGlass.connection(de.progress):null;
+    if(signal||de.style==='blueprint'||de.style==='instant'||de.progress===1)projectLight(ctx,m,signal?signal.field:de.progress);
+    ctx.restore();
+    ctx.globalAlpha*=signal?signal.text:clamp(de.progress*2,0,1);
+    const peak=signal?signal.pulse*P['dial.entry.connection']:0;
+    // Light from the projected ring and the four symbols falls on the pane.
+    const halo=(x,y,r,color,opacity)=>{
+      if(r<=0)return;
+      const g=ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,rgba(color,opacity*t));g.addColorStop(1,rgba(color,0));
+      ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);
+    };
+    for(const [i,spot] of m.st.entries())if(live(i))halo(spot.x,spot.y,spot.size*.93,pale,.075+.23*peak);
+    const r=m.radius, ring=ctx.createRadialGradient(m.cx,m.cy,r*.72,m.cx,m.cy,r*1.3);
+    ring.addColorStop(0,rgba(blue,0));ring.addColorStop(.47,rgba(blue,(.17+.24*peak)*t));ring.addColorStop(1,rgba(blue,0));
+    ctx.fillStyle=ring;ctx.fillRect(m.cx-1.3*r,m.cy-1.3*r,2.6*r,2.6*r);
+  }
+  ctx.restore();
 }
 
 /* ---------- ring (_RvDialRingPainter) ---------- */
@@ -121,7 +206,7 @@ function ringPhase(m, k, phase) {
 }
 function bandList(m, phase) {
   const u = m.thickness / 32, out = [];
-  for (let k = 0; k < 3; k++) out.push({ rr: m.radius + (k - 1) * P['bands.gap'] * u, start: ringPhase(m, 'band' + (k + 1), phase) + P['bands.start' + (k + 1)] * D2R, sweep: P['bands.len' + (k + 1)] * D2R });
+  for (let k = 0; k < 3; k++) out.push({ index:k, rr: m.radius + (k - 1) * P['bands.gap'] * u, start: ringPhase(m, 'band' + (k + 1), phase) + P['bands.start' + (k + 1)] * D2R, sweep: P['bands.len' + (k + 1)] * D2R });
   return out;
 }
 function drawInnerCircle(ctx, c, m, phase, u, t) {
@@ -145,6 +230,18 @@ function drawInnerCircle(ctx, c, m, phase, u, t) {
   pass(P['inner.glow'], alpha * P['inner.glowStrength']);
   pass(0, alpha);
 }
+function sideTurn(ctx,x,y,extent,index,icon=false) {
+  const entry=G.dialEntry;
+  if(entry.style!=='sideTurn'||entry.progress>=1)return;
+  const pose=window.RavenGlass.sidePose(P,entry.progress,index,icon);
+  // All rings, stops and badges are parts of the same incoming disk.
+  // Project them about one common axis and give them identical travel.
+  const center=G.entranceAxis??x, distance=G.entranceDistance??(K.W-x+extent*.18+12);
+  ctx.translate(center+distance*pose.travel,y);
+  ctx.scale(pose.face,1);ctx.translate(-center,-y);
+  ctx.globalAlpha*=pose.alpha;
+  return pose;
+}
 function drawRing(ctx, m, reveal) {
   const u = m.thickness / 32, t = ease(clamp(reveal, 0, 1)); if (t <= 0) return;
   const c = { x: m.cx, y: m.cy }, radius = m.radius;
@@ -153,13 +250,18 @@ function drawRing(ctx, m, reveal) {
   const blue = P['ring.blue'], pale = P['ring.pale'];
   const A = (p, r, s, sw, w, col, a, glow) => arc(ctx, p, r, s, sw * t, w * u, col, a * t, (glow || 0) * u);
   if (P['contours.on']) for (const d of [-1, 1]) {
+    ctx.save();sideTurn(ctx,c.x,c.y,radius,d<0?0:2);
     const rr = radius + d * P['contours.offset'] * u, gap = P['contours.backGap'] * D2R;
     A(rear, rr, ringPhase(m, 'contours', phase) + gap / 2, TAU - gap, P['contours.backWidth'], blue, P['contours.backOpacity']);
     A(c, rr, 0, TAU, P['contours.frontWidth'], blue, P['contours.frontOpacity']);
+    ctx.restore();
   }
   const bands = bandList(m, phase);
   for (const b of bands) {
     const { rr, start, sweep } = b;
+    ctx.save();
+    const yaw=sideTurn(ctx,c.x,c.y,radius,b.index);
+    const rail=yaw?{x:rear.x+4*u*yaw.depth/yaw.face,y:rear.y}:rear;
     if (P['bands.on']) {
       A(c, rr, start, sweep, P['bands.width'], blue, P['bands.glowOpacity'], P['bands.glow']);
       A(c, rr, start, sweep, P['bands.bodyWidth'], blue, P['bands.bodyOpacity']);
@@ -169,18 +271,21 @@ function drawRing(ctx, m, reveal) {
       A(c, rr + P['edges.offset'] * u, start, sweep, P['edges.outerWidth'], blue, P['edges.outerOpacity']);
     }
     if (P['streak.on']) A(c, rr, start + P['streak.offset'] * D2R, sweep * P['streak.len'], P['streak.width'], P['streak.color'], P['streak.opacity']);
-    if (P['depth.on']) A(rear, rr, start, sweep, P['depth.railWidth'], blue, P['depth.railOpacity']);
+    if (P['depth.on']) A(rail, rr, start, sweep, P['depth.railWidth'], blue, P['depth.railOpacity']);
     if (P['depth.on'] && P['depth.links'] && P['depth.linkWidth'] > 0) {
       ctx.save(); ctx.lineWidth = P['depth.linkWidth'] * u; ctx.strokeStyle = rgba(pale, P['depth.linkOpacity'] * t);
-      for (const a of [start, start + sweep]) { const vx = Math.cos(a), vy = Math.sin(a); ctx.beginPath(); ctx.moveTo(c.x + vx * rr, c.y + vy * rr); ctx.lineTo(rear.x + vx * rr, rear.y + vy * rr); ctx.stroke(); }
+      for (const a of [start, start + sweep]) { const vx = Math.cos(a), vy = Math.sin(a); ctx.beginPath(); ctx.moveTo(c.x + vx * rr, c.y + vy * rr); ctx.lineTo(rail.x + vx * rr, rail.y + vy * rr); ctx.stroke(); }
       ctx.restore();
     }
+    ctx.restore();
   }
+  ctx.save();sideTurn(ctx,c.x,c.y,radius,0);
   if (P['bearing.on']) A(c, radius - P['bearing.inset'] * u, 0, TAU, P['bearing.width'], blue, P['bearing.opacity']);
   drawInnerCircle(ctx, c, m, phase, u, t);
+  ctx.restore();ctx.save();sideTurn(ctx,c.x,c.y,radius,2);
   if (P['ticks.on']) {
     const n = Math.max(1, Math.round(P['ticks.count'])), every = Math.max(1, Math.round(P['ticks.majorEvery'])), rr = radius + P['ticks.offset'] * u;
-    const tp = (P['ticks.mode'] || 'follow') === 'follow' ? (P['ticks.turn'] ? phase : 0) : ringPhase(m, 'ticks', phase);
+    const tp = ringPhase(m, 'ticks', P['ticks.turn'] ? phase : 0);
     ctx.save();
     for (let i = 0; i < n; i++) {
       const a = tp + i * TAU / n, vx = Math.cos(a), vy = Math.sin(a), major = i % every === 0;
@@ -198,7 +303,7 @@ function drawRing(ctx, m, reveal) {
   }
   if (P['grab.on'] && (ST.grab || P['grab.show'])) { const half = P['grab.len'] * D2R / 2; A(c, radius + P['grab.offset'] * u, phase - half, half * 2, P['grab.width'], pale, P['grab.opacity']); }
   if(touch.press>.001&&P['feel.touchLight']>0){const a=Math.atan2(touch.y*K.H,touch.x*K.W);A(c,radius,a-.16,.32,P['feel.touchWidth'],pale,touch.press*P['feel.touchLight'],P['feel.touchGlow']);}
-  G.bands = bands; G.phase = phase; G.rear = rear;
+  ctx.restore();G.bands = bands; G.phase = phase; G.rear = rear;
 }
 
 /* ---------- pointer (_RvDialPointerPainter) ---------- */
@@ -415,25 +520,27 @@ function unRise(p) {
   const dx = p.x - e.x - m.cx, dy = p.y - e.y - m.cy, a = -(e.rotation || 0), s = Math.max(.001, e.scale);
   return { x: m.cx + (dx * Math.cos(a) - dy * Math.sin(a)) / s, y: m.cy + (dx * Math.sin(a) + dy * Math.cos(a)) / s };
 }
-let messageTap = null;
-function onMessagesShape(p, m) {
-  const s = m.st[0];
-  return live(0) && P['stop0.page'] === 'messages' && Math.hypot(p.x - s.x, p.y - s.y) <= Math.max(22, s.size / 2);
+// A stop is selected by the dial's actual pointer angle, never by tapping
+// its icon. The center only confirms a settled, visibly lined-up stop.
+function centerSelection(m) {
+  if (ST.turn.on || ST.grab) return null;
+  const i = nearest(m, ST.angle);
+  const aligned = Math.abs(wrap(ST.angle - m.angles[i])) <= P['feel.alignZone'] * D2R;
+  return live(i) && aligned && (ST.ready || ST.rest) ? i : null;
 }
 function pDown(p0, ev) {
   P = sc.P; const m = metrics(), raw = unRise(p0);
   if (ST.rise.mode === 'closed') { replay(); return; }
-  if (ST.closing || ST.dis>=0 || ST.active != null || G.entering) return;
-  messageTap = onMessagesShape(raw, m) ? { id: ev.pointerId, x: p0.x, y: p0.y } : null;
+  if (ST.closing || ST.dis>=0 || ST.active != null || sc.isEntering()) return;
   const loc = toRing(m, raw), d = dist(loc, { x: m.cx, y: m.cy });
   const onMat = Math.abs(d - m.radius) <= m.thickness / 2;
-  if (!onMat && !(ST.ready && !ST.turn.on && insideWheel(m, loc))) return;
+  if (!onMat && !(centerSelection(m) !== null && insideWheel(m, loc))) return;
   ST.active = ev.pointerId; ST.origin = loc; ST.drift = 0; ST.insideTap = !onMat;
   touch.tx=(raw.x-m.cx)/K.W;touch.ty=(raw.y-m.cy)/K.H;
   if (!onMat) return;
   ST.wasReady = ST.ready && !ST.turn.on; ST.grabAngle = ST.angle; ST.grabMode = ST.hi; ST.armed = false; ST.turn.on = false;
   ST.prevA = Math.atan2(loc.y - m.cy, loc.x - m.cx); ST.travel = 0;
-  ST.idle = false; ST.grab = true; ST.confirmed = false; ST.didTurn = false; ST.ready = false; ST.chose = null; ST.wasRest = ST.rest;
+  ST._spinInteractive=true; ST.idle = false; ST.grab = true; ST.confirmed = false; ST.didTurn = false; ST.ready = false; ST.chose = null; ST.wasRest = ST.rest;
 }
 function pMove(p0, ev) {
   P = sc.P; if (ST.closing || ev.pointerId !== ST.active) return;
@@ -449,25 +556,18 @@ function pMove(p0, ev) {
 }
 function pUp(p0, ev) {
   P = sc.P;
-  const tap = messageTap;
-  if (tap && tap.id === ev.pointerId) {
-    messageTap = null;
-    const m = metrics();
-    if (!ST.closing && !ST.didTurn && dist(p0, tap) <= P['feel.tapTolerance'] && onMessagesShape(unRise(p0), m)) {
-      ST.active = null; ST.grab = false; ST.insideTap = false;
-      ST.rest = false; ST.turn.on = false; ST.hi = 0; ST.angle = m.angles[0]; ST.ready = true;
-      doConfirm(); return;
-    }
-  }
   if (ST.closing || ev.pointerId !== ST.active) return;
   const m = metrics(), loc = toRing(m, unRise(p0));
   const wasRing = ST.grab, turned = ST.didTurn;
-  const confirm = ST.insideTap && ST.ready && !ST.turn.on && insideWheel(m, loc) && Math.max(ST.drift, dist(loc, ST.origin)) <= P['feel.tapTolerance'];
+  const confirm = ST.insideTap && centerSelection(m) !== null && insideWheel(m, loc) && Math.max(ST.drift, dist(loc, ST.origin)) <= P['feel.tapTolerance'];
   ST.active = null; ST.prevA = null; ST.grab = false; ST.insideTap = false; ST.didTurn = false;
   if (wasRing) { if (turned) snap(m); else { ST.angle = ST.grabAngle; ST.hi = ST.grabMode; ST.ready = ST.wasReady; ST.rest = ST.wasRest; } return; }
-  if (confirm) doConfirm();
+  if (confirm) {
+    const selected = centerSelection(m);
+    if (selected !== null) { ST.hi = selected; ST.angle += wrap(m.angles[selected] - ST.angle); ST.rest = false; ST.ready = true; doConfirm(); }
+  }
 }
-function pCancel(p0, ev) { if (messageTap?.id === ev.pointerId) messageTap = null; if (ev.pointerId !== ST.active) return; const wasRing = ST.grab; ST.active = null; ST.prevA = null; ST.grab = false; ST.insideTap = false; ST.didTurn = false; if (wasRing) { ST.rest = ST.wasRest; ST.angle = ST.grabAngle; ST.hi = ST.grabMode; ST.ready = ST.wasReady; } }
+function pCancel(p0, ev) { if (ev.pointerId !== ST.active) return; const wasRing = ST.grab; ST.active = null; ST.prevA = null; ST.grab = false; ST.insideTap = false; ST.didTurn = false; if (wasRing) { ST.rest = ST.wasRest; ST.angle = ST.grabAngle; ST.hi = ST.grabMode; ST.ready = ST.wasReady; } }
 function snap(m) {
   if (ST.closing) return; ST.turn.on = false;
   const mode = nearest(m, ST.angle), from = ST.angle, to = ST.angle + wrap(m.angles[mode] - ST.angle), immediate = Math.abs(to - from) < .0001;
@@ -475,7 +575,7 @@ function snap(m) {
   if (immediate) ST.angle = to; else ST.turn = { on: true, from, to, t0: performance.now() };
 }
 function doConfirm() {
-  if (ST.rest || !ST.ready || ST.turn.on || ST.closing || ST.dis>=0 || G.entering) return;
+  if (ST.rest || !ST.ready || ST.turn.on || ST.closing || ST.dis>=0 || sc.isEntering()) return;
   vib(15); ST.confirmed = true; ST.chose = P['stop' + ST.hi + '.name']; ST.closing=true; ST.disStay=false; ST.navStarted=false;
   ST.nextPage=P['stop'+ST.hi+'.page'];
   if(P['dis.on'])ST.dis=0;else finishExit();
@@ -505,18 +605,29 @@ function drawDismantleLines(ctx, m, p) {
   }
   ctx.restore();
 }
-function replay() { P = sc.P; const m = metrics(); ST.rise = { v: 0, mode: 'fwd', t0: performance.now(), from: 1 }; ST.dis=-1;ST.navStarted=false;ST.closing = false; ST.idle = true; ST.confirmed = false; ST.ready = true; ST.armed = false; ST.turn.on = false; ST.grab = false; ST.active = null; ST.rest = !!P['rest.on']; if (ST.rest || !live(ST.hi)) ST.hi = live(+P['rest.from']) ? +P['rest.from'] : liveList()[0]; ST.ready = !ST.rest; ST.angle = restAngle(m); ST.chose = null; touch.press=0; }
+function replay() { P = sc.P; const m = metrics(); G.entering=true; sc._flick=null; ST._spinInteractive=false; ST.didTurn=false; ST.loopWait=0; ST.rise = { v: 0, mode: 'fwd', t0: performance.now(), from: 1, elapsed: 0, started: false }; ST.dis=-1;ST.morph=false;ST.morphWaiting=false;ST.navStarted=false;ST.closing = false; ST.idle = true; ST.confirmed = false; ST.ready = true; ST.armed = false; ST.turn.on = false; ST.grab = false; ST.active = null; ST.rest = !!P['rest.on']; if (ST.rest || !live(ST.hi)) ST.hi = live(+P['rest.from']) ? +P['rest.from'] : liveList()[0]; ST.ready = !ST.rest; ST.angle = restAngle(m); ST.chose = null; touch.press=0; }
 function closeDial() { if (ST.rise.mode === 'closed') { replay(); return; } const a=entranceState(performance.now()); ST.closing = true; ST.rise = { v: 1, mode: 'rev', t0: performance.now(), from: 1, entrance:a }; }
 
+function entranceSpan() {
+  const glassEnd=window.RavenGlass.delay(P,'glass')+window.RavenGlass.duration(P,'glass');
+  const dialEnd=P['dial.entry.style']==='follow'?0:window.RavenGlass.delay(P,'dial')+window.RavenGlass.duration(P,'dial');
+  return Math.max(P['dial.entry.style']==='sideTurn'?0:P['anim.rise'],glassEnd,dialEnd,1);
+}
 function entranceState(now) {
-  const span = Math.max(P['anim.rise'], window.RavenGlass.delay(P,'glass') + window.RavenGlass.duration(P,'glass'), P['dial.entry.style']==='follow'?0:window.RavenGlass.delay(P,'dial') + window.RavenGlass.duration(P,'dial'));
-  const elapsed = P['anim.hold'] ? P['anim.at'] * span : Math.max(0, now - ST.rise.t0);
+  const span = entranceSpan();
+  const elapsed = P['anim.hold'] && !K.asgardRavenPreview ? P['anim.at'] * span : P['dial.entry.style']==='sideTurn' ? (ST.rise.mode==='done'?span:ST.rise.elapsed||0) : Math.max(0, now - ST.rise.t0);
   const closing = ST.rise.mode === 'rev' || ST.rise.mode === 'closed';
   const close = closing ? ST.rise.v : null;
   const rv = close == null ? clamp(elapsed / Math.max(1,P['anim.rise']),0,1) : close;
-  const glass = window.RavenGlass.entry(P,'glass',elapsed,K.W,K.H,close==null?null:close*(ST.rise.entrance?.glass.progress??1));
+  const bounds=metrics();
+  const optics=appFrame()?{...P,'glass.travel':bounds.glassBottom-bounds.glassTop+4}:P;
+  const glass = window.RavenGlass.entry(optics,'glass',elapsed,K.W,K.H,close==null?null:close*(ST.rise.entrance?.glass.progress??1));
   const dial = P['dial.entry.style'] === 'follow' ? { ...glass, style:'follow', progress:Math.min(glass.progress,rv), trace:rv } : window.RavenGlass.entry(P,'dial',elapsed,K.W,K.H,close==null?null:close*(ST.rise.entrance?.dial.progress??1));
   if (dial.style !== 'follow') dial.y += P['glass.finalY'];
+  // Keep glass.finalY as the original shared offset. A glass-only move is
+  // independent even when the dial follows the glass during the entrance.
+  glass.x += P['glass.x'];
+  glass.y += P['glass.y'];
   dial.rotation = (1-dial.t) * P['dial.entry.turn'] * D2R;
   return { glass, dial, rv };
 }
@@ -591,12 +702,22 @@ function blueprintPass(ctx,m,progress,form,fade,lineWidth) {
 }
 function drawDialContents(ctx,m,reveal,buildProgress) {
   const ps=pose();G.pose=ps;
+  G.entranceAxis=m.cx;
+  G.entranceDistance=K.W-m.cx+Math.max(m.radius+m.thickness,...m.st.map(s=>Math.abs(s.x-m.cx)+s.size/2))*Math.cos(P['dial.entry.edgeAngle']*D2R)+14;
   const color=buildProgress==null?1:window.RavenGlass.formation(P,buildProgress).color;
   if(buildProgress!=null)drawBlueprint(ctx,m,buildProgress);
   ctx.save();ctx.globalAlpha*=color;
   ctx.save();ctx.translate(m.cx,m.cy);ctx.transform(...ps,0,0);ctx.translate(-m.cx,-m.cy);drawRing(ctx,m,reveal);ctx.restore();
-  drawPointer(ctx,m);drawText(ctx,m,reveal);
-  for(let i=0;i<4;i++){if(!live(i))continue;const s=m.st[i],e=alignment(m,ST.angle,i)*(ST.confirmed?1:.7);drawShape(ctx,i,s.x-s.size/2,s.y-s.size/2,s.size,e,shapePhase(i));}
+  ctx.save();
+  if(G.dialEntry.style==='sideTurn')ctx.globalAlpha*=window.RavenGlass.connection(G.dialEntry.progress).text;
+  drawPointer(ctx,m);drawText(ctx,m,reveal);ctx.restore();
+  for(let i=0;i<4;i++){
+    if(!live(i))continue;
+    const s=m.st[i],e=alignment(m,ST.angle,i)*(ST.confirmed?1:.7);
+    ctx.save();sideTurn(ctx,s.x,s.y,s.size,i,true);
+    drawShape(ctx,i,s.x-s.size/2,s.y-s.size/2,s.size,e,shapePhase(i));
+    ctx.restore();
+  }
   drawBadges(ctx,m);
   ctx.restore();
 }
@@ -604,7 +725,7 @@ const LOOP_SECTIONS = new Set(['Construction', 'Dial entrance', 'Glass entrance'
 /* ---------- module ---------- */
 /* ---------- dial stops (module scope) ---------- */
 const STOP_DEF = [
-  { name: 'Messages', page: 'messages', icon: 'chat', count: 4, on: true },
+  { name: 'Messages', page: 'directory', icon: 'chat', count: 4, on: true },
   { name: 'Mead Hall', page: 'groups', icon: 'group', count: 2, on: true },
   { name: 'Deals', page: 'deals', icon: 'tag', count: 3, on: true },
   { name: 'Calls', page: 'calls', icon: 'phone', count: 0, on: false },
@@ -618,7 +739,7 @@ function drawBadges(ctx, m) {
     const previewCount = i === 0 && P['stop0.page'] === 'messages' ? sc.messageBadge?.() : null;
     const n = previewCount ?? Math.round(P['stop' + i + '.count']); if (!(n > 0)) continue;
     const s = m.st[i], txt = n > P['badge.max'] ? P['badge.max'] + '+' : String(n), r = P['badge.size'] * m.unit, x = s.x + P['badge.x'] * s.size, y = s.y + P['badge.y'] * s.size;
-    ctx.save(); ctx.font = `${P['badge.weight']} ${r * 1.15}px Roboto`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.save(); sideTurn(ctx,s.x,s.y,s.size,i,true); ctx.font = `${P['badge.weight']} ${r * 1.15}px Roboto`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = Math.max(r * 2, ctx.measureText(txt).width + r * .9);
     if (P['badge.fillOn']) { if (P['badge.glow'] > 0) { ctx.shadowColor = P['badge.fill']; ctx.shadowBlur = P['badge.glow']; } ctx.fillStyle = P['badge.fill']; ctx.beginPath(); ctx.roundRect(x - w / 2, y - r, w, r * 2, r); ctx.fill(); ctx.shadowBlur = 0; }
     else if (P['badge.glow'] > 0) { ctx.shadowColor = P['badge.fill']; ctx.shadowBlur = P['badge.glow']; }
@@ -630,7 +751,9 @@ const sc = K.screen({
   crumb: 'Asgard › Raven page › Raven dial <small>· AsgardRaven Dart</small>',
   docMeta: { widget: 'AsgardRaven', part: 'Raven dial', source: 'FlutterFlow export 2026-11-19 (dial identical to v60)' },
   startGroup: 'Ring', startSection: 'Light bands',
-  spec(def) {
+  spec(define) {
+    const optics={"glass.y":-0.5,"glass.sweep":1.25,"glass.density":13,"glass.afterglow":0.67,"glass.bevel":28.5,"glass.dispersion":0.85,"glass.glare":0.78,"glass.glareSoftness":12.5,"glass.glareWidth":0.57,"glass.glareAngle":-12,"glass.glareMotion":0.22};
+    const def=(g,s,t,k,label,type,value,opts)=>define(g,s,t,k,label,type,optics[k]??value,opts);
 // Dial overall
 def('Dial', 'Size & place', 'ring.all', 'dial.size', 'Dial size', 'num', 139.5, { min: 60, max: 230, step: .5, unit: 'px', dart: 'radius = 139.5 * unit' });
 def('Dial', 'Size & place', 'ring.all', 'dial.thickness', 'Ring thickness', 'num', 32, { min: 8, max: 80, step: .5, unit: 'px', dart: 'thickness = 32 * unit', info: 'Width of the turnable ring. Everything on the ring scales with it.' });
@@ -641,6 +764,15 @@ def('Dial', 'App layout', 'glass', 'app.glassTop', 'Where the glass starts in th
 def('Dial', 'App layout', 'dial', 'app.grid', 'Light grid inside the ring', 'bool', !!window.StudioAppCurrent);
 def('Dial', 'Glass panel', 'glass', 'glass.on', 'Glass panel', 'bool', true);
 def('Dial', 'Glass panel', 'glass', 'glass.top', 'How high the glass reaches', 'num', .25, { min: 0, max: .8, step: .005, unit: 'from top', dart: 'glassTop = height * .25', info: 'Smaller values raise the top edge. This changes the settled panel height.' });
+def('Dial','Glass panel','glass','glass.x','Glass left / right','num',0,{min:-300,max:300,step:.5,unit:'px'});
+def('Dial','Glass panel','glass','glass.y','Glass up / down','num',0,{min:-300,max:300,step:.5,unit:'px'});
+def('Dial', 'Glass panel', 'glass', 'glass.project', 'Projected light', 'bool', true);
+def('Dial', 'Glass panel', 'glass', 'glass.glint', 'Glass edge glow', 'num', 1, { min:0, max:2, step:.05, unit:'×' });
+def('Dial', 'Glass panel', 'glass', 'glass.sweep', 'Light sweep on arrival', 'num', 1, { min:0, max:2, step:.05, unit:'×' });
+def('Dial', 'Glass panel', 'glass', 'glass.lightColor', 'Projection light color', 'color', '#57E9FF');
+def('Dial', 'Glass panel', 'glass', 'glass.mesh', 'Projected lines and points', 'num', .92, { min:0, max:1, step:.01 });
+def('Dial', 'Glass panel', 'glass', 'glass.density', 'Line density', 'int', 9, { min:4, max:18, step:1 });
+def('Dial', 'Glass panel', 'glass', 'glass.afterglow', 'Light remaining after arrival', 'num', .37, { min:0, max:1, step:.01 });
 def('Dial', 'Glass panel', 'glass', 'glass.finalY', 'Settled vertical offset', 'num', 0, { min: -300, max: 300, step: 1, unit: 'px' });
 def('Dial', 'Glass panel', 'glass', 'glass.side', 'Side margin', 'num', 10, { min: 0, max: 60, step: 1, unit: 'px' });
 def('Dial', 'Glass panel', 'glass', 'glass.round', 'Corner roundness', 'num', 16, { min: 0, max: 80, step: 1, unit: 'px' });
@@ -648,13 +780,15 @@ def('Dial', 'Glass panel', 'glass', 'glass.width', 'Edge line width', 'num', .7,
 def('Dial', 'Glass panel', 'glass', 'glass.edge', 'Edge brightness', 'num', 1, { min: 0, max: 3, step: .05, unit: '×' });
 def('Dial', 'Glass panel', 'glass.shine', 'glass.shine', 'Top reflection', 'num', 1, { min: 0, max: 3, step: .05, unit: '×' });
 def('Dial', 'Glass panel', 'glass.shine', 'glass.shineLen', 'Reflection length', 'num', .43, { min: .05, max: 1, step: .01, unit: 'of width' });
+def('Dial', 'Glass material', 'glass', 'glass.liveEffects', 'Apply glass effects over live camera', 'bool', true);
 def('Dial', 'Glass material', 'glass', 'glass.tint', 'Tint color', 'color', '#9BDFF5');
-def('Dial', 'Glass material', 'glass', 'glass.tintStrength', 'Tint / glass opacity', 'num', .035, { min: 0, max: 1, step: .005, info: 'Zero is clear. Middle values tint the live view. One makes the glass fully opaque in your chosen color; reflections stay visible on its surface.' });
-def('Dial', 'Glass material', 'glass', 'glass.frost', 'Frosting / softness', 'num', .6, { min: 0, max: 20, step: .1, unit: 'px', info: 'Zero keeps the surroundings sharp. Higher values soften only what is behind the glass.' });
-def('Dial', 'Glass material', 'glass', 'glass.refract', 'Edge bending strength', 'num', .8, { min: 0, max: 3, step: .05, info: 'Displaces the actual camera image along the bevel.' });
+def('Dial', 'Glass material', 'glass', 'glass.tintStrength', 'Tint / glass opacity', 'num', .025, { min: 0, max: 1, step: .005, info: 'Zero is clear. Middle values tint the live view. One makes the glass fully opaque in your chosen color; reflections stay visible on its surface.' });
+def('Dial', 'Glass material', 'glass', 'glass.frost', 'Frosting / softness', 'num', 0, { min: 0, max: 20, step: .1, unit: 'px', info: 'Zero keeps the surroundings sharp. Higher values soften only what is behind the glass.' });
+def('Dial', 'Glass material', 'glass', 'glass.magnify', 'Glass magnification', 'num', 1.012, { min:1, max:1.12, step:.002, unit:'×', info:'A slight optical enlargement of the view behind the pane only. The top stays untouched.' });
+def('Dial', 'Glass material', 'glass', 'glass.refract', 'Edge bending strength', 'num', .35, { min: 0, max: 3, step: .05, info: 'Displaces the actual camera image along the bevel.' });
 def('Dial', 'Glass material', 'glass', 'glass.bevel', 'Bevel width', 'num', 10, { min: 1, max: 40, step: .5, unit: 'px' });
 def('Dial', 'Glass material', 'glass', 'glass.dispersion', 'Edge color separation', 'num', .35, { min: 0, max: 3, step: .05, unit: 'px' });
-def('Dial', 'Glass reflections', 'glass', 'glass.glare', 'Surroundings glare', 'num', .22, { min: 0, max: 1, step: .01, info: 'A softened reflection sampled from the live camera, so it changes as the surroundings change.' });
+def('Dial', 'Glass reflections', 'glass', 'glass.glare', 'Surroundings glare', 'num', .10, { min: 0, max: 1, step: .01, info: 'A softened reflection sampled from the live camera, so it changes as the surroundings change.' });
 def('Dial', 'Glass reflections', 'glass', 'glass.glareSoftness', 'Glare softness', 'num', 8, { min: 0, max: 40, step: .5, unit: 'px' });
 def('Dial', 'Glass reflections', 'glass', 'glass.glareAngle', 'Reflection angle', 'num', -28, { min: -180, max: 180, step: 1, unit: '°' });
 def('Dial', 'Glass reflections', 'glass', 'glass.glareWidth', 'Reflection width', 'num', .30, { min: .05, max: 1.5, step: .01, unit: 'of width' });
@@ -664,15 +798,23 @@ def('Dial', 'Glass reflections', 'glass', 'glass.glareMotion', 'Reflection follo
 for (const part of ['glass', 'dial']) {
   const section = part === 'glass' ? 'Glass entrance' : 'Dial entrance', prefix = part + '.entry.';
   const opts = part === 'glass' ? [['slide','Slide into place'],['materialize','Materialize'],['scan','Scan into view'],['instant','Appear instantly']] : [['blueprint','Construct outlines, then color'],['follow','Arrive with glass'],['slide','Slide into place'],['materialize','Materialize from light'],['grow','Grow out of glass'],['scan','Scanning reveal'],['trace','Draw the ring in light'],['segments','Assemble in segments'],['instant','Appear instantly']];
-  def('Dial', section, part === 'glass' ? 'glass' : 'dial', prefix + 'style', 'Arrival style', 'select', part === 'glass' ? 'slide' : 'blueprint', { opts, info: 'Press Replay to see your entrance. These settings also play when this page opens.' });
-  def('Dial', section, part === 'glass' ? 'glass' : 'dial', prefix + 'direction', 'Arrives from', 'select', 'bottom', { opts: [['bottom','Bottom'],['top','Top'],['left','Left'],['right','Right']] });
+  if(part==='dial')opts.unshift(['sideTurn','From right · turn and light up']);
+  def('Dial', section, part === 'glass' ? 'glass' : 'dial', prefix + 'style', 'Arrival style', 'select', part === 'glass' ? 'slide' : window.StudioAppCurrent ? 'sideTurn' : 'blueprint', { opts, info: 'Press Replay to see your entrance. These settings also play when this page opens.' });
+  if(part==='dial'){
+    def('Dial',section,'dial','dial.entry.sideTime','Slide and turn time','int',1420,{min:300,max:4000,step:10,unit:'ms'});
+    def('Dial',section,'dial','dial.entry.gap','Delay between rings','num',.12,{min:0,max:.20,step:.005,unit:'of entrance',info:'The whole disk slides in first, then its bands rotate in order. This adds room between the turns.'});
+    def('Dial',section,'dial','dial.entry.edgeAngle','Starting angle','num',86,{min:0,max:89,step:1,unit:'°'});
+    def('Dial',section,'dial','dial.entry.connection','Glow when connected','num',1,{min:0,max:2,step:.05,unit:'×'});
+  }
+  def('Dial', section, part === 'glass' ? 'glass' : 'dial', prefix + 'direction', part==='glass'?'Arrives from':'Slide or scan only · direction', 'select', 'bottom', { opts: [['bottom','Bottom'],['top','Top'],['left','Left'],['right','Right']] });
   def('Dial', section, part === 'glass' ? 'glass' : 'dial', prefix + 'distance', 'Travel distance', 'num', 1, { min: 0, max: 2, step: .01, unit: 'screens' });
-  def('Dial', section, part === 'glass' ? 'glass' : 'dial', prefix + 'duration', 'Arrival time', 'int', part === 'glass' ? 0 : 2600, { min: 0, max: 8000, step: 10, unit: 'ms', info: 'Zero uses Rise & close timing; a value sets an independent duration.' });
+  def('Dial', section, part === 'glass' ? 'glass' : 'dial', prefix + 'duration', part==='glass'?'Arrival time':'Other styles · arrival time', 'int', part === 'glass' ? 0 : 2600, { min: 0, max: 8000, step: 10, unit: 'ms', info: 'Zero uses the quick 480 ms glass pop-up with the sideways entrance; other styles use Rise & close timing. The sideways turn has its own timing above.' });
   def('Dial', section, part === 'glass' ? 'glass' : 'dial', prefix + 'delay', 'Delay before arrival', 'int', 0, { min: 0, max: 6000, step: 10, unit: 'ms' });
   def('Dial', section, part === 'glass' ? 'glass' : 'dial', prefix + 'ease', 'Movement feel', 'select', 'out', { opts: [['out','Smooth settle'],['soft','Gentle landing'],['smooth','Ease in and out'],['linear','Constant speed']] });
   def('Dial', section, part === 'glass' ? 'glass' : 'dial', prefix + 'softness', 'Materializing softness', 'num', 14, { min: 0, max: 40, step: .5, unit: 'px' });
 }
 def('Dial', 'Dial entrance', 'dial', 'dial.entry.waitGlass', 'Start after glass settles', 'bool', true);
+def('Dial', 'Dial entrance', 'dial', 'dial.entry.manualSpin', 'Manual spin after glow', 'bool', true, {info:'The dial stays ready for your finger after the connection flash. Turn off to allow your existing idle motor settings.'});
 def('Dial', 'Dial entrance', 'dial', 'dial.entry.startScale', 'Starting size when growing', 'num', .05, { min: .01, max: 1, step: .01, unit: '×' });
 def('Dial', 'Dial entrance', 'dial', 'dial.entry.turn', 'Turn while arriving', 'num', 0, { min: -720, max: 720, step: 5, unit: '°' });
 def('Dial', 'Dial entrance', 'dial', 'dial.entry.brightness', 'Arrival light intensity', 'num', 1, { min: .2, max: 4, step: .05, unit: '×' });
@@ -965,17 +1107,25 @@ SHAPES.forEach((s, i) => {
     if (/^stop\d\.on$/.test(k) && !live(ST.hi)) ST.hi = liveList()[0];
     if ((/^s\d\.(x|y)$/.test(k) || /^stop\d\.(angle|on)$/.test(k) || /^rest\./.test(k)) && !ST.grab && !ST.turn.on) { if (/^rest\./.test(k)) { ST.rest = !!P['rest.on']; if (ST.rest) ST.hi = live(+P['rest.from']) ? +P['rest.from'] : liveList()[0]; ST.ready = !ST.rest; } const m = metrics(); ST.angle = restAngle(m); } },
   onLoad() { P = sc.P;
-    if (P['stop0.name'] === 'Messages' && P['stop0.page'] === 'directory' && !P['stop0.inboxRoute']) {
-      P['stop0.page'] = 'messages';
-    }
-    P['stop0.inboxRoute'] = true;
     shapeMotion.length = 0; syncAngles(); if (!ST.grab) { ST.rest = !!P['rest.on']; if (ST.rest || !live(ST.hi)) ST.hi = live(+P['rest.from']) ? +P['rest.from'] : liveList()[0]; ST.ready = !ST.rest; const m = metrics(); ST.angle = restAngle(m); } },
   onShow() { ST.dis = -1; replay(); },
   update(dt, now) {
     P = sc.P;
-    for (let i = 0; i < 4; i++) window.RavenMotion.advance(motionState(i), motionSettings(i), dt);
-    if (ST.rise.mode === 'fwd') { ST.rise.v = clamp((now - ST.rise.t0) / P['anim.rise'], 0, 1); if (ST.rise.v >= 1) ST.rise.mode = 'done'; }
+    if (ST.rise.mode === 'fwd') {
+      const side=P['dial.entry.style']==='sideTurn';
+      if(side){
+        // A first visible frame at zero, then a bounded paint clock. An
+        // expensive initial frame cannot skip the rise, turn or glow.
+        if(!K.asgardRavenPreview||K.ravenLaunchAllowed){
+          if(ST.rise.started) ST.rise.elapsed=(ST.rise.elapsed||0)+Math.min(dt*1000,40);
+          else {ST.rise.elapsed=0;ST.rise.started=true;}
+        }
+      }
+      ST.rise.v=clamp((side?ST.rise.elapsed||0:now-ST.rise.t0)/(side?entranceSpan():P['anim.rise']),0,1);
+      if(ST.rise.v>=1)ST.rise.mode='done';
+    }
     else if (ST.rise.mode === 'rev') { ST.rise.v = Math.max(0, ST.rise.from - (now - ST.rise.t0) / P['anim.close']); if (ST.rise.v <= 0) { ST.rise.mode = 'closed'; K.status('Dial closed. Press Close again or tap the screen to open it.'); } }
+    if(!window.RavenGlass||!sc.isEntering(now))for (let i = 0; i < 4; i++) window.RavenMotion.advance(motionState(i), motionSettings(i), dt);
     if (ST.turn.on) { const p = clamp((now - ST.turn.t0) / P['feel.snap'], 0, 1); ST.angle = ST.turn.from + (ST.turn.to - ST.turn.from) * window.RavenGlass.ease(p,P['feel.snapEase']); if (p >= 1) { ST.turn.on = false; if (ST.armed && !ST.closing) { ST.armed = false; ST.ready = true; } } }
     if (ST.dis >= 0) { ST.dis = Math.min(1, ST.dis + dt / Math.max(.05, P['dis.seconds'])); if (ST.dis >= 1) finishExit(); }
     // Studio: keep replaying the entrance while its controls are open.
@@ -987,10 +1137,12 @@ SHAPES.forEach((s, i) => {
     else ST.loopWait = 0;
     const response=1-Math.exp(-dt/Math.max(.01,P['feel.touchResponse']));touch.press+=((ST.active!=null?1:0)-touch.press)*response;touch.x+=(touch.tx-touch.x)*response;touch.y+=(touch.ty-touch.y)*response;
     ST.amb += dt; if (ST.active == null) ST.wob += dt * P['wobble.speed'];
-    const motor = ST.idle || (P['ring.spinAfterGrab'] && !ST.grab);
-    if (motor && P['ring.spinOn'] && ST.rise.v >= 1 && !ST.turn.on && !ST.closing) ST.spin += dt * TAU / Math.max(.5, P['ring.spinPeriod']) * P['ring.spinDir'];
+    const complete=!window.RavenGlass||!sc.isEntering(now);
+    const manual=P['dial.entry.style']==='sideTurn'&&P['dial.entry.manualSpin'];
+    const motor = (!manual && ST.idle) || (P['ring.spinAfterGrab'] && (!manual||ST._spinInteractive) && !ST.grab);
+    if (complete && motor && P['ring.spinOn'] && ST.rise.v >= 1 && !ST.turn.on && !ST.closing) ST.spin += dt * TAU / Math.max(.5, P['ring.spinPeriod']) * P['ring.spinDir'];
     for (const k of RING_MOTION) {
-      if (P[k + '.mode'] !== 'own' || ST.rise.v < 1 || ST.closing) continue;
+      if (!complete || P[k + '.mode'] !== 'own' || ST.rise.v < 1 || ST.closing || (manual&&!ST._spinInteractive)) continue;
       if (P[k + '.keep'] || (motor && !ST.turn.on)) ST.own[k] = ((ST.own[k] || 0) + dt * TAU / Math.max(.5, P[k + '.period']) * (P[k + '.dir'] < 0 ? -1 : 1)) % TAU;
     }
   },
@@ -1008,6 +1160,7 @@ SHAPES.forEach((s, i) => {
       entranceClip(ctx,ge,{l:m.glassLeft,r:m.glassRight,t:m.glassTop,b:m.glassBottom},m,'glass');
       ctx.drawImage(material,0,0,K.W,K.H);ctx.restore();
     }
+    if(de.alpha<=0){if(appFrame())window.StudioAppCurrent.chrome(ctx,K.W,K.H);return;}
     const build=dp>0&&exit==='unbuild'?1-ep:de.style==='blueprint'?de.progress:null;
     const art=layer('dial',x=>drawDialContents(x,m,reveal,build));
     ctx.save();applyEntrance(ctx,de,m);
@@ -1020,8 +1173,23 @@ SHAPES.forEach((s, i) => {
       ctx.globalAlpha*=1-ep;
       if(exit==='shrink'){ctx.translate(m.cx,m.cy);ctx.scale(1-ep*.95,1-ep*.95);ctx.translate(-m.cx,-m.cy);}
     }
-    drawAppGrid(ctx,m,Math.min(1,reveal));
     ctx.drawImage(art,0,0,K.W,K.H);
+    if(de.style==='sideTurn'&&dp===0&&de.progress<1){
+      const pulse=window.RavenGlass.connection(de.progress).pulse*P['dial.entry.connection'];
+      if(pulse>0){
+        ctx.save();ctx.filter='none';ctx.globalCompositeOperation='lighter';
+        ctx.translate(m.cx,m.cy);ctx.transform(...(G.pose||[1,0,0,1]),0,0);ctx.translate(-m.cx,-m.cy);
+        const u=m.thickness/32;
+        for(const b of bandList(m,ST.angle+ST.spin)){
+          for(const [w,col,a,shadow] of [[P['bands.width']*u+8,'#48bfff',.48,16],[Math.max(2,P['bands.width']*u*.75),'#8be9ff',.8,7],[1.8,'#ffffff',1,2]]){
+            ctx.lineWidth=w;ctx.lineCap='round';ctx.strokeStyle=rgba(col,clamp(a*pulse,0,1));ctx.shadowColor=col;ctx.shadowBlur=shadow;
+            ctx.beginPath();ctx.arc(m.cx,m.cy,b.rr,b.start,b.start+b.sweep);ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+    }
+
     if(dp>0&&exit==='strips'&&P['dis.lines'])drawDismantleLines(ctx,m,dp);
     ctx.restore();
     if(appFrame())window.StudioAppCurrent.chrome(ctx,K.W,K.H);
@@ -1087,8 +1255,9 @@ SHAPES.forEach((s, i) => {
   pick(p) { P = sc.P; return pickPart(unRise(p)); },
   pointer: { down: (p, e) => { sc._flick = { x: p.x, y: p.y, t: performance.now(), lx: p.x, ly: p.y, lt: performance.now(), vx: 0, vy: 0 }; pDown(p, e); }, move: (p, e) => { const f = sc._flick; if (f) { const now = performance.now(), dt = Math.max(1, now - f.lt); f.vx = (p.x - f.lx) / dt * 1000; f.vy = (p.y - f.ly) / dt * 1000; f.lx = p.x; f.ly = p.y; f.lt = now; } pMove(p, e); }, up: (p, e) => { const f = sc._flick; sc._flick = null; if (f && !ST.didTurn) { const dy = p.y - f.y; if (dy > 60 && f.vy > 900 && Math.abs(f.vx) < f.vy * .6) { pCancel && pCancel(p, e); K.go('sky', { href: 'sleipnir-studio-1120.html#sky' }); return; } } pUp(p, e); }, cancel: pCancel },
 });
-sc.SPEC.filter(s => /^stop\d\.page$/.test(s.k)).forEach(s => Object.defineProperty(s, 'opts', { get: pageOpts, enumerable: true, configurable: true }));
-sc.DEF['stop0.inboxRoute'] = false;
+sc.SPEC?.filter(s => /^stop\d\.page$/.test(s.k)).forEach(s => Object.defineProperty(s, 'opts', { get: pageOpts, enumerable: true, configurable: true }));
+if(sc.DEF) sc.DEF['stop0.inboxRoute'] = false;
+sc.isEntering=(now=performance.now())=>{P=sc.P;if(ST.rise.mode==='closed')return false;const {glass,dial}=entranceState(now);return Math.min(glass.progress,dial.progress)<1;};
 sc.ST = ST; sc.metrics = () => { P = sc.P; return metrics(); }; sc.replay = replay; sc.closeDial = closeDial;
 function pickPart(raw) {
   const m = metrics(), W = K.W, H = K.H;

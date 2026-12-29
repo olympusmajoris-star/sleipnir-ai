@@ -171,12 +171,18 @@ function stopCamera() {
   camStream = null; if (cam) cam.srcObject = null; camState = 'off'; camFacing = null; camDevice = '';
 }
 function cover(ctx, src, sw, sh, zm, ox, oy, mirror) { const W = K.W, H = K.H, s = Math.max(W / sw, H / sh) * zm, dw = sw * s, dh = sh * s; ctx.save(); if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); } ctx.drawImage(src, (W - dw) / 2 + ox, (H - dh) / 2 + oy, dw, dh); ctx.restore(); }
+K.staticGlassDemo = p => !!(window.AsgardStudioPreview?.scene(cur?.id, p) && !K.componentInstance &&
+  !(p['bg.mode']==='camera' && camState==='on' && cam?.videoWidth && cameraEnabled()));
 function drawBackground(ctx, P, previewFullCamera = false) {
   const W = K.W, H = K.H;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
   if (P['bg.blur'] > 0) blur(ctx, P['bg.blur']);
   if (P['bg.mode'] === 'camera' && camState === 'on' && cam.videoWidth && (previewFullCamera || cameraEnabled())) cover(ctx, cam, cam.videoWidth, cam.videoHeight, 1, 0, 0, P['bg.facing'] === 'user');
+  else if(!previewFullCamera && K.staticGlassDemo?.(P)){
+    const image=window.AsgardStudioPreview.scene(cur.id,P);
+    cover(ctx,image,image.naturalWidth,image.naturalHeight,1,0,0,false);
+  }
   if (P['bg.mode'] === 'tilt' || (P['bg.mode'] === 'camera' && P['bg.overlay'])) { const f = 'bg/' + P['bg.image'] + '.jpg'; if (bgLoaded !== f) { bgLoaded = f; bgImg.src = f; } if (bgImg.complete && bgImg.naturalWidth) { ctx.save(); ctx.globalAlpha *= P['bg.mode'] === 'camera' ? clamp(P['bg.overlayOpacity'] ?? .5, 0, 1) : 1; cover(ctx, bgImg, bgImg.naturalWidth, bgImg.naturalHeight, P['bg.zoom'], tilt.x * P['bg.tilt'], tilt.y * P['bg.tilt'], false); ctx.restore(); } }
   ctx.restore();
   if (P['bg.dim'] > 0) { ctx.fillStyle = rgba(P['bg.dimColor'], P['bg.dim']); ctx.fillRect(0, 0, W, H); }
@@ -358,7 +364,8 @@ async function chooseNavigation(next, options = {}) {
 }
 function chooseComponent(appId, component) {
   const remembered = validNavigation(localGet('navigation.' + appId));
-  const page = remembered?.component === component.id ? remembered.page : component.pages[0]?.id;
+  const home = appId === 'asgard' && component.id === 'home';
+  const page = !home && remembered?.component === component.id ? remembered.page : component.pages[0]?.id;
   if (page) chooseNavigation({ app: appId, component: component.id, page });
 }
 function buildScreens() {
@@ -369,7 +376,7 @@ function buildScreens() {
   const apps = $('apps'); apps.replaceChildren();
   for (const item of N.apps) apps.append(navigationButton(item.label, item.id === app.id, () => {
     const remembered = validNavigation(localGet('navigation.' + item.id));
-    if (remembered) chooseNavigation(remembered); else chooseComponent(item.id, item.components[0]);
+    if (remembered && !(item.id === 'asgard' && remembered.component === 'home')) chooseNavigation(remembered); else chooseComponent(item.id, item.components[0]);
   }));
   const ar = $('areas'); ar.replaceChildren();
   for (const item of app.components) ar.append(navigationButton(item.label, item.id === component.id, () => chooseComponent(app.id, item)));
@@ -728,8 +735,9 @@ const isAppDoc = sc => !!window.StudioAppCurrent?.docs?.[sc.docId];
 const deviceKey = sc => isAppDoc(sc) ? sc.docId + '@' + window.StudioAppCurrent.tag : sc.docId;
 async function load(sc) {
   let values = null, src = '';
-  try { const r = await fetch(SB.url + '/rest/v1/studio_designs?id=eq.' + sc.docId + '&select=data,updated_at', { headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key } }); if (r.ok) { const j = await r.json(); if (j[0] && !(isAppDoc(sc) && new Date(j[0].updated_at) < new Date(window.StudioAppCurrent.version))) { values = j[0].data?.values || {}; src = 'shared studio'; sc.lastSaved = JSON.stringify(values); } } } catch (e) {}
+  try { const r = await fetch(SB.url + '/rest/v1/studio_designs?id=eq.' + sc.docId + '&select=data,updated_at', { cache: 'no-store', headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key } }); if (r.ok) { const j = await r.json(); if (j[0] && !(isAppDoc(sc) && new Date(j[0].updated_at) < new Date(window.StudioAppCurrent.version))) { values = j[0].data?.values || {}; src = 'shared studio'; sc.lastSaved = JSON.stringify(values); } } } catch (e) {}
   if (!values) { values = localGet(deviceKey(sc)); if (values) src = 'this device'; }
+  if (!values && sc.offlineValues) { values=sc.offlineValues; src='saved Studio snapshot'; }
   if (values) for (const k in values) if (k in sc.DEF) sc.P[k] = values[k];
   sc.hist = [JSON.stringify(sc.P)]; sc.hi = 0; sc.loaded = true; sc.loadedFrom = src;
   if (sc.onLoad) sc.onLoad();
@@ -766,7 +774,7 @@ K.show = async function (id, opts) {
     if(t.readout){const r=document.createElement('span');r.id=t.id;r.textContent=t.label;r.className='sky-clock-readout';r.setAttribute('role','status');r.style.cssText='display:inline-block;padding:3px 7px;color:#b7ded5;font-variant-numeric:tabular-nums;font-size:11px;white-space:nowrap';(showClock ? preview : pins).appendChild(r);return;}
     const b = document.createElement('button'); b.textContent = t.label; b.dataset.screenAction=t.label; b.title = t.title || ''; b.onclick = t.onclick;
     if(t.label==='Speed up day'||t.label==='Test moon orbits')b.classList.add('on');
-    const slot=showClock && t.label==='Speed up everything' ? preview : (t.pin || t.label==='People' ? pins : btns);
+    const slot=showClock && t.label==='Speed up everything' ? preview : (t.pin || t.label==='People' || (sc.id==='dial' && t.label==='Replay') ? pins : btns);
     slot.appendChild(b);
   });
   area = areaOf(sc.id); alignNavigation(sc, opts); buildScreens();
@@ -776,10 +784,13 @@ K.show = async function (id, opts) {
   else if (sc.ui.node && !sc.ui.choosing && parts().includes(sc.ui.node.pairs[0][0])) openNode(sc.ui.node.label, sc.ui.node.pairs);
   else if (restoreHomeTopic(false)) { /* Restore section after a plain Home link. */ }
   else pickPart(parts().includes(sc.ui.part) ? sc.ui.part : parts().includes(sc.ui.group) ? sc.ui.group : parts()[0]);
+  window.AsgardStudioPreview?.mount(sc, pins, K);
   updUndo(); ensureCamera();
   if (sc.onShow) sc.onShow();
+  if (sc.id === 'sky') sc.enterPage?.(selectedPage()?.id);
   if (route) window.dispatchEvent(new CustomEvent('studio:page-shown', {detail: route}));
-  status(sc.loadedFrom ? 'Loaded your saved settings for ' + sc.title + ' from the ' + sc.loadedFrom + '.' : sc.title + (isAppDoc(sc) ? ': matches the app as of December 29. Your changes are kept on this device.' : ': all values are the Dart originals. Changes save automatically.'));
+  status(sc.id === 'sky' ? 'Asgard · ' + (sc.loadedFrom || 'Studio defaults') + ' · Sample posts' :
+    sc.loadedFrom ? 'Loaded your saved settings for ' + sc.title + ' from ' + sc.loadedFrom + '.' : sc.title + (isAppDoc(sc) ? ': matches the app as of December 29. Your changes are kept on this device.' : ': all values are the Dart originals. Changes save automatically.'));
   if (!opts.fromPop) { if (navSelection) writeNavigationURL(firstShow || !!opts.replace); else try { history[firstShow || opts.replace ? 'replaceState' : 'pushState'](null, '', '#' + id); } catch (e) {} }
 };
 K.go = (id, how) => { if (K.screens[id]) { K.show(id); return true; } if (how && how.href) { location.href = how.href; return true; } return false; };
@@ -967,7 +978,7 @@ K.start = async function ({ title, first }) {
   document.title = title;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap'; document.head.appendChild(fl);
-  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=app1229b'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
+  const navigationReady = window.StudioNavigation ? Promise.resolve() : new Promise(resolve => { const script = document.createElement('script'); script.src = 'studio-navigation.js?v=asgard1229r'; script.onload = resolve; script.onerror = resolve; document.head.append(script); });
   const knobs=document.createElement('script');knobs.src='studio-compact-controls.js?v=home-subjects-1204';document.head.append(knobs);
   const panels=document.createElement('link');panels.rel='stylesheet';panels.href='studio-control-panels.css?v=modules-1203b';document.head.append(panels);
   const shell=document.createElement('link');shell.rel='stylesheet';shell.href='studio-shell.css?v=home-subjects-1204';shell.onload=()=>{if(stage)layout();};document.head.append(shell);
@@ -1004,6 +1015,11 @@ K.start = async function ({ title, first }) {
   if (navigator.mediaDevices?.addEventListener) navigator.mediaDevices.addEventListener('devicechange', refreshCameraDevices);
   const phoneUrl = new URL(location.href); phoneUrl.searchParams.delete('edit'); phoneUrl.hash = '';
   $('phoneLink').innerHTML = 'On the phone, open:<br>'; const phoneAnchor = document.createElement('a'); phoneAnchor.href = phoneUrl.href; phoneAnchor.textContent = phoneUrl.href; $('phoneLink').appendChild(phoneAnchor);
+  stage.addEventListener('wheel', ev => {
+    if (cur?.id !== 'sky' || pickMode || ev.ctrlKey || ev.metaKey || ev.defaultPrevented) return;
+    const factor = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? K.H : K.H / Math.max(1, stage.clientHeight);
+    if (cur.scrollFeed?.(ev.deltaY * factor)) ev.preventDefault();
+  }, {passive:false});
   let homeTap=null;
   const editingHome=()=>cur?.id==='ragnarok-home-draft' && !K.viewOnly && !K.componentInstance && (showHL || pickMode);
   stage.addEventListener('pointerdown', ev => {

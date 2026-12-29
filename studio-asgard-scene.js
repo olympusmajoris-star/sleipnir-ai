@@ -13,7 +13,7 @@
   }
   kit.paintAsgardScene = (ctx, sc, paint) => {
     const strip = sc._layer || (sc._layer = document.createElement('canvas'));
-    const W = kit.W, H = Math.min(sc.P['strip.max'], kit.H * sc.P['strip.share']);
+    const W = kit.W, H = sc.stripHeight?.() ?? Math.min(sc.P['strip.max'], kit.H * sc.P['strip.share']);
     // The original painter resets this dedicated canvas, paints its sky, then saves
     // the context before drawing the orbs, names and other foreground marks.
     const sky = !kit.hasElementStripBackground?.(sc.id) && kit.hasPageSky?.(sc.id);
@@ -28,7 +28,7 @@
       const result = blit.apply(this,args);
       if (args.length === 9 && args[0] === strip && args[1] === 0 && args[2] === 0 &&
           args[3] === strip.width && args[4] === strip.height &&
-          args[5] === 0 && args[6] === 0 && args[7] === W && args[8] === H) {
+          args[5] === 0 && args[6] <= (sc.G?.().header||0) && args[6] > (sc.G?.().header||0)-H && args[7] === W && args[8] === H) {
         undo(); kit.transitionBoundary(ctx);
       }
       return result;

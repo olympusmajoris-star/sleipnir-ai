@@ -46,7 +46,7 @@ const full = raw => {
   s.rocks.messages.rune.symbol = raw?.rocks?.messages?.rune?.symbol === 'ansuz' ? 'ansuz' : 'raven';
   return s;
 };
-const NAV = { S: full({}), t: 0, loaded: false, edits: new Map(), saving: false, timer: 0, warned: false, assets: {}, debris: new Image() };
+const NAV = { S: full(window.StudioAppCurrent?.navigation || {}), t: 0, loaded: false, edits: new Map(), saving: false, timer: 0, warned: false, assets: {}, debris: new Image() };
 for (const id of A.IDS) NAV.assets[id] = new A.RockTexture(id, BASE + id + '.png');
 NAV.debris.crossOrigin = 'anonymous'; NAV.debris.src = BASE + 'debris.png';
 const wrapped = new Set();
@@ -57,7 +57,10 @@ async function load() {
     if (!r.ok) throw Error('HTTP ' + r.status);
     const a = await r.json(), now = window.StudioAppCurrent, fresh = a[0] && (!now || new Date(a[0].updated_at) > new Date(now.version)); if (!NAV.edits.size) NAV.S = full(fresh ? a[0].data : now?.navigation || a[0]?.data);
   } catch (e) {
-    try { NAV.S = full(JSON.parse(localStorage.getItem('asgard-rock-navigation') || '{}')); } catch (_) {}
+    try {
+      const local = JSON.parse(localStorage.getItem('asgard-rock-navigation') || 'null');
+      if (!NAV.edits.size && local && !window.StudioAppCurrent?.navigation) NAV.S = full(local);
+    } catch (_) {}
   }
   NAV.loaded = true;
   updateLooks();
@@ -317,6 +320,10 @@ async function navigate(sc, id) {
   const target = NAV.S.routes[id] || ROUTES[id];
   const screen = ['market', 'share-post'].includes(target) ? 'sky' : target;
   if (!K.screens[screen]) return false;
+  if (target === 'sky' && K.screens.sky.enterPage) {
+    await K.show('sky', {navigation:{app:'asgard',component:'home',page:'whole-page'},navigationPick:true,group:'Post'});
+    return true;
+  }
   if (K.cur !== K.screens[screen]) await K.show(screen);
   if (screen === 'sky') K.screens.sky.rockNavigate?.(target);
   return true;
