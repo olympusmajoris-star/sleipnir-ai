@@ -5,6 +5,7 @@ const allowed= new Set(['grocery','fastfood','restaurant','retail','convenience'
 const disabled=new Set(['asgard','birka','track','raven']);const buttons=new Map();
 // Only the updated native app advertises an Asgard route; older builds stay locked.
 if(new URLSearchParams(location.search).get('asgard')==='1'){allowed.add('asgard');disabled.delete('asgard');}
+if(new URLSearchParams(location.search).get('raven')==='1'){allowed.add('raven');disabled.delete('raven');}
 let active=true,started=false,ready=false,frameId=0,previous=0,firstFrame=0,failed=false,statusTimer;
 const webPreview=window.parent!==window&&new URLSearchParams(location.search).get('preview')==='1';
 let parentOrigin='*';try{if(document.referrer)parentOrigin=new URL(document.referrer).origin;}catch(_){}
