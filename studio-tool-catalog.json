@@ -1,6 +1,33 @@
 {
   "version": 1,
-  "updated": "2026-11-14",
+  "updated": "2026-12-29",
+  "currentStudio": {
+    "repo": "olympusmajoris-star/sleipnir-ai",
+    "branch": "sleipnir-home-runtime",
+    "pages": {
+      "feed": "https://olympusmajoris-star.github.io/sleipnir-ai/asgard-studio-1120.html?edit=1&v=8705178&nav=asgard/home/whole-page#sky",
+      "raven": "https://olympusmajoris-star.github.io/sleipnir-ai/asgard-studio-1120.html?edit=1&v=8705178&nav=asgard/raven/dial#dial",
+      "sphere": "https://olympusmajoris-star.github.io/sleipnir-ai/asgard-studio-1120.html?edit=1&v=8705178&nav=asgard/raven/directory#directory",
+      "sleipnir": "https://olympusmajoris-star.github.io/sleipnir-ai/sleipnir-studio-1120.html?edit=1&v=8705178#ragnarok-home-draft"
+    },
+    "defaults": "studio_preview_defaults",
+    "defaultsRequireOwner": true,
+    "check": "docs/studio-connection-check.sql",
+    "clientMethods": [
+      "connectionStatus",
+      "currentDesign",
+      "previewArt",
+      "patchControls"
+    ],
+    "designIDs": [
+      "asgard_sky",
+      "raven_dial",
+      "raven_directory",
+      "sleipnir_ragnarok_home_draft_v1",
+      "navigation"
+    ],
+    "privateImages": "Owner session required. Never publish image bytes or credentials."
+  },
   "studioURL": "https://olympusmajoris-star.github.io/sleipnir-ai/workshop.html",
   "project": "afnihsdxtisneuyehatw",
   "documentation": "docs/shared-studio-access.md",
@@ -8,6 +35,36 @@
   "media": "shared-media-catalog.json",
   "nativeSourceInventory": "native-source-inventory.json",
   "groups": [
+    {
+      "id": "current",
+      "name": "Current Studio",
+      "pages": [
+        [
+          "current-feed",
+          "Asgard Home / Feed",
+          "Posts and discovery",
+          "asgard-studio-1120.html?edit=1&v=8705178&nav=asgard/home/whole-page#sky"
+        ],
+        [
+          "current-raven",
+          "Raven dial",
+          "Glass and side entrance",
+          "asgard-studio-1120.html?edit=1&v=8705178&nav=asgard/raven/dial#dial"
+        ],
+        [
+          "current-sphere",
+          "Messages sphere",
+          "Earth at night",
+          "asgard-studio-1120.html?edit=1&v=8705178&nav=asgard/raven/directory#directory"
+        ],
+        [
+          "current-sleipnir",
+          "Sleipnir Home",
+          "Home editor",
+          "sleipnir-studio-1120.html?edit=1&v=8705178#ragnarok-home-draft"
+        ]
+      ]
+    },
     {
       "id": "sky",
       "name": "Sky & people",

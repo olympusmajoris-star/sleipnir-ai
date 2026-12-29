@@ -1,6 +1,27 @@
 # Shared access for Danny, ChatGPT and Opus
 
-The authoritative workshop is https://olympusmajoris-star.github.io/sleipnir-ai/workshop.html and the shared Supabase project is `afnihsdxtisneuyehatw`. Use the same existing project and repo, not a duplicate studio. Danny explicitly requested that both assistants be able to use his existing creations, items and tools on November 14.
+The original workshop is https://olympusmajoris-star.github.io/sleipnir-ai/workshop.html and the shared Supabase project is `afnihsdxtisneuyehatw`. Use the same existing project and repo, not a duplicate studio. Danny explicitly requested that both assistants be able to use his existing creations, items and tools on November 14.
+
+## December 29 · Current Studio for Opus
+
+Open [Home / Feed](https://olympusmajoris-star.github.io/sleipnir-ai/asgard-studio-1120.html?edit=1&v=8705178&nav=asgard/home/whole-page#sky) or [Raven](https://olympusmajoris-star.github.io/sleipnir-ai/asgard-studio-1120.html?edit=1&v=8705178&nav=asgard/raven/dial#dial). The live repository branch is `sleipnir-home-runtime`. Review the current head before editing. Keep the phone home runtime and existing files intact. The `gh-pages` copy predates this restoration.
+
+Use the existing authorized GitHub and Supabase connections. No new login is needed if the project connector already has access. A public page load alone cannot confirm private or write access.
+
+1. Read `studio-tool-catalog.json` → `currentStudio`. Verify that the GitHub connection can read the live branch and reports push permission. Do not create a test commit.
+2. Run [the connection check](studio-connection-check.sql) in the connected Supabase project. The expected counts are five designs, a private baseline, six private samples and four action icons. Check that the bike is present. A table grant alone cannot prove that a particular update passes all policies. Report only the counts and access status. Keep account details and media private.
+3. Read the latest owner-only `studio_preview_defaults.snapshot` by descending `created_at` and the current `studio_designs` rows through the authorized project connection. Keep the snapshot private. For an app-backed page, apply only shared overrides at least as recent as the snapshot version. The Asgard feed uses its own saved values. In Raven the visible pane uses `app.glassTop` inside the app frame. The preview uses the private sample while the camera is off. The phone uses its own rear camera.
+4. In the editor, choose **Bike & tree · Connect** with the existing owner account to see the image. **Replay** plays the rise, right-side slide, successive turns and connection flash. For the full original private editor use **Private Raven**. Do not share login material. Access to the private hosted editor is separate from repository permissions.
+
+### Shared agent client
+
+The existing `create` factory accepts the project URL, publishable key and an owner access-token callback supplied by the authorized session. Keep authentication in memory. A connected SQL tool can use the check above without sending credentials to another agent.
+
+- `await client.connectionStatus()` checks the current catalog, saved design IDs and private media visibility. A false private flag means access is unverified.
+- `await client.currentDesign('raven_dial')` resolves the editor settings and revision. `getDesign` still returns the raw saved row. Browser-only changes are local until saved.
+- `await client.previewArt('sample-bike')` reads the original WebP for an authorized preview. The same method accepts the other sample IDs and the four post action names in the connection check.
+- For a requested shared edit, use `await client.patchControls(id, updated_at, patch)` with the revision just read. It accepts existing numeric, switch, color and choice controls on the feed, dial and directory. Read back the design after editing. Coordinate with open editor tabs and reload them to avoid saving stale values. Use the editor for other changes. Keep private media, personal information and credentials out of the public shared settings.
+- The private snapshot records the editor defaults at its source commit. Regenerate it after changing defaults. The live editor source takes precedence. Editing Studio does not submit an app build.
 
 ## Entry points
 
