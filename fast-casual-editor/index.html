@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Subway · Fast Casual Studio</title>
+<link rel="stylesheet" href="counter.css?v=1">
+<script src="../studio-transfer-config.js"></script>
+<script defer src="counter.js?v=1"></script>
+</head>
+<body>
+<header class="mast"><div><h1>Fast casual · Palm Coast</h1><p>Subway · review draft</p></div><div class="savebar"><span id="status" role="status">Loading the store…</span><button class="save" id="save" disabled>Save changes</button></div></header>
+<main>
+<section class="stage" aria-label="Live iPhone preview">
+  <div class="device">
+    <div class="phone-head"><button class="back" aria-label="Back to Studio" id="back">‹</button><span>SUBWAY</span><span class="head-right">PALM COAST</span></div>
+    <div class="counter" id="counter">
+      <img class="room" src="assets/subway-palm-coast-pink-scrubs-v1.webp" alt="Subway sandwich counter, a customer in muted dusty pink scrubs and a customer in a white polo waiting as a sandwich artist prepares an order">
+      <div class="board-bezel" id="bezel">
+        <div id="boards" class="boards" role="region" aria-label="Swipeable digital menu boards" tabindex="0"></div>
+      </div>
+    </div>
+    <div class="phone-foot">
+      <button id="prev" type="button" aria-label="Previous screen">‹</button><select id="sections" aria-label="Menu category"></select>
+      <span id="pagecount" aria-live="polite">—</span><button id="next" type="button" aria-label="Next screen">›</button>
+    </div>
+  </div>
+  <p class="stage-note">Swipe left or right on the overhead menu. Tap an item to see its exact price and details.</p>
+</section>
+<aside class="inspector">
+  <div class="store-head"><span class="eyebrow">PALM COAST · FAST CASUAL</span><h2>Subway</h2><p>1230 Palm Coast Pkwy SW, Palm Coast, FL 32164</p><div id="catalog-count" class="catalog">Loading current menu…</div></div>
+  <section class="controls">
+    <h3>Digital menu boards</h3>
+    <p>The counter and people stay in place. The live menu remains separate from the photograph.</p>
+    <label>Board height <output id="boardHeight-value"></output><input id="boardHeight" type="range" min="25" max="29" step=".25" value="25"></label>
+    <label>Menu text size <output id="fontSize-value"></output><input id="fontSize" type="range" min="10" max="14" step=".5" value="11.5"></label>
+    <label>Items per screen<select id="perPage"><option value="2">2 · larger items</option><option value="4" selected>4 · standard</option><option value="6">6 · compact</option></select></label>
+    <label class="check"><input type="checkbox" id="photos" checked> Show actual product photographs</label>
+    <p class="subtle">Missing photographs are text-only. No invented products, pictures or prices.</p>
+    <div class="actions"><button id="reset">Reset layout</button><button id="fullscreen">Preview phone only</button></div>
+    <hr><a href="placement.html?store=daf5b3e3-d19d-4409-ae9f-e6e499bce227" style="color:#a9e4d9">Open placement gallery ↗</a><h3>Counter scene</h3><div class="scene-thumb"><img src="assets/subway-palm-coast-pink-scrubs-v1.webp" alt="Approved Subway counter scene"></div>
+    <p class="subtle">Approved scene: larger overhead screen, employee preparing a sandwich, two adult customers including the customer in muted dusty pink scrubs.</p>
+    <p class="subtle">Only this Subway location is being edited. No other stores are changed.</p>
+  </section>
+</aside>
+</main>
+<dialog id="details"><button class="close" id="close-details" aria-label="Close details">×</button><div id="detail-body"></div></dialog>
+</body>
+</html>

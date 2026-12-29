@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>Studio page elements</title>
+  <link rel="stylesheet" href="studio-media.css">
+  <style>
+    html,body,#elements{position:absolute;inset:0;margin:0;width:100%;height:100%;overflow:hidden;background:transparent!important}
+    #elements,#element-plane{pointer-events:none}
+    #element-plane{position:absolute;inset:0}
+    body.passive .spt-layer,body.passive .spt-layer *{pointer-events:none!important}
+  </style>
+</head>
+<body class="passive">
+  <div id="elements" aria-label="Published page elements"><div id="element-plane"></div></div>
+  <script src="studio-transfer-config.js"></script>
+  <script src="studio-media.js"></script>
+  <script src="studio-particles.js"></script>
+  <script src="studio-page-tools.js"></script>
+  <script src="studio-element-extensions.js"></script>
+  <script src="portable-layer-store.js"></script>
+  <script src="studio-elements-surface.js"></script>
+</body>
+</html>
