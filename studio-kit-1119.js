@@ -702,9 +702,9 @@ function commit() {
   const s = JSON.stringify(cur.P); if (cur.hist[cur.hi] === s) return;
   cur.hist = cur.hist.slice(0, cur.hi + 1); cur.hist.push(s); if (cur.hist.length > 300) cur.hist.shift(); cur.hi = cur.hist.length - 1;
   Object.values(rowRefs).forEach(f => f()); updUndo();
-  localSet(deviceKey(cur), diff(cur)); clearTimeout(cur.saveTimer); const sc = cur; cur.saveTimer = setTimeout(() => save(sc, true), 1500);
+  localSet(deviceKey(cur), diff(cur)); localSet(deviceKey(cur)+'.pending',true); clearTimeout(cur.saveTimer); const sc = cur; cur.saveTimer = setTimeout(() => save(sc, true), 1500);
 }
-function applySnap(json) { cur.P = Object.assign({}, cur.DEF, JSON.parse(json)); ensureCamera(); if (cur.onLoad) cur.onLoad(); buildControls(); }
+function applySnap(json) { cur.P = Object.assign({}, cur.DEF, JSON.parse(json)); localSet(deviceKey(cur),diff(cur)); localSet(deviceKey(cur)+'.pending',true); ensureCamera(); if (cur.onLoad) cur.onLoad(); buildControls(); }
 function updUndo() { $('bUndo').disabled = cur.hi <= 0; $('bRedo').disabled = cur.hi >= cur.hist.length - 1; }
 function status(t) { $('status').textContent = t; }
 let toastTimer = 0; function toast(t) { let el = $('toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); } el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 3200); }
@@ -719,24 +719,76 @@ K.openSectionOf = (sc, g, sec) => {
   openSection(g,sec);
 };
 function localGet(k) { try { return JSON.parse(localStorage.getItem('studioKit1119.' + k)); } catch (e) { return null; } }
-function localSet(k, v) { try { localStorage.setItem('studioKit1119.' + k, JSON.stringify(v)); } catch (e) {} }
-async function save(sc, auto) {
-  if (K.viewOnly) return;
-  const values = diff(sc), body = JSON.stringify(values);
-  if (auto && body === sc.lastSaved) return;
-  try {
-    const r = await fetch(SB.url + '/rest/v1/studio_designs?on_conflict=id', { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ id: sc.docId, page: sc.docId, data: Object.assign({ schema: 1, values, changed: Object.keys(values).length }, sc.docMeta || {}), updated_by: 'studio-kit-1119', updated_at: new Date().toISOString() }) });
-    if (!r.ok) throw Error('HTTP ' + r.status);
-    sc.lastSaved = body; sc.dirty = false;
-    if (sc === cur) status('Saved to the shared studio ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · ' + Object.keys(values).length + ' setting(s) changed from the Dart.');
-  } catch (e) { if (sc === cur) status('Not saved to the shared studio (' + e.message + '). Your changes are kept on this device.'); }
+function localSet(k, v) {
+  try { localStorage.setItem('studioKit1119.' + k, JSON.stringify(v)); return true; } catch { return false; }
 }
 const isAppDoc = sc => !!window.StudioAppCurrent?.docs?.[sc.docId];
 const deviceKey = sc => isAppDoc(sc) ? sc.docId + '@' + window.StudioAppCurrent.tag : sc.docId;
+const ravenDraft = sc => ['raven_dial','raven_directory','raven_message_list'].includes(sc.docId);
+function ownerSession(){
+  const s=window.StudioJobs?.current?.();
+  return s?.user?.id && s.user.id === window.StudioTransferConfig?.owner && s.access_token ? s : null;
+}
+async function save(sc, auto) {
+  if(K.viewOnly || K.componentInstance || !sc?.loaded)return;
+  clearTimeout(sc.saveTimer);
+  const values=diff(sc), body=JSON.stringify(values), key=deviceKey(sc);
+  const persisted=localSet(key,values);
+  function deviceOnly(){
+    if(sc!==cur)return;
+    status(!persisted ? 'Storage unavailable. Keep this tab open.' :
+      ravenDraft(sc) ? 'Draft saved on this device. Open Raven Studio ↗ to edit the live design.' :
+      'Draft saved on this device. No shared changes made.');
+  }
+  // The app comparison uses different coordinates. Never replace the live
+  // Raven editor document with controls from this copy, even when connected.
+  if(!ravenDraft(sc))localSet(key+'.pending',true);
+  if(ravenDraft(sc) || !ownerSession() || !sc.sharedRead) { deviceOnly(); return; }
+  if(auto && body===sc.lastSaved && !sc.sending){localSet(key+'.pending',false);return;}
+  if(sc.sending){sc.saveAgain=true;return;}
+  sc.sending=true;
+  try{
+    const row=sc.sharedRow;
+    const merged={...row?.data?.values};
+    for (const k in sc.DEF)delete merged[k];
+    Object.assign(merged,values);
+    const data={schema:1,...row?.data,...sc.docMeta,values:merged,changed:Object.keys(merged).length};
+    const query=row?'?id=eq.'+encodeURIComponent(sc.docId)+'&updated_at=eq.'+encodeURIComponent(row.updated_at):'';
+    const result=await window.StudioJobs.request('/rest/v1/studio_designs'+query,{
+      method:row?'PATCH':'POST',headers:{Prefer:'return=representation'},
+      body:{...(row?{}:{id:sc.docId,page:sc.docId}),data,updated_by:'studio-kit-1119',updated_at:new Date().toISOString()}
+    });
+    if(result?.length!==1)throw Error('changed');
+    sc.sharedRow=result[0];sc.lastSaved=body;
+    if(JSON.stringify(diff(sc))===body){
+      sc.dirty=false;localSet(key+'.pending',false);
+      if(sc===cur)status('Saved to the shared Studio.');
+    }
+  }catch{deviceOnly();}
+  finally{
+    sc.sending=false;
+    if(sc.saveAgain){sc.saveAgain=false;void save(sc,true);}
+  }
+}
 async function load(sc) {
-  let values = null, src = '';
-  try { const r = await fetch(SB.url + '/rest/v1/studio_designs?id=eq.' + sc.docId + '&select=data,updated_at', { cache: 'no-store', headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key } }); if (r.ok) { const j = await r.json(); if (j[0] && !(isAppDoc(sc) && new Date(j[0].updated_at) < new Date(window.StudioAppCurrent.version))) { values = j[0].data?.values || {}; src = 'shared studio'; sc.lastSaved = JSON.stringify(values); } } } catch (e) {}
-  if (!values) { values = localGet(deviceKey(sc)); if (values) src = 'this device'; }
+  let values=null,src='';
+  const key=deviceKey(sc);
+  sc.deviceDraft=ravenDraft(sc);
+  if(!sc.deviceDraft && ownerSession()){
+    try{
+      const rows=await window.StudioJobs.request('/rest/v1/studio_designs?id=eq.'+encodeURIComponent(sc.docId)+'&select=data,updated_at');
+      sc.sharedRow=rows[0];sc.sharedRead=true;
+      const row=sc.sharedRow;
+      if(row && !(isAppDoc(sc) && new Date(row.updated_at)<new Date(window.StudioAppCurrent.version))){
+        values=row.data?.values||{};src='shared studio';sc.lastSaved=JSON.stringify(values);
+      }
+    }catch{sc.sharedRead=false;}
+  }
+  const device=localGet(key);
+  if(device && (!values||localGet(key+'.pending'))){
+    values=device;src='this device';
+    if(sc.sharedRow && localGet(key+'.pending'))sc.sharedRead=false;
+  }
   if (!values && sc.offlineValues) { values=sc.offlineValues; src='saved Studio snapshot'; }
   if (values) for (const k in values) if (k in sc.DEF) sc.P[k] = values[k];
   sc.hist = [JSON.stringify(sc.P)]; sc.hi = 0; sc.loaded = true; sc.loadedFrom = src;
@@ -789,7 +841,8 @@ K.show = async function (id, opts) {
   if (sc.onShow) sc.onShow();
   if (sc.id === 'sky') sc.enterPage?.(selectedPage()?.id);
   if (route) window.dispatchEvent(new CustomEvent('studio:page-shown', {detail: route}));
-  status(sc.id === 'sky' ? 'Asgard · ' + (sc.loadedFrom || 'Studio defaults') + ' · Sample posts' :
+  if(sc.deviceDraft)status('Device draft · Open Raven Studio ↗ for live settings, bike and tree.');
+  else status(sc.id === 'sky' ? 'Asgard · ' + (sc.loadedFrom || 'Studio defaults') + ' · Sample posts' :
     sc.loadedFrom ? 'Loaded your saved settings for ' + sc.title + ' from ' + sc.loadedFrom + '.' : sc.title + (isAppDoc(sc) ? ': matches the app as of December 29. Your changes are kept on this device.' : ': all values are the Dart originals. Changes save automatically.'));
   if (!opts.fromPop) { if (navSelection) writeNavigationURL(firstShow || !!opts.replace); else try { history[firstShow || opts.replace ? 'replaceState' : 'pushState'](null, '', '#' + id); } catch (e) {} }
 };

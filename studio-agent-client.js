@@ -18,12 +18,17 @@ function create({url,publicKey,accessToken,fetch:send=globalThis.fetch,baseURL='
    if(!snapshot?.docs||!snapshot.source)throw Error('Owner access to Studio defaults required.');
    return snapshot;
  }
+ const isRaven=id=>id==='raven_dial'||id==='raven_directory';
  async function currentDesign(id){
    if(!currentIDs.includes(id))throw Error('Unknown current Studio page.');
    const [snapshot,rows]=await Promise.all([currentSnapshot(),
-     request('/rest/v1/studio_designs?'+query({id:'eq.'+id,select:'id,page,updated_at,data'}))]);
+     request('/rest/v1/studio_designs?'+query({id:'eq.'+id,select:'id,page,updated_at,data'}),{owner:true})]);
    const spec=snapshot.docs[id], saved=rows[0];
    if(!spec||!saved)throw Error('Studio page unavailable. No changes made.');
+   if(saved.data?.studioRevision && saved.data.effectiveValues && isRaven(id)){
+     return {id,updated_at:saved.updated_at,baseline:saved.data.source,revision:saved.data.studioRevision,
+       usingSharedEdits:true,values:{...saved.data.effectiveValues}};
+   }
    const overlay=!spec.app || Date.parse(saved.updated_at)>=Date.parse(snapshot.version);
    const values={...spec.values};
    if(overlay){
@@ -36,7 +41,7 @@ function create({url,publicKey,accessToken,fetch:send=globalThis.fetch,baseURL='
  }
  async function connectionStatus(){
    const catalog=await document('studio-tool-catalog.json');
-   const rows=await request('/rest/v1/studio_designs?'+query({select:'id,updated_at',id:'in.('+currentIDs.join(',')+')'}));
+   const rows=await request('/rest/v1/studio_designs?'+query({select:'id,updated_at',id:'in.('+currentIDs.join(',')+')'}),{owner:!!accessToken});
    const missing=currentIDs.filter(id=>!rows.some(r=>r.id===id));
    const state={branch:catalog.currentStudio?.branch,baseline:null,missing,
      pages:rows.map(({id,updated_at})=>({id,updated_at})),privatePreviews:false,privateActions:false};
@@ -68,6 +73,7 @@ function create({url,publicKey,accessToken,fetch:send=globalThis.fetch,baseURL='
       request('/rest/v1/studio_designs?'+query({id:'eq.'+id,select:'id,data,updated_at'}),{owner:true})]);
    const spec=snapshot.docs[id],row=rows[0];
    if(!row||!expectedUpdatedAt||row.updated_at!==expectedUpdatedAt)throw Error('Studio changed. Reload before editing.');
+   if(isRaven(id)&&row.data.studioRevision)throw Error('This is a saved snapshot. Edit the original Studio design to preserve its revision history.');
    const data={...row.data};
    const old=spec.app && Date.parse(row.updated_at)<Date.parse(snapshot.version);
    const values=old?{}:{...data.values};
@@ -92,8 +98,8 @@ function create({url,publicKey,accessToken,fetch:send=globalThis.fetch,baseURL='
   currentDesign,connectionStatus,previewArt,patchControls,
   discover:()=>document('studio-tool-catalog.json'),
   mediaCatalog:()=>document('shared-media-catalog.json'),
-  listDesigns:()=>request('/rest/v1/studio_designs?select=id,page,updated_by,updated_at&order=updated_at.desc'),
-  getDesign:async id=>{if(typeof id!=='string'||!id)throw Error('Choose a design ID.');const rows=await request('/rest/v1/studio_designs?'+query({id:'eq.'+id,select:'*'}));return rows[0]||null;},
+  listDesigns:()=>request('/rest/v1/studio_designs?select=id,page,updated_by,updated_at&order=updated_at.desc',{owner:!!accessToken}),
+  getDesign:async id=>{if(typeof id!=='string'||!id)throw Error('Choose a design ID.');const rows=await request('/rest/v1/studio_designs?'+query({id:'eq.'+id,select:'*'}),{owner:!!accessToken});return rows[0]||null;},
   listMedia:async(bucket,prefix='',offset=0)=>{const m=await document('shared-media-catalog.json');if(!m.sources.some(s=>s.id===bucket&&s.live))throw Error('Use the media catalog for this source.');if(!Number.isSafeInteger(offset)||offset<0||prefix.split('/').includes('..'))throw Error('Invalid folder page.');return request('/storage/v1/object/list/'+encodeURIComponent(bucket),{method:'POST',body:{prefix,offset,limit:100,sortBy:{column:'name',order:'asc'}}});},
   workers:()=>request('/rest/v1/studio_forge_workers?select=id,name,capabilities,heartbeat_at,version&order=heartbeat_at.desc',{owner:true}),
   jobs:()=>request('/rest/v1/studio_work_jobs?select=*&order=created_at.desc&limit=100',{owner:true}),

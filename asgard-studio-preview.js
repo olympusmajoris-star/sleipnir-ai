@@ -24,7 +24,7 @@
   }
   function updateControl() {
     if(!control)return;
-    control.textContent = !user ? 'Bike & tree · Connect' : failed ? 'Retry bike & tree' :
+    control.textContent = !user ? 'Bike & tree ↗' : failed ? 'Retry bike & tree' :
       enabled ? 'Bike & tree · On' : 'Bike & tree · Off';
     control.setAttribute('aria-pressed',String(!!user && enabled && !failed));
   }
@@ -62,20 +62,21 @@
       bar.appendChild(b);return b;
     }
     if(raven.has(sc.id)){
-      control=button('', async()=>{
+      control=button('',()=>{
         if(!checkOwner()) {
-          try{await G.StudioJobs.connect();}catch{K.status('The sample stays private. Open Private Raven to use your original Studio.');return;}
-          enabled=true;
-        } else if(failed){failed=false;waiting.delete('bike');enabled=true;}
+          G.open(privatePage(sc.id),'_blank','noopener,noreferrer');
+          return;
+        }
+        if(failed){failed=false;waiting.delete('bike');enabled=true;}
         else enabled=!enabled;
         refresh();updateControl();
         if(enabled && samples.bike && sc===K.cur && K.staticGlassDemo(sc.P))sc.replay?.();
         K.status(enabled?'The sample shows behind the glass when the live camera is off.':'Sample off. Camera settings are unchanged.');
-      },'Toggle your private camera example without changing the phone background.');
+      },'View the original bike and tree in Raven Studio. The phone camera setting stays unchanged.');
       updateControl();
     }
-    button(sc.id==='sky'?'Private feed':'Private Raven',()=>G.open(privatePage(sc.id),'_blank','noopener,noreferrer'),
-      'Open the original private Studio with your saved edits.');
+    button(sc.id==='sky'?'Original feed':'Raven Studio ↗',()=>G.open(privatePage(sc.id),'_blank','noopener,noreferrer'),
+      'Open the original Studio with your live saved edits.');
     refresh();
   }
   function image(name) {return active() && checkOwner() ? samples[name] : null;}

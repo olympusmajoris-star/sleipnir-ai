@@ -12,6 +12,7 @@ function client(owner=true,conflict=false){
    if(key==='studio-tool-catalog.json')return ok(catalog);
    if(key==='studio_preview_defaults'){assert.equal(opts.headers.Authorization,'Bearer session');return ok([{snapshot:defaults}]);}
    if(key==='studio_designs'){
+    assert.equal(opts.headers.Authorization,owner?'Bearer session':'Bearer public');
     if(opts.method==='PATCH'){
      assert.equal(opts.headers.Authorization,'Bearer session');assert.equal(uri.searchParams.get('updated_at'),'eq.'+row.updated_at);
      writes.push(JSON.parse(opts.body));return ok(conflict?[]:[{id:row.id,updated_at:writes[0].updated_at}]);
@@ -46,4 +47,13 @@ test('owner patch rejects stale, unbounded and unrecognized edits and retains ol
   assert.deepEqual(writes[0].data.values,patch);
   await assert.rejects(client(true,true).api.patchControls(row.id,row.updated_at,patch),/No edit confirmed/);
  } finally {global.Date=RealDate;}
+});
+
+test('saved live revisions return the resolved Studio design without mixing app defaults',async()=>{
+ const {row,api}=client();
+ row.data.studioRevision=7;row.data.effectiveValues={'dial.x':12};
+ const state=await api.currentDesign('raven_dial');
+ assert.equal(state.revision,7);
+ assert.deepEqual(state.values,{'dial.x':12});
+ await assert.rejects(api.patchControls(row.id,row.updated_at,{'glass.glare':.4}),/original Studio/);
 });
