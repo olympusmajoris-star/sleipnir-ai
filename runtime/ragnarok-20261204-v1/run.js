@@ -49,8 +49,35 @@ function syncCanvasSize(){
  }
  return true;
 }
+// Heimdall's Gaze is the thin search bar above the shopping icons. Odin has the
+// tile. Set before every frame because older app builds still try to move them.
+let bar=null;
+const fixed={'object.talktoorder.on':true,'object.talktoorder.labelText':'Odin','object.talktoorder.size':87,
+ 'search.mode':'separate','search.look':'gaze','gaze.touchStyle':'rune','gaze.runeOn':true,'gaze.runeX':0,'gaze.runeY':0,'gaze.titleOn':false,
+ 'gaze.runeRockSize':25,'gaze.shadowOn':false,'gaze.debris.count':0,'gaze.debris.orbit':0,'gaze.runeDrift':0};
+const topRow=new Set(['grocery','fastfood','restaurant','fastcasual']);
+function layoutHome(){
+ const P=K.cur.P;for(const [key,value] of Object.entries(fixed))if(Object.hasOwn(K.cur.DEF,key))P[key]=value;
+ let top=K.H*.4205-54;
+ const row=ready?window.SleipnirHomeTargets().filter(t=>topRow.has(t.id)):[];
+ if(row.length)top=Math.min(...row.map(t=>t.y-t.h/2));
+ bar={x:24,w:K.W-48,h:34,y:top-20};
+ P['search.x']=(bar.x+21)/K.W;P['home.searchY']=(bar.y+bar.h/2)/K.H;
+}
+function drawBar(){
+ const {x,y,w,h}=bar,r=h/2,cy=y+r;ctx.save();
+ ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.arc(x+21,cy,12.5,0,Math.PI*2,true);
+ ctx.fillStyle='rgba(9,12,15,.62)';ctx.fill('evenodd');
+ ctx.beginPath();ctx.roundRect(x+.5,y+.5,w-1,h-1,r);ctx.strokeStyle='rgba(116,220,221,.55)';ctx.lineWidth=1;ctx.stroke();
+ ctx.fillStyle='#f4e6c6';ctx.font='500 15px Georgia,serif';ctx.textBaseline='middle';ctx.textAlign='left';
+ ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=2;ctx.fillText('Heimdall\u2019s Gaze',x+42,cy+.5);
+ ctx.shadowBlur=0;ctx.strokeStyle='#74dcdd';ctx.lineWidth=1.7;ctx.lineCap='round';
+ ctx.beginPath();ctx.arc(x+w-22,cy-1.5,5.2,0,Math.PI*2);ctx.moveTo(x+w-18.1,cy+2.4);ctx.lineTo(x+w-14,cy+6.5);ctx.stroke();
+ ctx.restore();
+}
 function paintTargets(){
  const visible=new Set();for(const t of window.SleipnirHomeTargets()){
+  if(t.id==='gaze'&&bar){t.x=bar.x+bar.w/2;t.y=bar.y+bar.h/2;t.w=bar.w;t.h=44;t.label='Search with Heimdall\u2019s Gaze';}
   if(!allowed.has(t.id)&&!disabled.has(t.id))continue;visible.add(t.id);
   let b=buttons.get(t.id);if(!b){b=document.createElement('button');b.className='target';b.type='button';b.dataset.target=t.id;b.setAttribute('aria-label',t.label);if(disabled.has(t.id))b.setAttribute('aria-disabled','true');bindTap(b,t.id);buttons.set(t.id,b);targets.appendChild(b);}
   const left=Math.max(0,t.x-t.w/2),top=Math.max(0,t.y-t.h/2);
@@ -63,8 +90,8 @@ function frame(now){
  try{
   if(!syncCanvasSize()){previous=0;firstFrame=0;frameId=requestAnimationFrame(frame);return;}
   if(!firstFrame)firstFrame=now;
-  const dt=previous?Math.min(.1,Math.max(0,(now-previous)/1000)):0;previous=now;K.cur.update(dt,now);
-  ctx.setTransform(canvas.width/K.W,0,0,canvas.height/K.H,0,0);ctx.clearRect(0,0,K.W,K.H);K.cur.draw(ctx,now,false);paintTargets();
+  const dt=previous?Math.min(.1,Math.max(0,(now-previous)/1000)):0;previous=now;layoutHome();K.cur.update(dt,now);
+  ctx.setTransform(canvas.width/K.W,0,0,canvas.height/K.H,0,0);ctx.clearRect(0,0,K.W,K.H);K.cur.draw(ctx,now,false);ctx.setTransform(canvas.width/K.W,0,0,canvas.height/K.H,0,0);drawBar();paintTargets();
   if(!ready&&window.SleipnirHomeArtReady()){ready=true;emit('ready',{snapshot:V});}
   if(!ready&&now-firstFrame>18000)throw Error('Category artwork did not finish loading.');
   frameId=requestAnimationFrame(frame);
