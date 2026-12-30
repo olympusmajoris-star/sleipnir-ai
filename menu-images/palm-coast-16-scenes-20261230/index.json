@@ -1,0 +1,614 @@
+{
+  "version": 1,
+  "units": "Board x, y, w, h are percentages of the full original image, measured from the top left. For counters use boardLayout.h for the expanded menu height. Each board is calibrated to 61.5% of a 941 by 1672 viewport at the displayed width. Keep the crop above the board fixed and move the section below down by the added height, as in placement-scroll.js. Customers are already included.",
+  "stores": [
+    {
+      "id": "9898b48d-cda2-529a-9a2c-d860ff745025",
+      "name": "A1A Burrito Works Taco Shop",
+      "slug": "a1a-burrito-works",
+      "menu_type": "fast_casual",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/a1a-burrito-works/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "baa990f8e940e041962bab957f1348e57f8d4800e0949d41d08d7421f9de7fe8"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/a1a-burrito-works/interior.webp",
+        "kind": "counter",
+        "width": 937,
+        "height": 1678,
+        "sha256": "fd3562e2e32f9f2999f032adf29e33e8d919dff85d20de3d92591eb03e50dc83",
+        "board": {
+          "x": 1.17,
+          "y": 0.6,
+          "w": 97.55,
+          "h": 41.12
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.6,
+          "h": 61.02
+        },
+        "customersIncluded": true,
+        "heading": "#006556",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      }
+    },
+    {
+      "id": "2095127a-1a89-52f0-aa56-51743ad8c87b",
+      "name": "Bruster's Real Ice Cream",
+      "slug": "brusters-real-ice-cream",
+      "menu_type": "fast_food",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/brusters-real-ice-cream/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "4c1c66ecb868d890a8cd028655f511ababfe770f2a6b7830105caeaf60c12356"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/brusters-real-ice-cream/interior.webp",
+        "kind": "counter",
+        "width": 941,
+        "height": 1672,
+        "sha256": "2b80d6ef23aacc83f230f3bf970fa4b5b861449e1f6894075983c7d6bf253165",
+        "board": {
+          "x": 1.7,
+          "y": 0.78,
+          "w": 96.49,
+          "h": 39.65
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.78,
+          "h": 61.5
+        },
+        "customersIncluded": true,
+        "heading": "#9d0020",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      },
+      "drive_thru": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/brusters-real-ice-cream/drive-thru.webp",
+        "kind": "drive_thru",
+        "width": 659,
+        "height": 1182,
+        "sha256": "cfa2ff379ed25e1da92313fadebedeb92f883d934b681d9efb1ba0734660169e",
+        "board": {
+          "x": 10.93,
+          "y": 23.35,
+          "w": 78.15,
+          "h": 68.44
+        }
+      }
+    },
+    {
+      "id": "42f63804-5712-5eae-b3ae-e52124a37c73",
+      "name": "Checkers",
+      "slug": "checkers",
+      "menu_type": "fast_food",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/checkers/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "abf48fb075dc0e597569a359b5d3a55e5caf5b8aeec0388a61b98d9db301c180"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/checkers/interior.webp",
+        "kind": "counter",
+        "width": 940,
+        "height": 1672,
+        "sha256": "dce6fe731b5f2f76765bdf8a37a8d65f926b065163932c2d767d905ec08d344b",
+        "board": {
+          "x": 1.06,
+          "y": 0.6,
+          "w": 97.87,
+          "h": 38.28
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.6,
+          "h": 61.43
+        },
+        "customersIncluded": true,
+        "heading": "#af0018",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      },
+      "drive_thru": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/checkers/drive-thru.webp",
+        "kind": "drive_thru",
+        "width": 659,
+        "height": 1182,
+        "sha256": "1537468ce4c1ab6e9367cdac1fef18a3a572258fef6f085859638662ce36b1e9",
+        "board": {
+          "x": 9.41,
+          "y": 22.5,
+          "w": 80.88,
+          "h": 69.37
+        }
+      }
+    },
+    {
+      "id": "1fbd0217-6f58-5814-9e98-7067b57cb5ad",
+      "name": "Chicken Salad Chick",
+      "slug": "chicken-salad-chick",
+      "menu_type": "fast_casual",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/chicken-salad-chick/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "726c278467de09f5e2016c9791db3a3fa8f0b60c654d3cc10a06871ba17834ae"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/chicken-salad-chick/interior.webp",
+        "kind": "counter",
+        "width": 982,
+        "height": 1602,
+        "sha256": "31c1dd3276536e862da04745380262814c343ca8bc1d4fe364686cd3cacdf258",
+        "board": {
+          "x": 1.63,
+          "y": 0.81,
+          "w": 96.74,
+          "h": 37.52
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.81,
+          "h": 66.98
+        },
+        "customersIncluded": true,
+        "heading": "#356135",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      }
+    },
+    {
+      "id": "fa2e6185-9514-5d20-9623-9b71b1ebf367",
+      "name": "Crumbl",
+      "slug": "crumbl",
+      "menu_type": "fast_food",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/crumbl/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "47431cb6e8c988b86424d74daab87a15500c0bb6fd652e4ab0fba65ce361ff18"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/crumbl/interior.webp",
+        "kind": "counter",
+        "width": 941,
+        "height": 1672,
+        "sha256": "869b23238c085bffe9ff774bb6eeb1a19cd538e25d88a8b5469f9b78435a7f94",
+        "board": {
+          "x": 1.7,
+          "y": 0.78,
+          "w": 96.71,
+          "h": 37.08
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.78,
+          "h": 61.5
+        },
+        "customersIncluded": true,
+        "heading": "#633440",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      },
+      "drive_thru": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/crumbl/drive-thru.webp",
+        "kind": "drive_thru",
+        "width": 659,
+        "height": 1182,
+        "sha256": "f62f92d1f19f7160e4276b33113a0379f9019743eee00aa203536281a5d7db5e",
+        "board": {
+          "x": 10.17,
+          "y": 23.43,
+          "w": 79.06,
+          "h": 68.44
+        }
+      }
+    },
+    {
+      "id": "bf7397b5-72e4-5d3a-8d5d-58b45f26cb0f",
+      "name": "Fire in the Bricks",
+      "slug": "fire-in-the-bricks",
+      "menu_type": "sit_down",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/fire-in-the-bricks/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "6187be54cdf2afcd4004fcede939b54411ee47f4892ac90aa07ee2c0f0c01c59"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/fire-in-the-bricks/interior.webp",
+        "kind": "dining_room",
+        "width": 1024,
+        "height": 1536,
+        "sha256": "7903036102b7bc0f14832487177b12c62b36bc5ee1fd9d69e9133afa3b52e20a"
+      }
+    },
+    {
+      "id": "d27a357f-ba3f-59bb-b2a6-d916346a5bfd",
+      "name": "Jimmy John's",
+      "slug": "jimmy-johns",
+      "menu_type": "fast_casual",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/jimmy-johns/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "c4ca02fa8862b637ba0523c32942a7d2c22e398a4050f5ba14e0d02389c4c8be"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/jimmy-johns/interior.webp",
+        "kind": "counter",
+        "width": 939,
+        "height": 1674,
+        "sha256": "48ac262107d38eae55fd554df9a316844fee0fda1cddeeab23dfdefcd9bd5dee",
+        "board": {
+          "x": 1.81,
+          "y": 0.66,
+          "w": 96.49,
+          "h": 42.65
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.66,
+          "h": 61.3
+        },
+        "customersIncluded": true,
+        "heading": "#a9151d",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      }
+    },
+    {
+      "id": "e0558c6a-df44-55ed-affa-4ee6090a1e37",
+      "name": "KFC",
+      "slug": "kfc",
+      "menu_type": "fast_food",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/kfc/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "aac95afa4d9afba5873b50713ac3b2deb4b3d06a9efb7bd0bc68e7d0842e8906"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/kfc/interior.webp",
+        "kind": "counter",
+        "width": 941,
+        "height": 1672,
+        "sha256": "55448034d66ec64d719acb21f78ef1670cc510440d06fa6c6f0d92f394bc2e5b",
+        "board": {
+          "x": 1.81,
+          "y": 0.84,
+          "w": 96.39,
+          "h": 40.25
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.84,
+          "h": 61.5
+        },
+        "customersIncluded": true,
+        "heading": "#b31223",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      },
+      "drive_thru": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/kfc/drive-thru.webp",
+        "kind": "drive_thru",
+        "width": 659,
+        "height": 1182,
+        "sha256": "eb6011ce09edd036fcf49001070c721a9972809a13490952c01f864f6b962d79",
+        "board": {
+          "x": 9.41,
+          "y": 22.5,
+          "w": 81.18,
+          "h": 69.37
+        }
+      }
+    },
+    {
+      "id": "8e10c0ea-684d-588a-85e6-472c441522aa",
+      "name": "Marco's Pizza",
+      "slug": "marcos-pizza",
+      "menu_type": "fast_casual",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/marcos-pizza/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "a0af153a11b6f6bf43d130695cbf0a8fbb216886a29d46a22e6ec085361ef848"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/marcos-pizza/interior.webp",
+        "kind": "counter",
+        "width": 941,
+        "height": 1672,
+        "sha256": "93eb676c8a59359edd7efb22bd82fccf1190c717f9454a0326f0f643f02f54c0",
+        "board": {
+          "x": 1.38,
+          "y": 0.6,
+          "w": 97.24,
+          "h": 38.94
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.6,
+          "h": 61.5
+        },
+        "customersIncluded": true,
+        "heading": "#a21a1d",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      }
+    },
+    {
+      "id": "e5d4df70-7548-57cb-8914-ee894da73097",
+      "name": "Papa Johns",
+      "slug": "papa-johns",
+      "menu_type": "fast_casual",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/papa-johns/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "f1aacb19d2f5de71035ed48e8a1453c7e95535d42d2a5e3bfe08a650ff862163"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/papa-johns/interior.webp",
+        "kind": "counter",
+        "width": 941,
+        "height": 1672,
+        "sha256": "60ba5a532aba3d97970e32dbe58ceef4c62c55b777c06673ea1a5474ff9d9e79",
+        "board": {
+          "x": 1.7,
+          "y": 0.78,
+          "w": 96.6,
+          "h": 42.28
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.78,
+          "h": 61.5
+        },
+        "customersIncluded": true,
+        "heading": "#bd1421",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      }
+    },
+    {
+      "id": "639ebfd7-931b-5620-af9b-23b8534e9e1f",
+      "name": "Salsas Mexican Restaurant",
+      "slug": "salsas-mexican-restaurant",
+      "menu_type": "sit_down",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/salsas-mexican-restaurant/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "56f5d27e610fee56f8c892a84079fcdcc246304d8ca4bcb0f8237f49a60ca6b0"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/salsas-mexican-restaurant/interior.webp",
+        "kind": "dining_room",
+        "width": 1024,
+        "height": 1536,
+        "sha256": "5feb1338ebd36ade70660349fbc6940180cd1bac15b85026628305ddeb101868"
+      }
+    },
+    {
+      "id": "5c7d4c61-f1fe-51a8-9892-72898fefc002",
+      "name": "Smoothie King",
+      "slug": "smoothie-king",
+      "menu_type": "fast_food",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/smoothie-king/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "e9708136a4379603e26eb9df9f63d5f0f9e95a8728db4e6e647629605ca25f1b"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/smoothie-king/interior.webp",
+        "kind": "counter",
+        "width": 941,
+        "height": 1672,
+        "sha256": "89470dfc3a9f2f9e4f6f5874eb837ffd7266967edd95b8057bf623c98d5fdc1e",
+        "board": {
+          "x": 0.96,
+          "y": 0.42,
+          "w": 98.09,
+          "h": 43.84
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.42,
+          "h": 61.5
+        },
+        "customersIncluded": true,
+        "heading": "#ac0f27",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      },
+      "drive_thru": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/smoothie-king/drive-thru.webp",
+        "kind": "drive_thru",
+        "width": 659,
+        "height": 1182,
+        "sha256": "be3d35ba764afeda3bd0eef1d8d7b80438a10bf07fa2493b2d2990220337e80a",
+        "board": {
+          "x": 10.17,
+          "y": 22.5,
+          "w": 79.36,
+          "h": 69.37
+        }
+      }
+    },
+    {
+      "id": "599a1f9a-8d38-5ad7-986d-10b2c1dab2a8",
+      "name": "Sonny's BBQ",
+      "slug": "sonnys-bbq",
+      "menu_type": "fast_food",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/sonnys-bbq/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "8b32dc778dccb86c9d4f9ce64dd4d79ac646d5fbfcfde6d2f6f126661ba841f5"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/sonnys-bbq/interior.webp",
+        "kind": "counter",
+        "width": 941,
+        "height": 1672,
+        "sha256": "f1ab6220e7083c1425ca40fd049dadd1e43390fbe54ee8bd1a4ed407ddb2f076",
+        "board": {
+          "x": 1.28,
+          "y": 0.66,
+          "w": 97.45,
+          "h": 34.99
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.66,
+          "h": 61.5
+        },
+        "customersIncluded": true,
+        "heading": "#8c201c",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      },
+      "drive_thru": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/sonnys-bbq/drive-thru.webp",
+        "kind": "drive_thru",
+        "width": 659,
+        "height": 1182,
+        "sha256": "83fcee9b4ee40584624bccff463378ce73ae0c77d75618cd57a113290ed52387",
+        "board": {
+          "x": 10.17,
+          "y": 23.94,
+          "w": 80.42,
+          "h": 67.94
+        }
+      }
+    },
+    {
+      "id": "c3ef3119-c6b5-56f3-a758-413cdd557656",
+      "name": "Tijuana Flats",
+      "slug": "tijuana-flats",
+      "menu_type": "fast_casual",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/tijuana-flats/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "9a60c459367dd4d325a03d292166ba4cacab0070149b1954a3275f5d176ffb53"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/tijuana-flats/interior.webp",
+        "kind": "counter",
+        "width": 941,
+        "height": 1672,
+        "sha256": "235e3d7c81bb2044c6e4552e18416496833a57fb4a80d540ad5db157fa7f01b5",
+        "board": {
+          "x": 1.81,
+          "y": 0.78,
+          "w": 96.39,
+          "h": 39.23
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.78,
+          "h": 61.5
+        },
+        "customersIncluded": true,
+        "heading": "#ad251d",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      }
+    },
+    {
+      "id": "626cc375-324c-56aa-addd-df33e11cf4b4",
+      "name": "Tropical Smoothie Cafe",
+      "slug": "tropical-smoothie-cafe",
+      "menu_type": "fast_casual",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/tropical-smoothie-cafe/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "326f850224446156b1cbf54e135f4538112cb86a5d417e1ee313075bd5bb4118"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/tropical-smoothie-cafe/interior.webp",
+        "kind": "counter",
+        "width": 941,
+        "height": 1672,
+        "sha256": "19d1b94f5a53e7d764416b7aa6f0befda582e42abcf957a8b40c041c42fe378b",
+        "board": {
+          "x": 1.38,
+          "y": 0.72,
+          "w": 97.45,
+          "h": 35.89
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.72,
+          "h": 61.5
+        },
+        "customersIncluded": true,
+        "heading": "#006479",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      }
+    },
+    {
+      "id": "5ae4d841-e94e-581b-b85c-e51762a71800",
+      "name": "Wingstop",
+      "slug": "wingstop",
+      "menu_type": "fast_casual",
+      "storefront": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/wingstop/storefront.webp",
+        "kind": "street",
+        "width": 982,
+        "height": 1602,
+        "sha256": "c675d89d245bbba81559a1729c4404c013ffdab7f023637bf7c2d06b0a9c1fc4"
+      },
+      "interior": {
+        "url": "https://raw.githubusercontent.com/olympusmajoris-star/sleipnir-ai/app-menu-images-20261207/menu-images/palm-coast-16-scenes-20261230/wingstop/interior.webp",
+        "kind": "counter",
+        "width": 941,
+        "height": 1672,
+        "sha256": "e0fff9d370b0d5729ede2f44749b796114d86b6a4194d14b6d69d16b658d5bf8",
+        "board": {
+          "x": 1.7,
+          "y": 0.9,
+          "w": 96.71,
+          "h": 36.42
+        },
+        "photoFlowVersion": 1,
+        "boardLayout": {
+          "y": 0.9,
+          "h": 61.5
+        },
+        "customersIncluded": true,
+        "heading": "#135c3f",
+        "ink": "#231f1e",
+        "paper": "#fffefa"
+      }
+    }
+  ]
+}
