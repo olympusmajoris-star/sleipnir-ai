@@ -1,10 +1,11 @@
-# Valhalla flight (studio workspace)
+# Valhalla flight, paper map (studio workspace)
 
-Open `index.html`. Keep all 17 files together; paths are relative.
+Open `index.html`. Keep all 13 files together; paths are relative. Replaces the aerial photo version (commit c097dac).
 
-- On a computer the sliders show beside the phone. On a phone they never show.
-- Settings save in the browser under `valhalla-flight-settings`.
-- Loads three.js r128 from cdnjs and fonts from Google Fonts. No other outside calls.
-- Aerial photos: USGS / USDA NAIP, public domain.
-- `p/` ground photos, `frontsN.js` the 52 storefronts by food type.
-- Six store locations were corrected in this preview only, not in the database: Captain's BBQ, Don Luigi's, Joe's New York Pizza, Portugal Wine Bar, La Piazza, Mamaling.
+- `p/` wide paper map, `paper.js` draws the close-up map, `near.json` streets, water and building outlines around the stores.
+- `frontsN.js` storefronts by food type, sky removed. Each is laid on the store's own 3D wall, its sidewalk on the ground.
+- One camera move from the map to the door. No image swap.
+- On a computer the sliders show beside the phone. On a phone they never show. Settings key: `valhalla-paper-settings`.
+- Loads three.js r128 from cdnjs and fonts from Google Fonts.
+- Map data: OpenStreetMap contributors (ODbL), OpenMapTiles, OpenFreeMap. Keep the credit on screen.
+- Some store locations are corrected in this preview only, not in the database.
