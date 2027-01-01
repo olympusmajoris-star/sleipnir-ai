@@ -64,10 +64,10 @@ const R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high
 const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,.46,10,400000);sc.background=new THREE.Color('#f3f6f8');sc.fog=new THREE.Fog('#f3f6f8',1,2);sc.add(new THREE.HemisphereLight('#ffffff','#c3ced6',.86));const sun=new THREE.DirectionalLight('#ffffff',.34);sun.position.set(-.5,-.35,1);sc.add(sun);
 // DAY AND NIGHT. Follows the real sun over the town; the studio can hold it on day or night.
 const sunDown=()=>{const d=new Date(),n=(d-Date.UTC(d.getUTCFullYear(),0,1))/864e5,g=2*PI*(n-81)/364,eq=9.87*sin(2*g)-7.53*cos(g)-1.5*sin(g),dec=23.44*PI/180*sin(2*PI*(n-80)/365.25),la=29.58*PI/180,t=(d.getUTCHours()*60+d.getUTCMinutes()+eq-81.21*4)/4-180,el=Math.asin(sin(la)*sin(dec)+cos(la)*cos(dec)*cos(t*PI/180));return el*180/PI<-1};
-const wantNight=()=>V.time==='night'||V.time!=='day'&&sunDown();let NIGHT=wantNight();const INK=new THREE.Color('#ffffff'),paperM=new Set(),DEEP={value:0},
+const wantNight=()=>V.time==='night'||V.time!=='day'&&sunDown();let sky=0,NIGHT=wantNight();const INK=new THREE.Color('#ffffff'),paperM=new Set(),DEEP={value:0},
 // at night the white streets stay bright and the land between them drops back
 inked=m=>{m.onBeforeCompile=o=>{o.uniforms.deep=DEEP;o.fragmentShader=o.fragmentShader.replace('#include <common>','#include <common>\nuniform float deep;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=diffuse*mix(texelColor.rgb,pow(texelColor.rgb,vec3(5.)),deep);')};m.customProgramCacheKey=()=>'inked';return m};
-function skin(){const b=NIGHT?'#101c36':'#f3f6f8';INK.set(NIGHT?'#6a87bb':'#ffffff');DEEP.value=NIGHT?1:0;ph.classList.toggle('night',NIGHT);sc.background.set(b);sc.fog.color.set(b);R.setClearColor(b,1);R.domElement.style.background=b;for(const m of paperM)m.color.copy(INK)}
+function skin(){const b=NIGHT?'#101c36':'#f3f6f8';INK.set(NIGHT?'#6a87bb':'#ffffff');DEEP.value=NIGHT?1:0;ph.classList.toggle('night',NIGHT);sc.background.set(b);sc.fog.color.set(b);R.setClearColor(b,1);R.domElement.style.background=b;sky=-1;for(const m of paperM)m.color.copy(INK)}
 skin();
 const TL=new THREE.TextureLoader(),aniso=R.capabilities.getMaxAnisotropy();
 const tex=u=>new Promise((k,j)=>TL.load(u,t=>{t.anisotropy=aniso;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;k(t)},undefined,j));
@@ -132,7 +132,7 @@ function art(s,t,D){const[fx,fy,h]=s.f,g=new THREE.Group(),wall=new THREE.PlaneG
 const wipe=()=>{if(world){sc.remove(world);world.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){o.material.map&&!o.material.map.keep&&o.material.map.dispose();o.material.dispose()}});world=null}};
 let kept={t:-1,m:{}};const toss=k=>{for(const i in k.m)k.m[i].then(t=>t.dispose(),()=>{})};const clear=t=>{const o=kept;kept={t,m:{}};for(const q of S)q.tx=null;return o};
 const front=async s=>{if(kept.t!==s.t)toss(clear(s.t));const K=kept,P=await pack(s.t);return K.m[s.i]||(K.m[s.i]=tex(P[s.i]).then(t=>{t.keep=1;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;t.needsUpdate=true;R.initTexture(t);if(K===kept)s.tx=t;return t}))};
-const near=s=>{const l=row(s.t),n=l.length,k=l.indexOf(s),K=kept;(async()=>{for(let q=1;q<=n/2;q++)for(const a of[1,-1]){if(mode!=='store'||K!==kept)return;try{await front(l[((k+a*q)%n+n)%n])}catch(e){}}})()};
+const near=s=>{const l=row(s.t),n=l.length,k=l.indexOf(s),K=kept;(async()=>{for(let q=1;q<=n/2;q++)for(const a of[1,-1]){if(mode!=='store'||K!==kept)return;try{await front(l[((k+a*q)%n+n)%n])}catch(e){}if(q===1&&a===-1&&mode==='store'&&!fly&&K===kept&&!strip&&!turning)openStrip()}})()};
 let turning=false;async function turn(n){if(n===NIGHT||turning||fly||grab||S.some(s=>s.wait))return;turning=true;NIGHT=n;const s=mode==='store'?cur:null;
  if(!s){toss(clear(-1));skin();turning=false;return}
  const old=clear(s.t);roll=0;try{await front(s)}catch(e){}
@@ -149,9 +149,9 @@ async function dive(s){if(s.wait)return;s.wait=1;s.b.style.filter='brightness(1.
 // THE SWIPE. Drag anywhere on the screen and the stores of the same type slide past, side by side, in a loop.
 // It follows the finger, keeps rolling when thrown, and stops wherever it stops.
 const row=t=>S.filter(s=>s.t===t),STEP=IW*.972;let strip=null,slide=0,roll=0,grab=null;
-function openStrip(){const l=row(cur.t),k=l.indexOf(cur);strip=new THREE.Group();strip.l=l;strip.k=k;strip.p=l.map(s=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(IW,IH),new THREE.MeshBasicMaterial({alphaMap:fLeft,transparent:true,fog:false,depthTest:false,depthWrite:false}));m.rotation.x=PI/2;m.position.set(0,-.35,EYE+(HZ-.5)*IH);m.s=s;m.visible=false;strip.add(m);return m});
+function openStrip(){const l=row(cur.t),k=l.indexOf(cur);strip=new THREE.Group();strip.l=l;strip.k=k;strip.p=l.map(s=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(IW,IH),new THREE.MeshBasicMaterial({alphaMap:fLeft,transparent:true,fog:false,depthTest:false,depthWrite:false}));m.rotation.x=PI/2;m.position.set(0,-.35,EYE+(HZ-.5)*IH);m.s=s;m.visible=false;strip.add(m);return m});const bk=new THREE.Mesh(new THREE.PlaneGeometry(IW*9,IH*.4),new THREE.MeshBasicMaterial({fog:false,transparent:true,depthTest:false,depthWrite:false}));bk.material.color=sc.background;bk.rotation.x=PI/2;bk.position.set(0,-.2,EYE+(HZ-.6)*IH);bk.renderOrder=30;strip.add(bk);strip.bk=bk;
  const[fx,fy,h]=world.s.f;strip.position.set(fx,fy,0);strip.rotation.z=-h;sc.add(strip);world.art.visible=world.blocks.visible=false;slide=0}
-function closeStrip(){if(!strip)return;sc.remove(strip);for(const m of strip.p){m.geometry.dispose();m.material.dispose()}strip=null}
+function closeStrip(){if(!strip)return;sc.remove(strip);for(const m of[...strip.p,strip.bk]){m.geometry.dispose();m.material.dispose()}strip=null}
 function lay(){const n=strip.l.length,span=n*STEP;let best=null;strip.p.forEach((m,i)=>{let x=((i-strip.k)*STEP+slide)%span;if(x>span/2)x-=span;if(x<-span/2)x+=span;const see=abs(x)<IW*1.6;if(see&&!m.material.map&&m.s.tx&&kept.t===m.s.t){m.material.map=m.s.tx;m.material.needsUpdate=true}m.visible=see&&!!m.material.map;if(see&&!m.material.map)front(m.s).catch(()=>{});m.position.x=x;m.renderOrder=40+Math.round(x/STEP);if(!best||abs(x)<abs(best.position.x))best=m});cur=best.s;strip.off=best.position.x;sign(cur)}
 const unit=()=>IW*.955/W;
 ph.addEventListener('pointerdown',e=>{if(mode!=='store'||fly||grab||e.target.closest('#bk')||row(cur.t).length<2)return;grab={id:e.pointerId,x:e.clientX,px:e.clientX,t:e.timeStamp,v:0,on:!!strip&&roll!==0};roll=0});
@@ -159,7 +159,8 @@ addEventListener('pointermove',e=>{if(!grab||turning||e.pointerId!==grab.id)retu
 const drop=e=>{if(!grab||e.pointerId!==grab.id)return;if(grab.on&&e.timeStamp-grab.t<90)roll=max(-6,min(6,grab.v*1.25))*unit()*V.pull;grab=null};addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 ph.addEventListener('wheel',e=>{if(mode!=='store'||fly)return;e.preventDefault();if(!strip)openStrip();roll=0;slide-=(abs(e.deltaX)>abs(e.deltaY)?e.deltaX:e.deltaY)*unit()},{passive:false});
 function glide(dt){if(!strip||mode!=='store')return;if(!grab&&roll){slide+=roll*dt;roll*=exp(-dt/(650*V.glide));if(abs(roll)<.00012)roll=0}lay()}
-function rise(now){glide(min(50,now-(rise.t||now)));rise.t=now;if(mode==='store'){if(fly&&fly.land&&(now-fly.t0)/fly.ms>.9)$('front').classList.add('on')}else if(world&&!fly)wipe()}
+const SKY=new THREE.Color('#9fcdf0'),PAPER=new THREE.Color('#f3f6f8');function heaven(now){const k=fly?(now-fly.t0)/fly.ms:1,u=mode==='store'?max(0,min(1,(k-.5)/.45)):fly&&fly.up?max(0,1-k/.35):0;const w=u*u*(3-2*u);if(w===sky&&!heaven.n===!NIGHT)return;sky=w;heaven.n=NIGHT;if(NIGHT)return;sc.background.copy(PAPER).lerp(SKY,w);sc.fog.color.copy(sc.background)}
+function rise(now){heaven(now);glide(min(50,now-(rise.t||now)));rise.t=now;if(mode==='store'){if(fly&&fly.land&&(now-fly.t0)/fly.ms>.9)$('front').classList.add('on')}else if(world&&!fly)wipe()}
 function pick(t){if(type===t&&mode==='type')return;type=t;mode='type';cur=null;$('chips').classList.add('sel');[...$('chips').children].forEach((c,k)=>c.setAttribute('aria-pressed',k===t));$('bk').hidden=false;$('sub').textContent='';
  pack(t);const n=S.filter(s=>s.t===t).length,w=typeShot(t);place(C);go(w,V.dive*(C.d>w.d*1.15?1000:800),V.spin*PI/180*(t%2?1:-1),()=>$('sub').textContent=`${n} local places. Tap a name.`)}
 function back(){if(mode==='store'){$('front').classList.remove('on');$('front').s=null;grab=null;roll=0;if(strip){const s=cur,o=strip.off;closeStrip();if(s.tx){stand(s);const q=door(s);Object.assign(C,q,{x:q.x-cos(s.f[2])*o,y:q.y+sin(s.f[2])*o});place(C);R.render(sc,cam)}}cur=null;mode='type';ph.classList.remove('low');const w=typeShot(type);place(C);go(w,V.store*1000,-PI*.6,()=>$('sub').textContent='Tap a name');fly.up=1}
@@ -173,7 +174,7 @@ R.domElement.addEventListener('click',e=>{if(fly){fly.t0=-1e9;return}const r=R.d
 addEventListener('keydown',e=>{if(mode==='store'&&!fly&&/Arrow(Left|Right)/.test(e.key)&&e.target.tagName!=='INPUT'){if(!strip)openStrip();roll=(e.key==='ArrowRight'?-1:1)*STEP/(650*V.glide)}if(e.key==='Escape'&&mode!=='all'){fly=null;back()}});
 function size(){const r=ph.getBoundingClientRect();W=r.width;H=r.height;R.setSize(W,H,false);cam.aspect=W/H;if(!fly&&R.ready){if(mode==='all')Object.assign(C,home());else if(mode==='type')Object.assign(C,typeShot(type))}}
 size();const ro=new ResizeObserver(size);ro.observe(ph);
-function frame(now){step(now);if(strip)sway=0;else if(!fly&&!calm)sway=sin((now-(frame.t||=now))/(mode==='store'?5200:9000)*PI)*(mode==='store'?.011:.035);else if(fly)frame.t=now;
+function frame(now){step(now);if(mode==='store'&&!fly)sway=0;else if(!fly&&!calm)sway=sin((now-(frame.t||=now))/(mode==='store'?5200:9000)*PI)*(mode==='store'?.011:.035);else if(fly)frame.t=now;
  place({...C,b:C.b+sway});rise(now);
  for(const s of S){const want=mode==='all'?1:mode==='type'?(s.t===type?1:.0):0;s.o+=(want-s.o)*.09;const pu=1+.1*sin(now/520+s.k*1.7),big=s.g=(s.g||1)+((mode==='type'?1.7:1)-(s.g||1))*.06;s.h=(s.h??1)+((mode==='all'?1:0)-(s.h??1))*.08;s.m.position.set(s.x+(s.nx||0)*s.h,s.y+(s.ny||0)*s.h,0);s.c.position.copy(s.m.position);s.m.scale.setScalar(.0112*big*pu*V.light);s.c.scale.setScalar(.0225*big*V.light);s.m.material.opacity=s.o;s.c.material.opacity=s.o;s.m.visible=s.c.visible=s.o>.02}
  labels();R.render(sc,cam);requestAnimationFrame(frame)}
