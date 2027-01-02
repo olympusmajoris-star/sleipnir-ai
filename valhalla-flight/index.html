@@ -112,7 +112,7 @@ function labels(){const on=mode==='type'&&!fly,q=[];for(const s of S){const w=on
 // walls on the wall, sidewalk and road on the ground. From the front door the two line up into one picture, so nothing swaps.
 const IW=8.2,IH=IW*1672/941,HZ=.609,GL=.74,EYE=(GL-HZ)*IH;
 let world=null;// food types that have their own rainy-day pictures
-const WET=new Set([1]),wet=t=>V.weather==='rain'&&WET.has(t);const packs={},pack=t=>{const q=(wet(t)?'r':'')+(NIGHT?'n':'d')+t;return packs[q]||(packs[q]=new Promise((k,j)=>{const e=document.createElement('script');e.src=q+'.js';e.onload=()=>k(PK[q]);e.onerror=()=>{delete packs[q];j()};document.head.append(e)}))};
+const WET=new Set([0,1,2,3,4,5,6]),wet=t=>V.weather==='rain'&&WET.has(t);const packs={},pack=t=>{const q=(wet(t)?'r':'')+(NIGHT?'n':'d')+t;return packs[q]||(packs[q]=new Promise((k,j)=>{const e=document.createElement('script');e.src=q.replace('r','w')+'.js';e.onload=()=>k(PK[q]);e.onerror=()=>{delete packs[q];j()};document.head.append(e)}))};
 let NEAR=null;const nearP=fetch('near.json').then(r=>r.json()).then(d=>NEAR=d);
 const full=f=>{let x=0,y=0;const o=[];for(let i=0;i<f.length;i+=2){x+=f[i];y+=f[i+1];o.push([x/2,y/2])}return o};
 function clip(D,x,y,r){const k=f=>{let a=f[0]/2,b=f[1]/2,x0=a,x1=a,y0=b,y1=b;for(let i=2;i<f.length;i+=2){a+=f[i]/2;b+=f[i+1]/2;if(a<x0)x0=a;if(a>x1)x1=a;if(b<y0)y0=b;if(b>y1)y1=b}return x1>x-r&&x0<x+r&&y1>y-r&&y0<y+r};
