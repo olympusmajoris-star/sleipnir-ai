@@ -76,7 +76,7 @@ function holes(now){const q=FAR.s,t=q&&q.material.map,k=q&&q.visible?q.material.
 function wake(a){a=!!a;if(a){busy=0;BH.t=0}if(a===awake)return;awake=a;cancelAnimationFrame(tick);const v=$('rain');if(a){rise.t=0;if(V.weather==='rain')v.play().catch(()=>{});tick=requestAnimationFrame(frame)}else v.pause()}
 function inset(t,b){ST=max(0,min(90,+t||0));ph.style.setProperty('--st',ST+'px');ph.style.setProperty('--sb',max(0,min(60,+b||0))+'px');if(R.ready)size()}
 window.Valhalla={streams,inset,setActive:wake,back(){fly=null;back()}};
-addEventListener('message',e=>{if(!host||e.source!==window.parent)return;const d=e.data;if(!d||d.source!=='sleipnir-valhalla-host')return;if(d.type==='streams')streams(d.list);else if(d.type==='active')wake(d.on);else if(d.type==='back'){fly=null;back()}else if(d.type==='hello'&&R.ready)tell('ready')});
+addEventListener('message',e=>{if(!host||e.source!==window.parent)return;const d=e.data;if(!d||d.source!=='sleipnir-valhalla-host')return;if(d.type==='streams')streams(d.list);else if(d.type==='active')wake(d.on);else if(d.type==='back'){fly=null;back()}else if(d.type==='inset')inset(d.top,d.bottom);else if(d.type==='hello'&&R.ready)tell('ready')});
 document.addEventListener('visibilitychange',()=>wake(!document.hidden));
 outside();setInterval(outside,6e5);
 """

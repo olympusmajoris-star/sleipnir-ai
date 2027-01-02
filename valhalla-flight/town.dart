@@ -226,8 +226,18 @@ class _VTownState extends State<_VTown> with WidgetsBindingObserver {
   }
 
   void _sendInset() {
-    if (kIsWeb || !mounted || !_ready) return;
+    if (!mounted || !_ready) return;
     final p = MediaQuery.of(context).padding;
+    if (kIsWeb) {
+      final Map<String, Object?> m = {
+        'source': 'sleipnir-valhalla-host',
+        'type': 'inset',
+        'top': p.top,
+        'bottom': p.bottom,
+      };
+      _frame?.contentWindow?.postMessage(m.jsify(), _origin.toJS);
+      return;
+    }
     final c = _web;
     unawaited(() async {
       try {
