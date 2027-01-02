@@ -30,6 +30,9 @@ R("'. Swipe for more.'","'. Tap to go in, swipe for more.'")
 # a tap on a storefront opens that store
 R("const drop=e=>{if(!grab||e.pointerId!==grab.id)return;","const drop=e=>{if(!grab||e.pointerId!==grab.id)return;if(!grab.on&&e.type==='pointerup'&&e.timeStamp-grab.t<700)enter(e.clientX,e.clientY);")
 R("ph.addEventListener('pointerdown',e=>{if(mode!=='store'||fly||grab||e.target.closest('#bk')||row(cur.t).length<2)return;","ph.addEventListener('pointerdown',e=>{if(mode!=='store'||fly||grab||e.target.closest('#bk,.bh'))return;")
+# a tap opens the door unless the street is clearly still moving, and a slow creep settles
+R("on:!!strip&&roll!==0}","on:!!strip&&abs(roll)>.004}")
+R("if(abs(roll)<.00012)roll=0","if(abs(roll)<.0007)roll=0")
 # hold still while another screen is on top
 R("function frame(now){step(now);","let awake=true,tick=0;function frame(now){if(!awake)return;step(now);")
 R("labels();R.render(sc,cam);requestAnimationFrame(frame)}","labels();holes(now);R.render(sc,cam);tick=requestAnimationFrame(frame)}")
@@ -69,10 +72,10 @@ function streams(a){if(!Array.isArray(a))return;a=a.filter(h=>h&&h.id).slice(0,8
  for(const h of was.values()){if(h.p.parent)h.p.parent.remove(h.p);h.p.material.uniforms.who.value.dispose();h.p.material.dispose();h.p.geometry.dispose();h.b.remove()}BH.l=now}
 function holes(now){const q=FAR.s,t=q&&q.material.map,k=q&&q.visible?q.material.opacity:0,dt=min(60,now-(BH.t||now));BH.t=now;const n=BH.l.length,gap=236,span=max(n*gap,W+260),h0=(SK.B-SK.T)*IH;BH.x-=dt*.006;const near=mode==='store'&&!fly;
  BH.l.forEach((h,i)=>{const on=k>.02&&t;if(!on){h.p.visible=false;h.b.style.display='none';return}if(h.p.parent!==FAR.m)FAR.m.add(h.p);
-  const u=unit();let x=((i*gap+BH.x+FAR.x/u*.12+70)%span+span)%span-130;const y=ST+58+54+(i%2?8:-2)+Math.sin(now/3100+i*2.1)*3,X=(x-W/2)*u,Y=(H/2-y)*u+EYE,rr=h.d/2*u;
+  const u=unit();let x=((i*gap+BH.x+FAR.x/u*.12+70)%span+span)%span-130;const y=ST+53+54+(i%2?4:-2)+Math.sin(now/3100+i*2.1)*3,X=(x-W/2)*u,Y=(H/2-y)*u+EYE,rr=h.d/2*u;
   h.p.visible=x>-90&&x<W+90;h.p.position.set(X,-.335,Y);h.p.scale.set(rr*6,rr*6,1);h.p.renderOrder=strip?31.5:10.7;const m=h.p.material.uniforms,zb=q.position.z-h0/2;m.sky.value=t;m.rep.value.copy(t.repeat);m.off.value.copy(t.offset);m.at.value.set((X+FAR.W/2)/FAR.W,(Y-zb)/h0);m.sz.value.set(rr/FAR.W,rr/h0);m.k.value=k;
   const s=h.b.style,w=h.sp.offsetWidth||90,side=1;s.display=h.p.visible?'block':'none';s.opacity=k;s.pointerEvents=near?'auto':'none';s.width=s.height=h.d+'px';s.transform=`translate(${x-h.d/2}px,${y-h.d/2}px)`;
-  if(h.side!==side||h.dd!==h.d){h.side=side;h.dd=h.d;const a=h.d/2,e=a*.72,f=a+10;h.ln.setAttribute('d',`M${side*e} ${e}L${side*(e+9)} ${e+9}H${side*(f+8)}`);h.sp.style.left=side>0?a+f+8+'px':'auto';h.sp.style.right=side<0?a+f+8+'px':'auto';h.sp.style.top=a+e-12+'px'}})}
+  if(h.side!==side||h.dd!==h.d){h.side=side;h.dd=h.d;const a=h.d/2;h.ln.setAttribute('d',`M${a*.9} ${-a*.44}L${a*.9+8} ${-a*.44-8}H${a+18}`);h.sp.style.left=2*a+18+'px';h.sp.style.top=a*.56-28+'px'}})}
 function wake(a){a=!!a;if(a){busy=0;BH.t=0}if(a===awake)return;awake=a;cancelAnimationFrame(tick);const v=$('rain');if(a){rise.t=0;if(V.weather==='rain')v.play().catch(()=>{});tick=requestAnimationFrame(frame)}else v.pause()}
 function inset(t,b){ST=max(0,min(90,+t||0));ph.style.setProperty('--st',ST+'px');ph.style.setProperty('--sb',max(0,min(60,+b||0))+'px');if(R.ready)size()}
 window.Valhalla={streams,inset,setActive:wake,back(){fly=null;back()}};
